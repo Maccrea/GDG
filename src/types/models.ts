@@ -7,7 +7,7 @@ export type UserProfile = {
   role: UserRole
 }
 
-export type Branch = { id: string; name: string; city: string }
+export type Branch = { id: string; code?: string; name: string; city: string }
 export type Product = { id: string; sku: string; name: string; category: string; unit: string }
 export type InventoryItem = {
   id: string
@@ -58,19 +58,40 @@ export type ApprovalItem = {
 }
 export type PurchaseRequisition = {
   id: string
-  approvalId: string
-  supplier: string
-  status: ApprovalStatus | 'draft' | 'converted'
-  total: number
+  backendId?: string
+  approvalId?: string
+  supplier?: string
+  reason?: string
+  itemCount?: number
+  status:
+    | 'draft'
+    | 'open'
+    | 'pending'
+    | 'pending_approval'
+    | 'approved'
+    | 'modified'
+    | 'rejected'
+    | 'converted'
+  total?: number
   createdAt: string
 }
 export type PurchaseOrder = {
   id: string
   backendId?: string
   itemCount?: number
+  supplierId?: string
   supplier: string
-  branch: string
-  status: 'draft' | 'approved' | 'sent' | 'confirmed' | 'shipped' | 'partially_received' | 'received' | 'cancelled'
+  deliveryLocation: string
+  status:
+    | 'draft'
+    | 'pending_approval'
+    | 'approved'
+    | 'sent'
+    | 'confirmed'
+    | 'shipped'
+    | 'partially_received'
+    | 'received'
+    | 'cancelled'
   total: number
   expectedAt?: string
   items: Array<{ productId?: string; sku: string; product: string; quantity: number; received: number }>
@@ -88,7 +109,13 @@ export type StockTransfer = {
   fromBranch: string
   toBranch: string
   status: TransferStatus
-  items: Array<{ sku: string; product: string; quantity: number }>
+  items: Array<{
+    productId?: string
+    sku: string
+    product: string
+    quantity: number
+    received?: number
+  }>
   expectedAt?: string
 }
 export type DashboardSummary = {
@@ -109,6 +136,7 @@ export type AuditLog = {
 }
 export type Supplier = {
   id: string
+  code?: string
   name: string
   reliability: number
   leadTimeDays: number

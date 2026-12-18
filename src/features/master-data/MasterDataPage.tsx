@@ -66,7 +66,7 @@ export function MasterDataPage() {
       branches.filter((item) =>
         !keyword
           ? true
-          : `${item.id} ${item.name} ${item.city}`.toLowerCase().includes(keyword),
+          : `${item.code ?? ''} ${item.name} ${item.city}`.toLowerCase().includes(keyword),
       ),
     [branches, keyword],
   )
@@ -76,7 +76,7 @@ export function MasterDataPage() {
       suppliers.filter((item) =>
         !keyword
           ? true
-          : `${item.id} ${item.name} ${item.leadTimeDays} ${item.minimumOrder}`
+          : `${item.code ?? ''} ${item.name} ${item.leadTimeDays} ${item.minimumOrder}`
               .toLowerCase()
               .includes(keyword),
       ),
@@ -255,7 +255,7 @@ export function MasterDataPage() {
               <tbody>
                 {filteredBranches.map((item) => (
                   <tr key={item.id}>
-                    <td className="md-code">{item.id}</td>
+                    <td className="md-code">{item.code ?? '—'}</td>
                     <td className="md-main">{item.name}</td>
                     <td className="md-muted">{item.city}</td>
                   </tr>
@@ -289,7 +289,7 @@ export function MasterDataPage() {
                   const tone = getReliabilityTone(item.reliability)
                   return (
                     <tr key={item.id}>
-                      <td className="md-code">{item.id}</td>
+                      <td className="md-code">{item.code ?? '—'}</td>
                       <td className="md-main">{item.name}</td>
                       <td className="col-rel">
                         <div className="md-rel-wrap">

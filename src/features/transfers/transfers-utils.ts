@@ -3,7 +3,9 @@ import type { StockTransfer } from '../../types/models'
 export type TransferStatusKey =
   | 'in_transit'
   | 'approved'
-  | 'draft'
+  | 'proposed'
+  | 'picking'
+  | 'packed'
   | 'received'
   | 'cancelled'
 
@@ -11,8 +13,10 @@ export type TransferTone = 'blue' | 'amber' | 'neutral' | 'green' | 'red'
 
 export const TRANSFER_STATUS_ORDER: TransferStatusKey[] = [
   'in_transit',
+  'packed',
+  'picking',
   'approved',
-  'draft',
+  'proposed',
   'received',
   'cancelled',
 ]
@@ -27,28 +31,40 @@ export const TRANSFER_STATUS_META: Record<
     rank: 0,
     canReceive: true,
   },
-  approved: {
-    label: 'Disetujui',
-    tone: 'amber',
+  packed: {
+    label: 'Dikemas',
+    tone: 'blue',
     rank: 1,
     canReceive: false,
   },
-  draft: {
-    label: 'Draft',
-    tone: 'neutral',
+  picking: {
+    label: 'Disiapkan',
+    tone: 'blue',
     rank: 2,
+    canReceive: false,
+  },
+  approved: {
+    label: 'Disetujui',
+    tone: 'amber',
+    rank: 3,
+    canReceive: false,
+  },
+  proposed: {
+    label: 'Menunggu persetujuan',
+    tone: 'neutral',
+    rank: 4,
     canReceive: false,
   },
   received: {
     label: 'Diterima',
     tone: 'green',
-    rank: 3,
+    rank: 5,
     canReceive: false,
   },
   cancelled: {
     label: 'Dibatalkan',
     tone: 'red',
-    rank: 4,
+    rank: 6,
     canReceive: false,
   },
 }
@@ -58,12 +74,15 @@ export function normalizeTransferStatus(raw: string): TransferStatusKey {
   if (key.includes('transit') || key.includes('perjalanan') || key === 'shipped') {
     return 'in_transit'
   }
+  if (key.includes('pack') || key.includes('kemas')) return 'packed'
+  if (key.includes('pick') || key.includes('siap')) return 'picking'
   if (key.includes('approv') || key.includes('setuju')) return 'approved'
+  if (key.includes('propos') || key.includes('pending') || key.includes('draft')) return 'proposed'
   if (key.includes('receiv') || key.includes('terima') || key === 'done') return 'received'
   if (key.includes('cancel') || key.includes('batal') || key.includes('reject')) {
     return 'cancelled'
   }
-  return 'draft'
+  throw new Error(`Status transfer tidak dikenal: ${raw}`)
 }
 
 export function getTransferTotalUnits(transfer: StockTransfer): number {

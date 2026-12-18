@@ -70,9 +70,9 @@ export function PoInspectorPanel({
               <span className={`proc-pill tone-${meta.tone}`}>{meta.label}</span>
             </div>
             <p className="proc-insp-supplier">{detail.supplier}</p>
-            {detail.branch && (
-              <span className="proc-insp-branch">
-                <MapPin size={12} /> {detail.branch}
+            {detail.deliveryLocation && (
+              <span className="proc-insp-location">
+                <MapPin size={12} /> Tujuan: {detail.deliveryLocation}
               </span>
             )}
           </div>

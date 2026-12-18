@@ -1,10 +1,18 @@
 export const stockStatuses = ['ok', 'low', 'critical', 'stockout', 'overstock'] as const
 export type StockStatus = (typeof stockStatuses)[number]
 
-export const approvalStatuses = ['pending', 'approved', 'modified', 'rejected'] as const
+export const approvalStatuses = ['pending', 'approved', 'modified', 'rejected', 'expired'] as const
 export type ApprovalStatus = (typeof approvalStatuses)[number]
 
-export const transferStatuses = ['pending', 'in_transit', 'received', 'cancelled'] as const
+export const transferStatuses = [
+  'proposed',
+  'approved',
+  'picking',
+  'packed',
+  'in_transit',
+  'received',
+  'cancelled',
+] as const
 export type TransferStatus = (typeof transferStatuses)[number]
 
 export const actionTypes = ['purchase_order', 'stock_transfer'] as const

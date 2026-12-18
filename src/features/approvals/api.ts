@@ -13,6 +13,19 @@ function numberField(record: RecordValue, key: string): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
+function mapApprovalStatus(status: unknown): Approval['status'] {
+  if (
+    status === 'pending' ||
+    status === 'approved' ||
+    status === 'modified' ||
+    status === 'rejected' ||
+    status === 'expired'
+  ) {
+    return status
+  }
+  throw new Error(`Status approval dari backend tidak dikenal: ${String(status)}`)
+}
+
 function mapApproval(value: unknown): Approval {
   if (!isRecord(value)) throw new Error('Format data persetujuan dari backend tidak valid.')
   if (typeof value.type === 'string' && typeof value.detail === 'string' &&
@@ -23,9 +36,7 @@ function mapApproval(value: unknown): Approval {
       detail: value.detail,
       amount: typeof value.amount === 'number' ? value.amount : 0,
       type: value.type === 'stock_transfer' || value.type === 'stock_adjustment' ? value.type : 'purchase_order',
-      status: value.status === 'approved' || value.status === 'modified' || value.status === 'rejected'
-        ? value.status
-        : 'pending',
+      status: mapApprovalStatus(value.status),
       quantity: typeof value.quantity === 'number' ? value.quantity : undefined,
       unitPrice: typeof value.unitPrice === 'number' ? value.unitPrice : undefined,
       itemName: typeof value.itemName === 'string' ? value.itemName : undefined,
@@ -54,21 +65,12 @@ function mapApproval(value: unknown): Approval {
     numberField(payload, 'qty')
   const unitPrice = numberField(firstItem, 'unit_price')
   const amount =
-    numberField(payload, 'total') ??
-    numberField(payload, 'total_amount') ??
-    (quantity !== undefined && unitPrice !== undefined ? quantity * unitPrice : 0)
-  const status = String(value.status ?? 'pending')
-  let mappedStatus: Approval['status']
-  switch (status) {
-    case 'pending':
-    case 'approved':
-    case 'modified':
-    case 'rejected':
-      mappedStatus = status
-      break
-    default:
-      throw new Error(`Status approval dari backend tidak dikenal: ${status}`)
-  }
+    type === 'stock_transfer'
+      ? numberField(payload, 'total_amount') ?? 0
+      : numberField(payload, 'total') ??
+        numberField(payload, 'total_amount') ??
+        (quantity !== undefined && unitPrice !== undefined ? quantity * unitPrice : 0)
+  const mappedStatus = mapApprovalStatus(value.status)
 
   return {
     id: String(value.id ?? ''),

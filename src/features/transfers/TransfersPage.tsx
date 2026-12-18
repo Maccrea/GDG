@@ -90,8 +90,10 @@ export function TransfersPage() {
   const statusCounts = useMemo(() => {
     const counts: Record<TransferStatusKey, number> = {
       in_transit: 0,
+      packed: 0,
+      picking: 0,
       approved: 0,
-      draft: 0,
+      proposed: 0,
       received: 0,
       cancelled: 0,
     }

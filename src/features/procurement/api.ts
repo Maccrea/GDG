@@ -5,18 +5,14 @@ import type { PurchaseOrder, PurchaseRequisition } from '../../types/models'
 type BackendPurchaseOrder = {
   id: string
   po_number: string
+  supplier_id?: string
   supplier_name: string
   delivery_location_id: string
   delivery_location_name?: string | null
-  branch_name?: string | null
   status: string
   total_amount: number
   items_count?: number
   eta?: string | null
-}
-
-const DELIVERY_LOCATION_NAMES: Record<string, string> = {
-  '7478d753-4393-4c06-a8f1-30cf01870573': 'Gudang Pusat',
 }
 
 type BackendPurchaseOrderItem = {
@@ -27,11 +23,28 @@ type BackendPurchaseOrderItem = {
   qty_received: number
 }
 
+export type GoodsReceiptResponse = {
+  receipt: {
+    id: string
+    receipt_number: string
+    po_id: string
+    po_status: string
+    has_discrepancy: boolean
+    created_at: string
+  }
+  discrepancy?: {
+    approval_id?: string
+    approval_ids?: string[]
+    items: Array<Record<string, unknown>>
+  } | null
+}
+
 function mapStatus(status: string): PurchaseOrder['status'] {
   if (status === 'cancelled' || status === 'canceled') return 'cancelled'
   if (status === 'partially_received') return 'partially_received'
   switch (status) {
     case 'draft':
+    case 'pending_approval':
     case 'approved':
     case 'sent':
     case 'confirmed':
@@ -39,7 +52,7 @@ function mapStatus(status: string): PurchaseOrder['status'] {
     case 'received':
       return status
     default:
-      return 'draft'
+      throw new Error(`Status purchase order dari backend tidak dikenal: ${status}`)
   }
 }
 
@@ -48,16 +61,29 @@ function mapOrder(order: BackendPurchaseOrder): PurchaseOrder {
     id: order.po_number,
     backendId: order.id,
     itemCount: order.items_count,
+    supplierId: order.supplier_id,
     supplier: order.supplier_name,
-    branch:
-      order.branch_name?.trim() ||
-      order.delivery_location_name?.trim() ||
-      DELIVERY_LOCATION_NAMES[order.delivery_location_id] ||
-      'Nama lokasi belum tersedia',
+    deliveryLocation: order.delivery_location_name?.trim() || 'Lokasi tujuan belum tersedia',
     status: mapStatus(order.status),
     total: order.total_amount,
     expectedAt: order.eta ?? undefined,
     items: [],
+  }
+}
+
+function mapPurchaseRequisitionStatus(status: string): PurchaseRequisition['status'] {
+  switch (status) {
+    case 'open':
+    case 'draft':
+    case 'pending':
+    case 'pending_approval':
+    case 'approved':
+    case 'modified':
+    case 'rejected':
+    case 'converted':
+      return status
+    default:
+      throw new Error(`Status purchase requisition tidak dikenal: ${status}`)
   }
 }
 
@@ -72,28 +98,21 @@ export async function getPurchaseRequisitions(filters: { status?: string; page?:
     reason?: string
     created_at?: string
     supplier?: string
-    approvalId?: string
+    supplier_name?: string
     total?: number
-    createdAt?: string
+    total_amount?: number
+    items_count?: number
   }>>(`/purchase-requisitions?${query}`)
   return response.data.map((item): PurchaseRequisition => {
     if (item.pr_number === undefined) return item as PurchaseRequisition
-    const status: PurchaseRequisition['status'] =
-      item.status === 'open' || item.status === 'draft'
-        ? 'draft'
-        : item.status === 'converted' ||
-            item.status === 'approved' ||
-            item.status === 'pending' ||
-            item.status === 'modified' ||
-            item.status === 'rejected'
-          ? item.status
-          : 'draft'
     return {
       id: item.pr_number,
-      approvalId: item.id,
-      supplier: 'Belum ditentukan',
-      status,
-      total: 0,
+      backendId: item.id,
+      supplier: item.supplier_name ?? item.supplier,
+      reason: item.reason,
+      itemCount: item.items_count,
+      status: mapPurchaseRequisitionStatus(item.status),
+      total: item.total_amount ?? item.total,
       createdAt: item.created_at ?? '',
     }
   })
@@ -141,26 +160,43 @@ export async function getPurchaseOrder(id: string) {
 
 export async function receiveGoods(input: {
   purchaseOrderId: string
-  quantity: number
-  condition: 'good' | 'damaged' | 'partial'
+  items: Array<{
+    productId: string
+    quantity: number
+    condition: 'good' | 'damaged' | 'partial'
+  }>
+  notes?: string
 }) {
   const order = await getPurchaseOrder(input.purchaseOrderId)
-  let remaining = input.quantity
-  const items = order.data.items.flatMap((item) => {
-    const quantity = Math.min(remaining, Math.max(0, item.quantity - item.received))
-    remaining -= quantity
-    return quantity > 0 && item.productId
-      ? [{ product_id: item.productId, qty_received: quantity, condition: input.condition }]
-      : []
-  })
-  if (remaining > 0 || items.length === 0) {
-    throw new Error('Jumlah penerimaan melebihi sisa pesanan atau detail produk tidak tersedia.')
+  if (!input.items.length) {
+    throw new Error('Masukkan jumlah barang diterima untuk sedikitnya satu produk.')
   }
-  return apiRequest<unknown>(
+  const orderItems = new Map(order.data.items.map((item) => [item.productId, item]))
+  const receivedProductIds = new Set<string>()
+  const items = input.items.map((item) => {
+    const orderedItem = orderItems.get(item.productId)
+    if (!orderedItem) throw new Error(`Produk ${item.productId} tidak ada di PO ini.`)
+    if (receivedProductIds.has(item.productId)) {
+      throw new Error(`Produk ${item.productId} dikirim lebih dari sekali dalam penerimaan.`)
+    }
+    if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+      throw new Error('Jumlah penerimaan harus berupa bilangan bulat lebih dari nol.')
+    }
+    if (item.quantity > orderedItem.quantity - orderedItem.received) {
+      throw new Error(`Jumlah diterima melebihi sisa pesanan untuk ${orderedItem.product}.`)
+    }
+    receivedProductIds.add(item.productId)
+    return {
+      product_id: item.productId,
+      qty_received: item.quantity,
+      condition: item.condition,
+    }
+  })
+  return apiRequest<GoodsReceiptResponse>(
     `/purchase-orders/${encodeURIComponent(order.data.backendId ?? input.purchaseOrderId)}/goods-receipts`,
     {
       method: 'POST',
-      body: { items, notes: `Kondisi barang: ${input.condition}` },
+      body: { items, notes: input.notes?.trim() || undefined },
     },
   )
 }
@@ -170,7 +206,7 @@ export async function downloadPurchaseOrder(id: string) {
   const lines = [
     `Purchase Order ${order.id}`,
     `Supplier: ${order.supplier}`,
-    `Lokasi pengiriman: ${order.branch}`,
+    `Lokasi pengiriman: ${order.deliveryLocation}`,
     `Status: ${order.status}`,
     `Total: ${order.total}`,
     '',
@@ -182,4 +218,15 @@ export async function downloadPurchaseOrder(id: string) {
     ...timeline.map((event) => `${event.date} | ${event.status} | ${event.note}`),
   ]
   return { filename: `${order.id}.txt`, content: lines.join('\n') }
+}
+
+export async function simulateSupplierUpdate(id: string, status: 'confirmed' | 'shipped') {
+  if (import.meta.env.VITE_USE_MOCK !== 'true') {
+    throw new Error('Simulasi supplier hanya tersedia saat mode mock aktif.')
+  }
+  const { data: order } = await getPurchaseOrder(id)
+  return apiRequest<unknown>('/webhooks/supplier', {
+    method: 'POST',
+    body: { po_id: order.backendId, status },
+  })
 }

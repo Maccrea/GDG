@@ -1,6 +1,10 @@
 import { parseAgentEvent } from '../lib/sse-client'
 import type { AgentEvent, AgentRun } from '../types/agent'
-import { getMockAgentStreamEvents, updateMockRunStatus } from './handlers'
+import {
+  getMockAgentStreamEvents,
+  updateMockRunStatus,
+  waitForMockApprovalDecision,
+} from './handlers'
 
 function wait(milliseconds: number, signal: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {
@@ -23,7 +27,8 @@ export async function streamMockRun(
   signal: AbortSignal,
 ) {
   updateMockRunStatus(run.id, 'running')
-  const events = getMockAgentStreamEvents()
+  const events = getMockAgentStreamEvents(run.id)
+  let decision: 'approved' | 'modified' | 'rejected' | null = null
   for (const [index, fixtureEvent] of events.entries()) {
     if (!await wait(index === 0 ? 100 : 180, signal)) {
       updateMockRunStatus(run.id, 'cancelled')
@@ -31,10 +36,31 @@ export async function streamMockRun(
       return
     }
     if (!fixtureEvent.data || typeof fixtureEvent.data !== 'object') continue
-    const data = { ...(fixtureEvent.data as Record<string, unknown>), run_id: run.id }
+    const data = {
+      ...(fixtureEvent.data as Record<string, unknown>),
+      run_id: run.id,
+      ...(fixtureEvent.event === 'run.resumed' && decision ? { decision } : {}),
+    }
     const event = parseAgentEvent(fixtureEvent.event, data)
     if (event) onEvent(event)
-    if (fixtureEvent.event === 'approval.required') updateMockRunStatus(run.id, 'awaiting_approval')
+    if (fixtureEvent.event === 'approval.required') {
+      updateMockRunStatus(run.id, 'awaiting_approval')
+      decision = await waitForMockApprovalDecision(run.id, signal)
+      if (!decision || signal.aborted) {
+        updateMockRunStatus(run.id, 'cancelled')
+        onEvent({ type: 'run.cancelled', runId: run.id })
+        return
+      }
+      if (decision === 'rejected') {
+        updateMockRunStatus(run.id, 'completed')
+        onEvent({
+          type: 'run.completed',
+          runId: run.id,
+          summary: 'Usulan ditolak; tidak ada perubahan stok atau purchase order.',
+        })
+        return
+      }
+    }
     if (fixtureEvent.event === 'run.completed') updateMockRunStatus(run.id, 'completed')
   }
 }

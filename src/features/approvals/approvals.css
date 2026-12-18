@@ -156,6 +156,11 @@
   color: #475467;
 }
 
+.ap-type--adjustment {
+  background: #fff1e5;
+  color: #b54708;
+}
+
 .ap-title {
   margin: 10px 0 4px;
   color: var(--ap-ink);

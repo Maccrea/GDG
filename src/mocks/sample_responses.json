@@ -53,8 +53,8 @@
         "low_count": 20,
         "overstock_count": 21,
         "ok_count": 78,
-        "pending_approvals": 0,
-        "open_pos": 2,
+        "pending_approvals": 1,
+        "open_pos": 3,
         "branch_health": [
           {
             "branch_id": "12a23ee0-327a-4dac-9710-e0225e8df5b1",
@@ -1062,7 +1062,7 @@
             "decided_by": null,
             "decided_at": null,
             "execution_result": null,
-            "expires_at": "2026-12-19T00:01:23+07:00",
+            "expires_at": "2026-12-20T00:01:23+07:00",
             "created_at": "2026-12-18T00:01:23+07:00"
           }
         ],
@@ -1686,8 +1686,10 @@
           {
             "id": "165775f0-e11f-460d-a419-65842044e7d5",
             "pr_number": "PR-2026-002",
-            "status": "converted",
+            "status": "open",
             "reason": "Stok Mie Goreng kritis (sisa 18, ROP 36)",
+            "supplier_name": "PT Sumber Pangan",
+            "total_amount": 384000,
             "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
             "created_by": "Agen Prima",
             "items_count": 1,
@@ -1698,6 +1700,8 @@
             "pr_number": "PR-2026-001",
             "status": "converted",
             "reason": "Restock stok gudang pusat untuk produk fast-moving",
+            "supplier_name": "PT Sumber Pangan",
+            "total_amount": 1450000,
             "run_id": null,
             "created_by": "agent_ino",
             "items_count": 1,
@@ -1722,8 +1726,9 @@
             "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
             "supplier_name": "PT Sumber Pangan",
             "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
-            "status": "sent",
-            "total_amount": 768000,
+            "delivery_location_name": "Gudang Pusat",
+            "status": "pending_approval",
+            "total_amount": 384000,
             "items_count": 1,
             "eta": "2026-12-21T00:01:23+07:00",
             "created_at": "2026-12-18T00:01:23+07:00"
@@ -1735,6 +1740,7 @@
             "supplier_id": "f459a9d2-44c1-4613-9717-18da839e2059",
             "supplier_name": "UD Gula Jaya",
             "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "delivery_location_name": "Gudang Pusat",
             "status": "received",
             "total_amount": 540000,
             "items_count": 1,
@@ -1748,6 +1754,7 @@
             "supplier_id": "ae9162fc-fa80-477f-9574-c0f32a1f2b1a",
             "supplier_name": "CV Mitra Kopi",
             "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "delivery_location_name": "Gudang Pusat",
             "status": "confirmed",
             "total_amount": 860000,
             "items_count": 1,
@@ -1761,6 +1768,7 @@
             "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
             "supplier_name": "PT Sumber Pangan",
             "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "delivery_location_name": "Gudang Pusat",
             "status": "shipped",
             "total_amount": 1450000,
             "items_count": 2,
@@ -1786,6 +1794,7 @@
           "supplier_id": "ae9162fc-fa80-477f-9574-c0f32a1f2b1a",
           "supplier_name": "CV Mitra Kopi",
           "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+          "delivery_location_name": "Gudang Pusat",
           "status": "confirmed",
           "total_amount": 860000,
           "eta": "2026-12-20T00:01:14+07:00",
@@ -1937,7 +1946,12 @@
     "POST /api/v1/transfers/:id/receive": {
       "status_code": 200,
       "request": {
-        "items": []
+        "items": [
+          {
+            "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "qty_received": 48
+          }
+        ]
       },
       "response": {
         "id": "5496a5f3-115d-4f67-a8ed-d47d7980c033",

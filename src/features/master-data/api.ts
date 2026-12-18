@@ -15,7 +15,7 @@ function queryString(filters: ListFilters) {
 export async function getBranches(filters: ListFilters = {}) {
   const query = queryString({ limit: 100, ...filters })
   const response = await apiRequest<ListResponse<Branch & { code?: string }>>(`/branches?${query}`)
-  return response.data.map((branch) => ({ ...branch, id: branch.code ?? branch.id }))
+  return response.data
 }
 
 export async function getProducts(filters: ListFilters & { category?: string } = {}) {
@@ -40,7 +40,8 @@ export async function getSuppliers(filters: ListFilters = {}) {
       return supplier as Supplier
     }
     return {
-      id: supplier.code ?? supplier.id,
+      id: supplier.id,
+      code: supplier.code,
       name: supplier.name,
       reliability: supplier.reliability_score ?? 0,
       leadTimeDays: supplier.default_lead_time_days ?? 0,

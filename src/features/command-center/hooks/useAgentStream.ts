@@ -67,6 +67,18 @@ export function useAgentStream(): AgentController {
         setSteps(event.steps)
         return
       }
+      if (event.type === 'step.started') {
+        const index = stepsRef.current.findIndex((step) => step.tool === event.stepId)
+        if (index >= 0) {
+          const next = stepsRef.current.map((step, stepIndex) =>
+            stepIndex === index ? { ...step, detail: event.title || step.detail, done: false } : step,
+          )
+          stepsRef.current = next
+          setSteps(next)
+          setActiveStep(index)
+        }
+        return
+      }
       if (event.type === 'tool.called') {
         const index = stepsRef.current.findIndex((step) => step.tool === event.tool)
         const detail = event.detail || 'Sedang diproses…'
@@ -105,8 +117,22 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'approval.required') {
+        const index = stepsRef.current.findIndex((step) => step.tool === 'approval.required')
+        if (index >= 0) setActiveStep(index)
         void queryClient.invalidateQueries({ queryKey: ['approvals'] })
         void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+        return
+      }
+      if (event.type === 'run.resumed') {
+        const next = stepsRef.current.map((step) =>
+          step.tool === 'approval.required' ? { ...step, done: true } : step,
+        )
+        stepsRef.current = next
+        setSteps(next)
+        void queryClient.invalidateQueries({ queryKey: ['approvals'] })
+        void queryClient.invalidateQueries({ queryKey: ['purchase-orders'] })
+        void queryClient.invalidateQueries({ queryKey: ['purchase-requisitions'] })
+        void queryClient.invalidateQueries({ queryKey: ['transfers'] })
         return
       }
       if (

@@ -2,6 +2,8 @@ import type { PurchaseOrder } from '../../types/models'
 
 export type PoStatusKey =
   | 'draft'
+  | 'pending_approval'
+  | 'approved'
   | 'sent'
   | 'confirmed'
   | 'shipped'
@@ -13,6 +15,8 @@ export type StatusTone = 'green' | 'blue' | 'amber' | 'neutral' | 'red'
 
 export const PO_STAGES = [
   'Usulan',
+  'Persetujuan',
+  'Disetujui',
   'Dikirim ke supplier',
   'Dikonfirmasi',
   'Dalam pengiriman',
@@ -21,6 +25,8 @@ export const PO_STAGES = [
 
 export const PO_STAGE_SHORT = [
   'Usulan',
+  'Review',
+  'Disetujui',
   'Dikirim',
   'Dikonfirmasi',
   'Pengiriman',
@@ -32,6 +38,8 @@ export const PO_STATUS_ORDER: PoStatusKey[] = [
   'partial',
   'confirmed',
   'sent',
+  'approved',
+  'pending_approval',
   'draft',
   'received',
   'cancelled',
@@ -51,32 +59,32 @@ export const PO_STATUS_META: Record<
   shipped: {
     label: 'Dalam pengiriman',
     tone: 'blue',
-    doneCount: 3,
-    activeIndex: 3,
+    doneCount: 5,
+    activeIndex: 5,
     canReceive: true,
     rank: 0,
   },
   partial: {
     label: 'Diterima sebagian',
     tone: 'amber',
-    doneCount: 3,
-    activeIndex: 3,
+    doneCount: 5,
+    activeIndex: 5,
     canReceive: true,
     rank: 1,
   },
   confirmed: {
     label: 'Dikonfirmasi',
     tone: 'blue',
-    doneCount: 2,
-    activeIndex: 2,
+    doneCount: 4,
+    activeIndex: 4,
     canReceive: false,
     rank: 2,
   },
   sent: {
     label: 'Dikirim ke supplier',
     tone: 'amber',
-    doneCount: 1,
-    activeIndex: 1,
+    doneCount: 3,
+    activeIndex: 3,
     canReceive: false,
     rank: 3,
   },
@@ -86,15 +94,31 @@ export const PO_STATUS_META: Record<
     doneCount: 0,
     activeIndex: 0,
     canReceive: false,
+    rank: 6,
+  },
+  pending_approval: {
+    label: 'Menunggu persetujuan',
+    tone: 'amber',
+    doneCount: 1,
+    activeIndex: 1,
+    canReceive: false,
+    rank: 5,
+  },
+  approved: {
+    label: 'Disetujui',
+    tone: 'green',
+    doneCount: 2,
+    activeIndex: 2,
+    canReceive: false,
     rank: 4,
   },
   received: {
     label: 'Diterima',
     tone: 'green',
-    doneCount: 5,
+    doneCount: 7,
     activeIndex: -1,
     canReceive: false,
-    rank: 5,
+    rank: 7,
   },
   cancelled: {
     label: 'Dibatalkan',
@@ -102,12 +126,15 @@ export const PO_STATUS_META: Record<
     doneCount: 0,
     activeIndex: -1,
     canReceive: false,
-    rank: 6,
+    rank: 8,
   },
 }
 
 export function normalizePoStatus(raw: string): PoStatusKey {
   const key = raw.trim().toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ')
+  if (key.includes('pending') || key.includes('awaiting approval')) return 'pending_approval'
+  if (key === 'approved' || key === 'disetujui') return 'approved'
+  if (key === 'draft' || key === 'usulan') return 'draft'
   if (key.includes('partial') || key.includes('sebagian')) return 'partial'
   if (key.includes('shipped') || key.includes('transit') || key.includes('pengiriman')) {
     return 'shipped'
@@ -120,7 +147,7 @@ export function normalizePoStatus(raw: string): PoStatusKey {
   if (key.includes('cancel') || key.includes('reject') || key.includes('batal') || key.includes('tolak')) {
     return 'cancelled'
   }
-  return 'draft'
+  throw new Error(`Status purchase order tidak dikenal: ${raw}`)
 }
 
 export function getPrStatusMeta(raw: string): { label: string; tone: StatusTone } {
@@ -134,6 +161,7 @@ export function getPrStatusMeta(raw: string): { label: string; tone: StatusTone 
   if (key.includes('pending') || key.includes('review') || key.includes('menunggu')) {
     return { label: 'Menunggu persetujuan', tone: 'amber' }
   }
+  if (key === 'open' || key === 'draft') return { label: 'Draft', tone: 'neutral' }
   return { label: raw ? raw.replaceAll('_', ' ') : 'Draft', tone: 'neutral' }
 }
 

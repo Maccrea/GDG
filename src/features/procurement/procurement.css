@@ -72,6 +72,8 @@
 .st-partial { --seg-color: var(--st-orange-bar); }
 .st-confirmed { --seg-color: var(--st-sky-bar); }
 .st-sent { --seg-color: var(--st-amber-bar); }
+.st-approved { --seg-color: var(--st-green-bar); }
+.st-pending_approval { --seg-color: var(--st-amber-bar); }
 .st-draft { --seg-color: var(--st-slate-bar); }
 .st-received { --seg-color: var(--st-green-bar); }
 .st-cancelled { --seg-color: var(--st-red-bar); }
@@ -236,13 +238,13 @@
   opacity: 0.9;
 }
 
-.proc-branch-select {
+.proc-supplier-select {
   position: relative;
   display: inline-flex;
   align-items: center;
 }
 
-.proc-branch-select select {
+.proc-supplier-select select {
   height: 32px;
   padding: 0 28px 0 13px;
   border: 1px solid var(--proc-border);
@@ -258,16 +260,16 @@
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.proc-branch-select select:hover {
+.proc-supplier-select select:hover {
   background: var(--proc-soft);
   border-color: var(--proc-outline);
 }
 
-.proc-branch-select select:focus-visible {
+.proc-supplier-select select:focus-visible {
   border-color: var(--proc-primary);
 }
 
-.proc-branch-select svg {
+.proc-supplier-select svg {
   position: absolute;
   right: 10px;
   pointer-events: none;
@@ -439,6 +441,30 @@
   background: rgba(220, 38, 38, 0.28);
 }
 
+.proc-receipt-line {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--proc-border);
+  border-radius: 12px;
+}
+
+.proc-receipt-line legend {
+  padding: 0 4px;
+  color: var(--proc-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.proc-receipt-line legend small,
+.proc-receipt-line > small {
+  color: var(--proc-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .proc-step-count {
   min-width: 24px;
   font-size: 12px;
@@ -599,7 +625,7 @@
 /* Stepper 5 segmen berlabel di detail PO */
 .proc-stepper {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
 }
 

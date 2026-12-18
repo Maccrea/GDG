@@ -87,7 +87,7 @@ export function PoTable({
                   <b>{item.id}</b>
                   <small>{subParts.join(' · ')}</small>
                 </td>
-                <td className="proc-cell-muted">{item.branch || '—'}</td>
+                <td className="proc-cell-muted">{item.deliveryLocation}</td>
                 <td className="col-progress">
                   <PoProgressBar status={statusKey} />
                 </td>

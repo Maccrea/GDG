@@ -1,18 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatRupiah } from '../../lib/format'
 import { useUiStore } from '../../stores/ui-store'
 import type { PurchaseOrder } from '../../types/models'
-import { getPurchaseOrders, getPurchaseRequisitions, receiveGoods } from './api'
+import { getPurchaseOrder, getPurchaseOrders, getPurchaseRequisitions, receiveGoods } from './api'
 import { GoodsReceiptDialog } from './components/GoodsReceiptDialog'
 import { PoTable } from './components/PoTable'
 import { PrTable } from './components/PrTable'
 import {
   PO_STATUS_META,
   PO_STATUS_ORDER,
-  getRemainingQuantity,
   normalizePoStatus,
   sortPurchaseOrders,
   type PoStatusKey,
@@ -24,17 +23,12 @@ type PoFilter = 'all' | PoStatusKey
 
 export function ProcurementPage() {
   const queryClient = useQueryClient()
-  const storeBranch = useUiStore((state) => state.branch)
   const search = useUiStore((state) => state.search)
 
   const [tab, setTab] = useState<ActiveTab>('po')
-  const [branchFilter, setBranchFilter] = useState(storeBranch)
+  const [supplierFilter, setSupplierFilter] = useState('all')
   const [poFilter, setPoFilter] = useState<PoFilter>('all')
   const [receivingOrder, setReceivingOrder] = useState<PurchaseOrder | null>(null)
-
-  useEffect(() => {
-    setBranchFilter(storeBranch)
-  }, [storeBranch])
 
   const ordersQuery = useQuery({ queryKey: ['purchase-orders'], queryFn: () => getPurchaseOrders() })
   const reqQuery = useQuery({
@@ -43,19 +37,20 @@ export function ProcurementPage() {
   })
 
   const receiptMutation = useMutation({
-    mutationFn: (input: {
-      purchaseOrderId: string
-      quantity: number
-      condition: 'good' | 'damaged' | 'partial'
-    }) => receiveGoods(input),
-    onSuccess: async (_result, variables) => {
-      toast.success(`Penerimaan barang untuk ${variables.purchaseOrderId} tersimpan.`)
+    mutationFn: receiveGoods,
+    onSuccess: async (result, variables) => {
+      toast.success(
+        result.discrepancy?.approval_id
+          ? `Penerimaan ${variables.purchaseOrderId} tersimpan; selisih menunggu persetujuan.`
+          : `Penerimaan barang untuk ${variables.purchaseOrderId} tersimpan.`,
+      )
       setReceivingOrder(null)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['purchase-orders'] }),
         queryClient.invalidateQueries({ queryKey: ['purchase-order', variables.purchaseOrderId] }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['approvals'] }),
         queryClient.invalidateQueries({ queryKey: ['audit-logs'] }),
       ])
     },
@@ -63,30 +58,48 @@ export function ProcurementPage() {
       toast.error(error instanceof Error ? error.message : 'Penerimaan gagal disimpan.'),
   })
 
+  const openReceiptDialog = async (order: PurchaseOrder) => {
+    try {
+      const detail = await queryClient.fetchQuery({
+        queryKey: ['purchase-order', order.id],
+        queryFn: () => getPurchaseOrder(order.id),
+      })
+      if (!detail.data.items.length) {
+        throw new Error('Detail item PO belum tersedia; penerimaan tidak dapat dicatat.')
+      }
+      setReceivingOrder(detail.data)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Detail PO gagal dimuat.')
+    }
+  }
+
   const allOrders = useMemo(() => ordersQuery.data ?? [], [ordersQuery.data])
   const allReqs = useMemo(() => reqQuery.data ?? [], [reqQuery.data])
   const keyword = search.trim().toLowerCase()
 
-  const branches = useMemo(
-    () =>
-      Array.from(new Set(allOrders.map((item) => item.branch).filter(Boolean))).sort((a, b) =>
-        a.localeCompare(b, 'id'),
-      ),
-    [allOrders],
-  )
+  const suppliers = useMemo(() => {
+    const options = new Map<string, string>()
+    allOrders.forEach((order) => options.set(order.supplierId || order.supplier, order.supplier))
+    return Array.from(options, ([id, name]) => ({ id, name })).sort((a, b) =>
+      a.name.localeCompare(b.name, 'id'),
+    )
+  }, [allOrders])
 
   const baseOrders = useMemo(
     () =>
       allOrders
-        .filter((item) => branchFilter === 'Semua cabang' || item.branch === branchFilter)
+        .filter(
+          (item) =>
+            supplierFilter === 'all' || (item.supplierId || item.supplier) === supplierFilter,
+        )
         .filter((item) =>
           !keyword
             ? true
-            : `${item.id} ${item.supplier} ${item.branch} ${item.status}`
+            : `${item.id} ${item.supplier} ${item.deliveryLocation} ${item.status}`
                 .toLowerCase()
                 .includes(keyword),
         ),
-    [allOrders, branchFilter, keyword],
+    [allOrders, supplierFilter, keyword],
   )
 
   const filteredReqs = useMemo(
@@ -102,6 +115,8 @@ export function ProcurementPage() {
   const statusCounts = useMemo(() => {
     const counts: Record<PoStatusKey, number> = {
       draft: 0,
+      pending_approval: 0,
+      approved: 0,
       sent: 0,
       confirmed: 0,
       shipped: 0,
@@ -125,10 +140,11 @@ export function ProcurementPage() {
 
   const availableStatuses = PO_STATUS_ORDER.filter((key) => statusCounts[key] > 0)
   const visibleTotal = useMemo(
-    () =>
-      tab === 'po'
-        ? visibleOrders.reduce((sum, item) => sum + (item.total || 0), 0)
-        : filteredReqs.reduce((sum, item) => sum + (item.total || 0), 0),
+    () => {
+      if (tab === 'po') return visibleOrders.reduce((sum, item) => sum + item.total, 0)
+      if (!filteredReqs.length || filteredReqs.some((item) => item.total === undefined)) return undefined
+      return filteredReqs.reduce((sum, item) => sum + (item.total ?? 0), 0)
+    },
     [tab, visibleOrders, filteredReqs],
   )
 
@@ -193,7 +209,7 @@ export function ProcurementPage() {
           </div>
         )}
 
-        {/* Filter pill status + dropdown cabang + total nilai ringkas */}
+        {/* Filter pill status + dropdown supplier + total nilai ringkas */}
         <div className="proc-filters">
           {tab === 'po' && (
             <div className="proc-filter-group" role="tablist" aria-label="Filter status PO">
@@ -220,15 +236,15 @@ export function ProcurementPage() {
                 </button>
               ))}
 
-              <label className="proc-branch-select" aria-label="Filter cabang">
+              <label className="proc-supplier-select" aria-label="Filter supplier">
                 <select
-                  value={branchFilter}
-                  onChange={(event) => setBranchFilter(event.target.value)}
+                  value={supplierFilter}
+                  onChange={(event) => setSupplierFilter(event.target.value)}
                 >
-                  <option value="Semua cabang">Semua cabang</option>
-                  {branches.map((branchName) => (
-                    <option key={branchName} value={branchName}>
-                      {branchName}
+                  <option value="all">Semua supplier</option>
+                  {suppliers.map((supplier) => (
+                    <option key={supplier.id} value={supplier.id}>
+                      {supplier.name}
                     </option>
                   ))}
                 </select>
@@ -237,8 +253,9 @@ export function ProcurementPage() {
             </div>
           )}
 
-          {((tab === 'po' && !ordersQuery.isLoading && !ordersQuery.isError) ||
-            (tab === 'pr' && !reqQuery.isLoading && !reqQuery.isError)) && (
+          {visibleTotal !== undefined &&
+            ((tab === 'po' && !ordersQuery.isLoading && !ordersQuery.isError) ||
+              (tab === 'pr' && !reqQuery.isLoading && !reqQuery.isError)) && (
             <span className="proc-total-summary">
               Total nilai <b>{formatRupiah(visibleTotal)}</b>
             </span>
@@ -250,7 +267,7 @@ export function ProcurementPage() {
             items={visibleOrders}
             loading={ordersQuery.isLoading}
             error={ordersQuery.error?.message}
-            onReceive={(order) => setReceivingOrder(order)}
+            onReceive={(order) => void openReceiptDialog(order)}
           />
         ) : (
           <PrTable
@@ -268,14 +285,13 @@ export function ProcurementPage() {
         }}
         orderId={receivingOrder?.id}
         supplier={receivingOrder?.supplier}
-        remainingQty={receivingOrder ? getRemainingQuantity(receivingOrder) : undefined}
         pending={receiptMutation.isPending}
-        onSubmit={(quantity, condition) => {
+        onSubmit={(items, notes) => {
           if (!receivingOrder) return
           receiptMutation.mutate({
             purchaseOrderId: receivingOrder.id,
-            quantity,
-            condition,
+            items,
+            notes,
           })
         }}
       />

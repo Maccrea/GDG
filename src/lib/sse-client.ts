@@ -30,6 +30,13 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
             })
           : [],
       }
+    case 'step.started':
+      return {
+        type: 'step.started',
+        runId,
+        stepId: String(data.subtask_id ?? data.step_id ?? ''),
+        title: String(data.title ?? ''),
+      }
     case 'tool.called':
       return {
         type: 'tool.called',
@@ -52,8 +59,19 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
         approvalId: String(data.approval_id ?? ''),
         detail: String(data.title ?? ''),
       }
+    case 'run.resumed':
+      return {
+        type: 'run.resumed',
+        runId,
+        approvalId: String(data.approval_id ?? ''),
+        decision: String(data.decision ?? ''),
+      }
     case 'run.completed':
-      return { type: 'run.completed', runId }
+      return {
+        type: 'run.completed',
+        runId,
+        summary: typeof data.summary === 'string' ? data.summary : undefined,
+      }
     case 'run.failed':
       return { type: 'run.failed', runId, message: String(data.message ?? data.error ?? 'Run agen gagal.') }
     case 'run.cancelled':

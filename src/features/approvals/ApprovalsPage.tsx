@@ -10,7 +10,7 @@ import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { useUiStore } from '../../stores/ui-store'
 import './approvals.css'
 
-type FilterKey = 'all' | 'po' | 'transfer'
+type FilterKey = 'all' | 'po' | 'transfer' | 'adjustment'
 
 export function ApprovalsPage({
   approvals: suppliedApprovals,
@@ -62,6 +62,8 @@ export function ApprovalsPage({
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['purchase-orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['purchase-requisitions'] }),
+        queryClient.invalidateQueries({ queryKey: ['transfers'] }),
         queryClient.invalidateQueries({ queryKey: ['audit-logs'] }),
       ])
     },
@@ -78,13 +80,16 @@ export function ApprovalsPage({
 
   const pending = approvals.filter((item) => item.status === 'pending')
   const poCount = pending.filter((item) => item.type === 'purchase_order').length
-  const transferCount = pending.length - poCount
+  const transferCount = pending.filter((item) => item.type === 'stock_transfer').length
+  const adjustmentCount = pending.filter((item) => item.type === 'stock_adjustment').length
   const filtered =
     filter === 'all'
       ? pending
       : filter === 'po'
         ? pending.filter((item) => item.type === 'purchase_order')
-        : pending.filter((item) => item.type !== 'purchase_order')
+        : filter === 'transfer'
+          ? pending.filter((item) => item.type === 'stock_transfer')
+          : pending.filter((item) => item.type === 'stock_adjustment')
   const visible = compact ? pending.slice(0, 2) : filtered
 
   return (
@@ -92,14 +97,20 @@ export function ApprovalsPage({
       {!compact && !query.isLoading && !query.isError && pending.length > 1 && (
         <div className="ap-toolbar">
           <span className="ap-toolbar-count">{pending.length} usulan menunggu keputusan</span>
-          {poCount > 0 && transferCount > 0 && (
+          {[poCount, transferCount, adjustmentCount].filter((count) => count > 0).length > 1 && (
             <div className="ap-filters" role="tablist" aria-label="Filter jenis usulan">
               {(
                 [
                   ['all', `Semua (${pending.length})`],
                   ['po', `PO (${poCount})`],
                   ['transfer', `Transfer (${transferCount})`],
+                  ['adjustment', `Penyesuaian stok (${adjustmentCount})`],
                 ] as const
+              ).filter(([key]) =>
+                key === 'all' ||
+                (key === 'po' && poCount > 0) ||
+                (key === 'transfer' && transferCount > 0) ||
+                (key === 'adjustment' && adjustmentCount > 0),
               ).map(([key, label]) => (
                 <button
                   key={key}

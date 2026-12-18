@@ -6,6 +6,7 @@ const TOOL_LABELS: Record<string, string> = {
   forecast_demand: 'Menghitung kebutuhan',
   get_supplier_options: 'Memilih supplier',
   create_purchase_requisition: 'Menyusun PO',
+  create_stock_transfer: 'Menyusun transfer stok',
   'approval.required': 'Menunggu persetujuanmu',
 }
 

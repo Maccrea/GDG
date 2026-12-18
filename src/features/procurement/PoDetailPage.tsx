@@ -7,11 +7,16 @@ import { EmptyState } from '../../components/shared/EmptyState'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { downloadFile } from '../../lib/desktop'
 import { formatDaysUntil, formatRupiah } from '../../lib/format'
-import { downloadPurchaseOrder, getPurchaseOrder, receiveGoods } from './api'
+import {
+  downloadPurchaseOrder,
+  getPurchaseOrder,
+  receiveGoods,
+  simulateSupplierUpdate,
+} from './api'
 import { GoodsReceiptDialog } from './components/GoodsReceiptDialog'
 import { PoProgressBar } from './components/PoProgressBar'
 import { PoTimeline } from './components/PoTimeline'
-import { PO_STATUS_META, getRemainingQuantity, normalizePoStatus } from './procurement-utils'
+import { PO_STATUS_META, normalizePoStatus } from './procurement-utils'
 import './procurement.css'
 
 export function PoDetailPage() {
@@ -28,21 +33,39 @@ export function PoDetailPage() {
   })
 
   const receipt = useMutation({
-    mutationFn: (input: { quantity: number; condition: 'good' | 'damaged' | 'partial' }) =>
-      receiveGoods({ purchaseOrderId: id, ...input }),
-    onSuccess: async () => {
-      toast.success('Penerimaan barang tersimpan.')
+    mutationFn: (input: Parameters<typeof receiveGoods>[0]) => receiveGoods(input),
+    onSuccess: async (result) => {
+      toast.success(
+        result.discrepancy?.approval_id
+          ? 'Penerimaan tersimpan; selisih barang menunggu persetujuan.'
+          : 'Penerimaan barang tersimpan.',
+      )
       setReceiptOpen(false)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['purchase-order', id] }),
         queryClient.invalidateQueries({ queryKey: ['purchase-orders'] }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: ['approvals'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['audit-logs'] }),
       ])
     },
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : 'Penerimaan gagal disimpan.'),
+  })
+  const supplierUpdate = useMutation({
+    mutationFn: (status: 'confirmed' | 'shipped') => simulateSupplierUpdate(id, status),
+    onSuccess: async () => {
+      toast.success('Status dari supplier diperbarui.')
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['purchase-order', id] }),
+        queryClient.invalidateQueries({ queryKey: ['purchase-orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['audit-logs'] }),
+      ])
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : 'Status supplier gagal diperbarui.'),
   })
 
   if (query.isLoading) {
@@ -74,7 +97,6 @@ export function PoDetailPage() {
   const meta = PO_STATUS_META[statusKey]
   const totalOrdered = order.items.reduce((sum, item) => sum + item.quantity, 0)
   const totalReceived = order.items.reduce((sum, item) => sum + item.received, 0)
-  const remainingQty = getRemainingQuantity(order)
 
   async function handleDownload() {
     setDownloading(true)
@@ -107,7 +129,7 @@ export function PoDetailPage() {
               <span className={`proc-pill tone-${meta.tone}`}>{meta.label}</span>
             </div>
             <p className="proc-detail-sub">
-              {order.supplier} · {order.branch}
+              {order.supplier} · Tujuan: {order.deliveryLocation}
               {order.expectedAt && statusKey !== 'received' && statusKey !== 'cancelled'
                 ? ` · ${formatDaysUntil(order.expectedAt)}`
                 : ''}
@@ -137,13 +159,38 @@ export function PoDetailPage() {
               <Download size={14} /> {downloading ? 'Mengunduh…' : 'Unduh PO'}
             </button>
 
-            {statusKey !== 'received' && statusKey !== 'cancelled' && (
+            {meta.canReceive && order.items.length > 0 && (
               <button
                 type="button"
                 className="proc-btn proc-btn--primary"
                 onClick={() => setReceiptOpen(true)}
               >
                 <PackageCheck size={15} /> Catat barang tiba
+              </button>
+            )}
+            {meta.canReceive && order.items.length === 0 && (
+              <span className="proc-cell-muted">
+                Detail item belum tersedia untuk pencatatan penerimaan.
+              </span>
+            )}
+            {import.meta.env.VITE_USE_MOCK === 'true' && statusKey === 'sent' && (
+              <button
+                type="button"
+                className="proc-btn proc-btn--outline"
+                disabled={supplierUpdate.isPending}
+                onClick={() => supplierUpdate.mutate('confirmed')}
+              >
+                {supplierUpdate.isPending ? 'Memperbarui…' : 'Simulasikan supplier konfirmasi'}
+              </button>
+            )}
+            {import.meta.env.VITE_USE_MOCK === 'true' && statusKey === 'confirmed' && (
+              <button
+                type="button"
+                className="proc-btn proc-btn--outline"
+                disabled={supplierUpdate.isPending}
+                onClick={() => supplierUpdate.mutate('shipped')}
+              >
+                {supplierUpdate.isPending ? 'Memperbarui…' : 'Simulasikan barang dikirim'}
               </button>
             )}
           </div>
@@ -221,9 +268,10 @@ export function PoDetailPage() {
         onOpenChange={setReceiptOpen}
         orderId={order.id}
         supplier={order.supplier}
-        remainingQty={remainingQty}
         pending={receipt.isPending}
-        onSubmit={(quantity, condition) => receipt.mutate({ quantity, condition })}
+        onSubmit={(items, notes) =>
+          receipt.mutate({ purchaseOrderId: id, items, notes })
+        }
       />
     </section>
   )

@@ -72,7 +72,9 @@ export function AppShell() {
           onMenuOpen={() => setMenuOpen(true)}
           onNotify={notify}
           onSimulate={() => void agent.startRun('Analisis lonjakan demand dan usulkan pengadaan.', 'simulation')}
-          showBranchSelect
+          showBranchSelect={
+            activePage === 'Beranda' || activePage === 'Inventory' || activePage === 'Transfer'
+          }
         />
         <main className="page-content"><Outlet context={agent} /></main>
       </div>

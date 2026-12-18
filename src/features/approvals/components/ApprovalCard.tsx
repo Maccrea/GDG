@@ -16,6 +16,10 @@ type ApprovalMeta = Approval & {
   riskLevel?: RiskLevel
 }
 
+function isApprovalLine(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
 const RISK_LABEL: Record<RiskLevel, string> = {
   high: 'Risiko tinggi',
   medium: 'Risiko sedang',
@@ -35,7 +39,6 @@ function getItemLabel(approval: ApprovalMeta) {
 function getInitialQty(approval: ApprovalMeta): number | null {
   const direct = approval.quantity ?? approval.qty ?? approval.recommendedQty
   if (typeof direct === 'number' && Number.isFinite(direct) && direct > 0) return direct
-  if (approval.type === 'purchase_order' && approval.amount === 1968000) return 240
   return null
 }
 
@@ -46,15 +49,36 @@ function getModifiedPayload(approval: ApprovalMeta, quantity: number) {
     if (index !== 0 || !item || typeof item !== 'object' || Array.isArray(item)) return item
     return { ...item, qty: quantity }
   })
-  return {
-    ...payload,
-    items,
-    total: metaPrice(approval, quantity) ?? payload.total,
-  }
+  if (approval.type !== 'purchase_order') return { ...payload, items }
+  const originalQuantity = initialQuantity(approval)
+  const allItemsPriced = items.every(
+    (item) =>
+      isApprovalLine(item) &&
+      typeof item.unit_price === 'number' &&
+      typeof item.qty === 'number',
+  )
+  const updatedTotal = allItemsPriced
+    ? items.reduce((sum, item) => {
+        if (!isApprovalLine(item)) return sum
+        const line = item
+        return sum + Number(line.qty) * Number(line.unit_price)
+      }, 0)
+    : typeof approval.unitPrice === 'number' && originalQuantity !== null
+      ? Math.max(
+          0,
+          approval.amount -
+            originalQuantity * approval.unitPrice +
+            quantity * approval.unitPrice,
+        )
+      : payload.total
+  return { ...payload, items, total: updatedTotal }
 }
 
-function metaPrice(approval: ApprovalMeta, quantity: number) {
-  return typeof approval.unitPrice === 'number' ? Math.round(approval.unitPrice * quantity) : undefined
+function initialQuantity(approval: ApprovalMeta) {
+  const quantity = approval.quantity ?? approval.qty ?? approval.recommendedQty
+  return typeof quantity === 'number' && Number.isFinite(quantity) && quantity > 0
+    ? quantity
+    : null
 }
 
 export function ApprovalCard({
@@ -70,6 +94,12 @@ export function ApprovalCard({
 }) {
   const meta = approval as ApprovalMeta
   const isPo = approval.type === 'purchase_order'
+  const typeClass =
+    approval.type === 'purchase_order'
+      ? 'ap-type--po'
+      : approval.type === 'stock_adjustment'
+        ? 'ap-type--adjustment'
+        : 'ap-type--transfer'
   const risk: RiskLevel = meta.riskLevel ?? 'high'
   const itemLabel = getItemLabel(meta)
   const initialQty = getInitialQty(meta)
@@ -109,7 +139,7 @@ export function ApprovalCard({
       <article className="ap-card">
         <div className="ap-card-head">
           <span className={`ap-risk ap-risk--${risk}`}>{RISK_LABEL[risk]}</span>
-          <span className={`ap-type ${isPo ? 'ap-type--po' : 'ap-type--transfer'}`}>
+          <span className={`ap-type ${typeClass}`}>
             {isPo ? 'Purchase order' : approval.type === 'stock_adjustment' ? 'Penyesuaian stok' : 'Transfer stok'}
           </span>
         </div>
@@ -160,7 +190,9 @@ export function ApprovalCard({
           ) : (
             <span className="ap-transfer-note">
               <ArrowLeftRight size={15} strokeWidth={2} aria-hidden="true" />
-              Transfer stok antar cabang
+              {approval.type === 'stock_adjustment'
+                ? 'Verifikasi penyesuaian stok'
+                : 'Transfer stok antar cabang'}
             </span>
           )}
         </div>

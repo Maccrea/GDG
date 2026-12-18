@@ -59,10 +59,19 @@ export function PrTable({
               <tr key={item.id}>
                 <td className="proc-cell-main">
                   <b>{item.id}</b>
+                  {(item.reason || item.itemCount !== undefined) && (
+                    <small>
+                      {[item.reason, item.itemCount !== undefined ? `${item.itemCount} produk` : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  )}
                 </td>
-                <td className="proc-cell-muted">{item.supplier}</td>
+                <td className="proc-cell-muted">{item.supplier || 'Belum ditentukan'}</td>
                 <td className="proc-cell-muted">{formatWibDate(item.createdAt)}</td>
-                <td className="col-num proc-cell-total">{formatRupiah(item.total)}</td>
+                <td className="col-num proc-cell-total">
+                  {item.total === undefined ? '—' : formatRupiah(item.total)}
+                </td>
                 <td className="col-status">
                   <span className={`proc-pill tone-${meta.tone}`}>{meta.label}</span>
                 </td>

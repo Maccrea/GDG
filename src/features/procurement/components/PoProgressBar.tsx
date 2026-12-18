@@ -41,8 +41,8 @@ export function PoProgressBar({
     status === 'cancelled'
       ? '—'
       : status === 'received'
-        ? '5/5'
-        : `${Math.min(5, meta.activeIndex + 1)}/5`
+        ? `${PO_STAGES.length}/${PO_STAGES.length}`
+        : `${Math.min(PO_STAGES.length, meta.activeIndex + 1)}/${PO_STAGES.length}`
 
   return (
     <div

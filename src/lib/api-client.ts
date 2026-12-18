@@ -44,10 +44,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       const body = JSON.parse(text) as unknown
       if (body && typeof body === 'object') {
         const record = body as Record<string, unknown>
-        const detail = record.detail
+        const nestedError =
+          record.error && typeof record.error === 'object' && !Array.isArray(record.error)
+            ? record.error as Record<string, unknown>
+            : record
+        const detail = nestedError.detail ?? record.detail
         const message =
-          typeof record.message === 'string'
-            ? record.message
+          typeof nestedError.message === 'string'
+            ? nestedError.message
+            : typeof record.message === 'string'
+              ? record.message
             : typeof detail === 'string'
               ? detail
               : Array.isArray(detail)
@@ -61,11 +67,18 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
                     .join('; ')
                 : undefined
         error = {
-          code: typeof record.code === 'string' ? record.code : 'request_failed',
+          code:
+            typeof nestedError.code === 'string'
+              ? nestedError.code
+              : typeof record.code === 'string'
+                ? record.code
+                : 'request_failed',
           message: message ?? response.statusText,
           details:
-            record.details && typeof record.details === 'object'
-              ? record.details as Record<string, unknown>
+            nestedError.details && typeof nestedError.details === 'object'
+              ? nestedError.details as Record<string, unknown>
+              : record.details && typeof record.details === 'object'
+                ? record.details as Record<string, unknown>
               : undefined,
         }
       }
