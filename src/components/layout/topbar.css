@@ -1,0 +1,457 @@
+/* ===== Topbar — Gaya Pill Terang Bersih Sesuai Gambar ===== */
+.topbar {
+  --tb-bg: #f3f5f8;
+  --tb-surface: #ffffff;
+  --tb-search-bg: #eceff4;
+  --tb-soft: #e6ebf2;
+  --tb-border: rgba(15, 23, 42, 0.06);
+  --tb-ink: #18202c;
+  --tb-muted: #647084;
+  --tb-badge-bg: #ef4444;
+  --tb-badge-ink: #ffffff;
+  --tb-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.14);
+
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 74px;
+  padding: 14px 28px;
+  background: var(--tb-bg);
+}
+
+:root[data-theme='dark'] .topbar,
+.app-shell[data-theme='dark'] .topbar {
+  --tb-bg: #0f1726;
+  --tb-surface: #172236;
+  --tb-search-bg: #1e2b42;
+  --tb-soft: #253552;
+  --tb-border: rgba(148, 163, 184, 0.14);
+  --tb-ink: #f1f5f9;
+  --tb-muted: #94a3b8;
+  --tb-badge-bg: #ef4444;
+  --tb-badge-ink: #ffffff;
+  --tb-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.65);
+}
+
+.topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mobile-menu {
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--tb-border);
+  border-radius: 999px;
+  background: var(--tb-surface);
+  color: var(--tb-ink);
+  cursor: pointer;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.breadcrumb b {
+  color: var(--tb-ink);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+/* Search Pill */
+.top-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: 244px;
+  height: 42px;
+  padding: 0 14px 0 16px;
+  border: 1px solid var(--tb-border);
+  border-radius: 999px;
+  background: var(--tb-search-bg);
+  color: var(--tb-muted);
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.top-search:focus-within {
+  background: var(--tb-surface);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.top-search input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--tb-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.top-search input::placeholder {
+  color: var(--tb-muted);
+}
+
+.top-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.top-search-clear {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tb-soft);
+  color: var(--tb-muted);
+  cursor: pointer;
+}
+
+.top-search-clear:hover {
+  color: var(--tb-ink);
+}
+
+/* Branch Select Pill */
+.branch-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 30px 0 14px;
+  border: 1px solid var(--tb-border);
+  border-radius: 999px;
+  background: var(--tb-surface);
+  color: var(--tb-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.branch-select select {
+  max-width: 140px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--tb-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  appearance: none;
+  cursor: pointer;
+}
+
+.branch-select > svg:last-child {
+  position: absolute;
+  right: 11px;
+  pointer-events: none;
+  color: var(--tb-muted);
+}
+
+/* Tombol Simulasi Lonjakan */
+.simulate-topbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--tb-border);
+  border-radius: 999px;
+  background: var(--tb-surface);
+  color: var(--tb-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.simulate-topbar:hover {
+  background: var(--tb-soft);
+}
+
+.simulate-topbar:active {
+  transform: scale(0.99);
+}
+
+/* Tombol Bulat Notifikasi & Tema */
+.icon-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--tb-border);
+  border-radius: 999px;
+  background: var(--tb-surface);
+  color: var(--tb-ink);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.icon-button:hover {
+  background: var(--tb-soft);
+}
+
+/* Badge Merah di Pojok Kanan Atas Bell */
+.notification-wrap {
+  position: relative;
+}
+
+.notification-button > i {
+  position: absolute;
+  top: -3px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid var(--tb-bg);
+  border-radius: 999px;
+  background: var(--tb-badge-bg);
+  color: var(--tb-badge-ink);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Popover Notifikasi */
+.notification-popover {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  z-index: 25;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  padding: 14px 16px;
+  border: 1px solid var(--tb-border);
+  border-radius: 18px;
+  background: var(--tb-surface);
+  color: var(--tb-ink);
+  box-shadow: var(--tb-shadow);
+}
+
+.notification-popover > b {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.notification-popover > b small {
+  color: var(--tb-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.notification-popover p {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 11px 0;
+  border-top: 1px solid var(--tb-soft);
+}
+
+.notice-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+}
+
+.notice-dot.amber {
+  background: #f59e0b;
+}
+
+.notice-dot.green {
+  background: #10b981;
+}
+
+.notification-popover strong,
+.notification-popover p small {
+  display: block;
+}
+
+.notification-popover strong {
+  color: var(--tb-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.notification-popover p small {
+  margin-top: 3px;
+  color: var(--tb-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.notification-popover > button {
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 0 2px;
+  border: 0;
+  border-top: 1px solid var(--tb-soft);
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .topbar {
+    padding: 12px 18px;
+  }
+  .mobile-menu {
+    display: grid;
+  }
+  .breadcrumb b {
+    font-size: 22px;
+  }
+  .top-search {
+    width: 184px;
+  }
+}
+
+@media (max-width: 680px) {
+  .top-search {
+    display: none;
+  }
+  .simulate-topbar span {
+    display: none;
+  }
+  .simulate-topbar {
+    width: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* ===== Custom Branch Filter Dropdown ===== */
+.branch-filter {
+  position: relative;
+}
+
+.branch-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--tb-border);
+  border-radius: 999px;
+  background: var(--tb-surface);
+  color: var(--tb-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.branch-trigger:hover {
+  background: var(--tb-soft);
+}
+
+.branch-trigger.is-open {
+  border-color: rgba(37, 99, 235, 0.35);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.branch-chevron {
+  color: var(--tb-muted);
+  transition: transform 0.16s ease;
+}
+
+.branch-trigger.is-open .branch-chevron {
+  transform: rotate(180deg);
+}
+
+.branch-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  min-width: 184px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--tb-border);
+  border-radius: 16px;
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow);
+}
+
+.branch-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--tb-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.branch-option:hover {
+  background: var(--tb-soft);
+}
+
+.branch-option.is-active {
+  background: rgba(37, 99, 235, 0.1);
+  color: #2563eb;
+  font-weight: 700;
+}
+
+:root[data-theme='dark'] .branch-option.is-active,
+.app-shell[data-theme='dark'] .branch-option.is-active {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+}

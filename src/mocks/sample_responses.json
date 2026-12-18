@@ -1,0 +1,2209 @@
+﻿{
+  "_meta": {
+    "service": "JagaRak Backend",
+    "base_url_local": "http://127.0.0.1:8000/api/v1",
+    "base_url_production_example": "https://api-projek.com/api/v1",
+    "auth_header": "Authorization: Bearer <access_token>",
+    "demo_account": {
+      "email": "manajer@jagarak.id",
+      "password": "<redacted-demo-password>",
+      "role": "ops_manager"
+    },
+    "note": "Seluruh response di bawah ini diambil langsung dari output endpoint JagaRak Backend."
+  },
+  "endpoints": {
+    "GET /health": {
+      "status_code": 200,
+      "response": {
+        "status": "ok",
+        "service": "JagaRak Backend"
+      }
+    },
+    "POST /api/v1/auth/login": {
+      "status_code": 200,
+      "request": {
+        "email": "manajer@jagarak.id",
+        "password": "<redacted-demo-password>"
+      },
+      "response": {
+        "access_token": "<redacted-demo-token>",
+        "token_type": "bearer",
+        "user": {
+          "id": "19da5620-4a49-4d49-bcee-eb00b45bb529",
+          "name": "Manajer Operasional",
+          "email": "manajer@jagarak.id",
+          "role": "ops_manager"
+        }
+      }
+    },
+    "GET /api/v1/auth/me": {
+      "status_code": 200,
+      "response": {
+        "id": "19da5620-4a49-4d49-bcee-eb00b45bb529",
+        "name": "Manajer Operasional",
+        "email": "manajer@jagarak.id",
+        "role": "ops_manager"
+      }
+    },
+    "GET /api/v1/dashboard/summary": {
+      "status_code": 200,
+      "response": {
+        "stockout_count": 20,
+        "critical_count": 21,
+        "low_count": 20,
+        "overstock_count": 21,
+        "ok_count": 78,
+        "pending_approvals": 0,
+        "open_pos": 2,
+        "branch_health": [
+          {
+            "branch_id": "12a23ee0-327a-4dac-9710-e0225e8df5b1",
+            "branch_name": "Cabang A",
+            "total_skus": 40,
+            "ok_count": 20,
+            "low_count": 1,
+            "critical_count": 0,
+            "stockout_count": 19,
+            "overstock_count": 0,
+            "health_score": 51.6
+          },
+          {
+            "branch_id": "e5eb1004-f1d0-4af2-a67e-899b333d3334",
+            "branch_name": "Cabang B",
+            "total_skus": 40,
+            "ok_count": 20,
+            "low_count": 19,
+            "critical_count": 1,
+            "stockout_count": 0,
+            "overstock_count": 0,
+            "health_score": 81.5
+          },
+          {
+            "branch_id": "607cf105-9822-4a54-930b-d2e761866571",
+            "branch_name": "Cabang C",
+            "total_skus": 40,
+            "ok_count": 19,
+            "low_count": 0,
+            "critical_count": 20,
+            "stockout_count": 0,
+            "overstock_count": 1,
+            "health_score": 62.1
+          },
+          {
+            "branch_id": "1bf23bd0-c813-4dae-be92-1ce496669293",
+            "branch_name": "Cabang D",
+            "total_skus": 40,
+            "ok_count": 19,
+            "low_count": 0,
+            "critical_count": 0,
+            "stockout_count": 1,
+            "overstock_count": 20,
+            "health_score": 90.0
+          }
+        ]
+      }
+    },
+    "GET /api/v1/branches?limit=4": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "12a23ee0-327a-4dac-9710-e0225e8df5b1",
+            "code": "BR-A",
+            "name": "Cabang A",
+            "city": "Jakarta Selatan",
+            "address": "Jl. Kemang Raya No. 12",
+            "locations": [
+              {
+                "id": "63ef2021-ba4f-4edb-a8db-01139c21f4db",
+                "code": "BR-A-BACK",
+                "name": "Cabang A - Backroom",
+                "type": "backroom"
+              },
+              {
+                "id": "cc0c2e1a-318b-4d64-9596-a221174f9a19",
+                "code": "BR-A-SHELF",
+                "name": "Cabang A - Rak Utama",
+                "type": "shelf"
+              }
+            ],
+            "created_at": "2026-12-18T00:01:16+07:00"
+          },
+          {
+            "id": "e5eb1004-f1d0-4af2-a67e-899b333d3334",
+            "code": "BR-B",
+            "name": "Cabang B",
+            "city": "Jakarta Barat",
+            "address": "Jl. Tanjung Duren Raya No. 45",
+            "locations": [
+              {
+                "id": "84e904c9-2690-402f-92fe-b37bea3988a9",
+                "code": "BR-B-BACK",
+                "name": "Cabang B - Backroom",
+                "type": "backroom"
+              },
+              {
+                "id": "278cc1e9-6296-4f7e-9b32-6e28b8ed0616",
+                "code": "BR-B-SHELF",
+                "name": "Cabang B - Rak Utama",
+                "type": "shelf"
+              }
+            ],
+            "created_at": "2026-12-18T00:01:16+07:00"
+          },
+          {
+            "id": "607cf105-9822-4a54-930b-d2e761866571",
+            "code": "BR-C",
+            "name": "Cabang C",
+            "city": "Bandung",
+            "address": "Jl. Riau No. 88",
+            "locations": [
+              {
+                "id": "8fc0ddaf-9bc8-45d7-a5c2-1c55b03b40a9",
+                "code": "BR-C-BACK",
+                "name": "Cabang C - Backroom",
+                "type": "backroom"
+              },
+              {
+                "id": "43786d00-7599-491f-9a78-ae3358439c6b",
+                "code": "BR-C-SHELF",
+                "name": "Cabang C - Rak Utama",
+                "type": "shelf"
+              }
+            ],
+            "created_at": "2026-12-18T00:01:16+07:00"
+          },
+          {
+            "id": "1bf23bd0-c813-4dae-be92-1ce496669293",
+            "code": "BR-D",
+            "name": "Cabang D",
+            "city": "Semarang",
+            "address": "Jl. Pandanaran No. 31",
+            "locations": [
+              {
+                "id": "263d61a2-1201-4a6c-9662-565ff533c07e",
+                "code": "BR-D-BACK",
+                "name": "Cabang D - Backroom",
+                "type": "backroom"
+              },
+              {
+                "id": "0478b704-50bf-484a-8353-4d7e3e65c563",
+                "code": "BR-D-SHELF",
+                "name": "Cabang D - Rak Utama",
+                "type": "shelf"
+              }
+            ],
+            "created_at": "2026-12-18T00:01:16+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 4,
+          "total": 4
+        }
+      }
+    },
+    "GET /api/v1/products?limit=5": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "sku": "SKU-001",
+            "name": "Mie Goreng",
+            "category": "Makanan Instan",
+            "unit": "pcs",
+            "pack_size": 40,
+            "unit_price": 3200,
+            "review_days": 7,
+            "created_at": "2026-12-18T00:01:16+07:00"
+          },
+          {
+            "id": "0f3adb7a-71e3-4feb-b5e8-09df92990064",
+            "sku": "SKU-002",
+            "name": "Kopi Sachet",
+            "category": "Minuman",
+            "unit": "renceng",
+            "pack_size": 10,
+            "unit_price": 14500,
+            "review_days": 7,
+            "created_at": "2026-12-18T00:01:16+07:00"
+          },
+          {
+            "id": "db595e44-7d70-4777-b139-7e487bc751c8",
+            "sku": "SKU-003",
+            "name": "Susu UHT",
+            "category": "Minuman",
+            "unit": "kotak",
+            "pack_size": 24,
+            "unit_price": 6500,
+            "review_days": 7,
+            "created_at": "2026-12-18T00:01:16+07:00"
+          },
+          {
+            "id": "7fbcf5f3-d0ac-4f5e-aa3b-e53f2a624948",
+            "sku": "SKU-004",
+            "name": "Teh Botol",
+            "category": "Minuman",
+            "unit": "botol",
+            "pack_size": 24,
+            "unit_price": 4200,
+            "review_days": 7,
+            "created_at": "2026-12-18T00:01:16+07:00"
+          },
+          {
+            "id": "23ff877c-6e76-4159-9cdf-5fffb913bdd9",
+            "sku": "SKU-005",
+            "name": "Gula 1 kg",
+            "category": "Bahan Pokok",
+            "unit": "pack",
+            "pack_size": 20,
+            "unit_price": 16500,
+            "review_days": 7,
+            "created_at": "2026-12-18T00:01:16+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 5,
+          "total": 40
+        }
+      }
+    },
+    "GET /api/v1/suppliers": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+            "code": "SUP-01",
+            "name": "PT Sumber Pangan",
+            "contact_email": "order@sumberpangan.co.id",
+            "phone": "021-5550101",
+            "reliability_score": 0.91,
+            "default_lead_time_days": 3,
+            "created_at": "2026-12-18T00:01:16+07:00"
+          },
+          {
+            "id": "ae9162fc-fa80-477f-9574-c0f32a1f2b1a",
+            "code": "SUP-02",
+            "name": "CV Mitra Kopi",
+            "contact_email": "sales@mitrakopi.id",
+            "phone": "021-5550202",
+            "reliability_score": 0.85,
+            "default_lead_time_days": 2,
+            "created_at": "2026-12-18T00:01:16+07:00"
+          },
+          {
+            "id": "dc4596a4-6c41-47fd-b8ec-18a0e1afcf7f",
+            "code": "SUP-03",
+            "name": "PT Susu Nusantara",
+            "contact_email": "b2b@susunusantara.co.id",
+            "phone": "021-5550303",
+            "reliability_score": 0.88,
+            "default_lead_time_days": 3,
+            "created_at": "2026-12-18T00:01:16+07:00"
+          },
+          {
+            "id": "f459a9d2-44c1-4613-9717-18da839e2059",
+            "code": "SUP-04",
+            "name": "UD Gula Jaya",
+            "contact_email": "admin@gulajaya.id",
+            "phone": "024-7770404",
+            "reliability_score": 0.79,
+            "default_lead_time_days": 4,
+            "created_at": "2026-12-18T00:01:16+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 4
+        }
+      }
+    },
+    "GET /api/v1/inventory?location_type=shelf&limit=5": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "product_sku": "SKU-001",
+            "product_name": "Mie Goreng",
+            "category": "Makanan Instan",
+            "location_id": "cc0c2e1a-318b-4d64-9596-a221174f9a19",
+            "location_name": "Cabang A - Rak Utama",
+            "location_type": "shelf",
+            "branch_id": "12a23ee0-327a-4dac-9710-e0225e8df5b1",
+            "branch_name": "Cabang A",
+            "on_hand": 18,
+            "reserved": 0,
+            "on_order": 0,
+            "min": 18,
+            "max": 104,
+            "safety": 7,
+            "rop": 36,
+            "avg_daily": 9.71,
+            "sigma_daily": 2.49,
+            "days_to_stockout": 1.9,
+            "status": "low",
+            "updated_at": "2026-12-18T00:01:20+07:00"
+          },
+          {
+            "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "product_sku": "SKU-001",
+            "product_name": "Mie Goreng",
+            "category": "Makanan Instan",
+            "location_id": "278cc1e9-6296-4f7e-9b32-6e28b8ed0616",
+            "location_name": "Cabang B - Rak Utama",
+            "location_type": "shelf",
+            "branch_id": "e5eb1004-f1d0-4af2-a67e-899b333d3334",
+            "branch_name": "Cabang B",
+            "on_hand": 22,
+            "reserved": 0,
+            "on_order": 0,
+            "min": 15,
+            "max": 93,
+            "safety": 5,
+            "rop": 31,
+            "avg_daily": 8.82,
+            "sigma_daily": 1.71,
+            "days_to_stockout": 2.5,
+            "status": "low",
+            "updated_at": "2026-12-18T00:01:20+07:00"
+          },
+          {
+            "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "product_sku": "SKU-001",
+            "product_name": "Mie Goreng",
+            "category": "Makanan Instan",
+            "location_id": "43786d00-7599-491f-9a78-ae3358439c6b",
+            "location_name": "Cabang C - Rak Utama",
+            "location_type": "shelf",
+            "branch_id": "607cf105-9822-4a54-930b-d2e761866571",
+            "branch_name": "Cabang C",
+            "on_hand": 48,
+            "reserved": 0,
+            "on_order": 0,
+            "min": 15,
+            "max": 88,
+            "safety": 5,
+            "rop": 30,
+            "avg_daily": 8.33,
+            "sigma_daily": 1.72,
+            "days_to_stockout": 5.8,
+            "status": "ok",
+            "updated_at": "2026-12-18T00:01:20+07:00"
+          },
+          {
+            "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "product_sku": "SKU-001",
+            "product_name": "Mie Goreng",
+            "category": "Makanan Instan",
+            "location_id": "0478b704-50bf-484a-8353-4d7e3e65c563",
+            "location_name": "Cabang D - Rak Utama",
+            "location_type": "shelf",
+            "branch_id": "1bf23bd0-c813-4dae-be92-1ce496669293",
+            "branch_name": "Cabang D",
+            "on_hand": 102,
+            "reserved": 0,
+            "on_order": 0,
+            "min": 13,
+            "max": 77,
+            "safety": 5,
+            "rop": 27,
+            "avg_daily": 7.22,
+            "sigma_daily": 1.66,
+            "days_to_stockout": 14.1,
+            "status": "overstock",
+            "updated_at": "2026-12-18T00:01:20+07:00"
+          },
+          {
+            "product_id": "0f3adb7a-71e3-4feb-b5e8-09df92990064",
+            "product_sku": "SKU-002",
+            "product_name": "Kopi Sachet",
+            "category": "Minuman",
+            "location_id": "cc0c2e1a-318b-4d64-9596-a221174f9a19",
+            "location_name": "Cabang A - Rak Utama",
+            "location_type": "shelf",
+            "branch_id": "12a23ee0-327a-4dac-9710-e0225e8df5b1",
+            "branch_name": "Cabang A",
+            "on_hand": 84,
+            "reserved": 0,
+            "on_order": 0,
+            "min": 26,
+            "max": 154,
+            "safety": 10,
+            "rop": 53,
+            "avg_daily": 14.36,
+            "sigma_daily": 3.53,
+            "days_to_stockout": 5.8,
+            "status": "ok",
+            "updated_at": "2026-12-18T00:01:20+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 5,
+          "total": 160
+        }
+      }
+    },
+    "GET /api/v1/inventory/:product_id/:location_id": {
+      "status_code": 200,
+      "example_path": "/api/v1/inventory/a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a/cc0c2e1a-318b-4d64-9596-a221174f9a19",
+      "response": {
+        "item": {
+          "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+          "product_sku": "SKU-001",
+          "product_name": "Mie Goreng",
+          "category": "Makanan Instan",
+          "location_id": "cc0c2e1a-318b-4d64-9596-a221174f9a19",
+          "location_name": "Cabang A - Rak Utama",
+          "location_type": "shelf",
+          "branch_id": "12a23ee0-327a-4dac-9710-e0225e8df5b1",
+          "branch_name": "Cabang A",
+          "on_hand": 18,
+          "reserved": 0,
+          "on_order": 0,
+          "min": 18,
+          "max": 104,
+          "safety": 7,
+          "rop": 36,
+          "avg_daily": 9.71,
+          "sigma_daily": 2.49,
+          "days_to_stockout": 1.9,
+          "status": "low",
+          "updated_at": "2026-12-18T00:01:20+07:00"
+        },
+        "forecast": {
+          "avg_daily": 9.72,
+          "sigma": 2.45,
+          "safety_stock": 7,
+          "rop": 36,
+          "target_max": 104,
+          "forecast_14d": 136,
+          "days_to_stockout": 1.9,
+          "formula_note": "SS = 1.65 * sigma * sqrt(lead_time); ROP = avg_daily * lead_time + SS"
+        },
+        "movements": [
+          {
+            "id": "9f22b3ac-2a01-4a29-bacc-ad136735927b",
+            "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "product_name": "Mie Goreng",
+            "location_id": "cc0c2e1a-318b-4d64-9596-a221174f9a19",
+            "location_name": "Cabang A - Rak Utama",
+            "movement_type": "sale",
+            "qty_delta": -9,
+            "balance_after": 18,
+            "reference_type": "pos",
+            "reference_id": null,
+            "notes": "Penjualan harian Cabang A",
+            "created_by": "pos_sync",
+            "created_at": "2026-12-17T20:01:14+07:00"
+          }
+        ],
+        "supplier_options": [
+          {
+            "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+            "supplier_name": "PT Sumber Pangan",
+            "unit_price": 3200,
+            "lead_time_days": 3,
+            "moq": 80,
+            "reliability": 0.91,
+            "is_preferred": true,
+            "score": 0.982,
+            "score_breakdown": {
+              "price_score": 1.0,
+              "lead_time_score": 1.0,
+              "reliability_score": 0.91,
+              "moq_fit_score": 1.0,
+              "weights": {
+                "price": 0.4,
+                "lead_time": 0.3,
+                "reliability": 0.2,
+                "moq_fit": 0.1
+              }
+            }
+          },
+          {
+            "supplier_id": "ae9162fc-fa80-477f-9574-c0f32a1f2b1a",
+            "supplier_name": "CV Mitra Kopi",
+            "unit_price": 3400,
+            "lead_time_days": 3,
+            "moq": 120,
+            "reliability": 0.85,
+            "is_preferred": false,
+            "score": 0.805,
+            "score_breakdown": {
+              "price_score": 0.657,
+              "lead_time_score": 1.0,
+              "reliability_score": 0.85,
+              "moq_fit_score": 0.717,
+              "weights": {
+                "price": 0.4,
+                "lead_time": 0.3,
+                "reliability": 0.2,
+                "moq_fit": 0.1
+              }
+            }
+          },
+          {
+            "supplier_id": "dc4596a4-6c41-47fd-b8ec-18a0e1afcf7f",
+            "supplier_name": "PT Susu Nusantara",
+            "unit_price": 3550,
+            "lead_time_days": 5,
+            "moq": 120,
+            "reliability": 0.88,
+            "is_preferred": false,
+            "score": 0.528,
+            "score_breakdown": {
+              "price_score": 0.4,
+              "lead_time_score": 0.4,
+              "reliability_score": 0.88,
+              "moq_fit_score": 0.717,
+              "weights": {
+                "price": 0.4,
+                "lead_time": 0.3,
+                "reliability": 0.2,
+                "moq_fit": 0.1
+              }
+            }
+          }
+        ]
+      }
+    },
+    "GET /api/v1/stock-movements?limit=5": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "9f22b3ac-2a01-4a29-bacc-ad136735927b",
+            "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "product_name": "Mie Goreng",
+            "location_id": "cc0c2e1a-318b-4d64-9596-a221174f9a19",
+            "location_name": "Cabang A - Rak Utama",
+            "movement_type": "sale",
+            "qty_delta": -9,
+            "balance_after": 18,
+            "reference_type": "pos",
+            "reference_id": null,
+            "notes": "Penjualan harian Cabang A",
+            "created_by": "pos_sync",
+            "created_at": "2026-12-17T20:01:14+07:00"
+          },
+          {
+            "id": "31a58c60-fa3a-4245-a201-8dd227086476",
+            "product_id": "23ff877c-6e76-4159-9cdf-5fffb913bdd9",
+            "product_name": "Gula 1 kg",
+            "location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "location_name": "Gudang Pusat",
+            "movement_type": "receipt",
+            "qty_delta": 32,
+            "balance_after": 140,
+            "reference_type": "purchase_order",
+            "reference_id": "6a7bd759-4bff-466a-8cab-182951ec9504",
+            "notes": "Penerimaan PO-0405",
+            "created_by": "Manajer Operasional",
+            "created_at": "2026-12-16T00:01:14+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 5,
+          "total": 2
+        }
+      }
+    },
+    "GET /api/v1/sales/daily": {
+      "status_code": 200,
+      "example_path": "/api/v1/sales/daily?product_id=a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a&branch_id=12a23ee0-327a-4dac-9710-e0225e8df5b1&days=7",
+      "response": {
+        "data": [
+          {
+            "date": "2026-12-12",
+            "qty": 15,
+            "was_stockout": false
+          },
+          {
+            "date": "2026-12-13",
+            "qty": 11,
+            "was_stockout": false
+          },
+          {
+            "date": "2026-12-14",
+            "qty": 7,
+            "was_stockout": false
+          },
+          {
+            "date": "2026-12-15",
+            "qty": 12,
+            "was_stockout": false
+          },
+          {
+            "date": "2026-12-16",
+            "qty": 9,
+            "was_stockout": false
+          },
+          {
+            "date": "2026-12-17",
+            "qty": 6,
+            "was_stockout": false
+          },
+          {
+            "date": "2026-12-18",
+            "qty": 6,
+            "was_stockout": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/agent/runs": {
+      "status_code": 202,
+      "request": {
+        "goal": "Cek stok kritis semua cabang dan usulkan PO terbaik",
+        "trigger": "manual"
+      },
+      "response": {
+        "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+        "status": "queued"
+      }
+    },
+    "GET /api/v1/agent/runs": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "goal": "Cek stok kritis semua cabang dan usulkan PO terbaik",
+            "trigger": "manual",
+            "status": "waiting_approval",
+            "summary": "Menunggu persetujuan manajer untuk: PO ke PT Sumber Pangan, 1 SKU (Mie Goreng)",
+            "created_by": "Manajer Operasional",
+            "created_at": "2026-12-18T00:01:22+07:00",
+            "completed_at": null
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 5,
+          "total": 1
+        }
+      }
+    },
+    "GET /api/v1/agent/runs/:id": {
+      "status_code": 200,
+      "example_path": "/api/v1/agent/runs/5bf77be2-b3ad-4b70-a651-352c3f44902b",
+      "response": {
+        "id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+        "status": "waiting_approval",
+        "goal": "Cek stok kritis semua cabang dan usulkan PO terbaik",
+        "trigger": "manual",
+        "summary": "Menunggu persetujuan manajer untuk: PO ke PT Sumber Pangan, 1 SKU (Mie Goreng)",
+        "output_json": null,
+        "steps": [
+          {
+            "id": "679321da-e38a-49e4-b647-55f35f13d0e8",
+            "step_index": 1,
+            "event_type": "run.started",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "679321da-e38a-49e4-b647-55f35f13d0e8",
+              "ts": "2026-12-18T00:01:22+07:00",
+              "goal": "Cek stok kritis semua cabang dan usulkan PO terbaik"
+            }
+          },
+          {
+            "id": "1655deb6-2e2c-45c7-98ae-959e0bf68c8d",
+            "step_index": 2,
+            "event_type": "plan.created",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "1655deb6-2e2c-45c7-98ae-959e0bf68c8d",
+              "ts": "2026-12-18T00:01:22+07:00",
+              "subtasks": [
+                {
+                  "id": "st-1",
+                  "title": "Memindai stok cabang & rak"
+                },
+                {
+                  "id": "st-2",
+                  "title": "Menghitung forecast & batas ROP"
+                },
+                {
+                  "id": "st-3",
+                  "title": "Mengecek gudang & membandingkan supplier"
+                },
+                {
+                  "id": "st-4",
+                  "title": "Menyusun usulan transfer / PO"
+                },
+                {
+                  "id": "st-5",
+                  "title": "Menunggu persetujuan manajer"
+                }
+              ]
+            }
+          },
+          {
+            "id": "6abcf5aa-bbc5-48c6-b423-c724bf0b2d47",
+            "step_index": 3,
+            "event_type": "step.started",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "6abcf5aa-bbc5-48c6-b423-c724bf0b2d47",
+              "ts": "2026-12-18T00:01:22+07:00",
+              "subtask_id": "st-1",
+              "title": "Memindai stok cabang & rak"
+            }
+          },
+          {
+            "id": "d37ba2e4-6db4-40ea-a7fd-892b10f5893f",
+            "step_index": 4,
+            "event_type": "tool.called",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "d37ba2e4-6db4-40ea-a7fd-892b10f5893f",
+              "ts": "2026-12-18T00:01:22+07:00",
+              "tool": "get_inventory_snapshot",
+              "args": {
+                "branch_id": null,
+                "category": null,
+                "status": null
+              }
+            }
+          },
+          {
+            "id": "0f6a72b6-2bc4-4e01-b857-7a96240140ea",
+            "step_index": 5,
+            "event_type": "tool.result",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "0f6a72b6-2bc4-4e01-b857-7a96240140ea",
+              "ts": "2026-12-18T00:01:22+07:00",
+              "tool": "get_inventory_snapshot",
+              "ok": true,
+              "summary": "Memindai 360 posisi stok cabang & gudang.",
+              "duration_ms": 64
+            }
+          },
+          {
+            "id": "2c0c5ec5-ac1e-4ebb-88b8-a053b5911163",
+            "step_index": 6,
+            "event_type": "step.started",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "2c0c5ec5-ac1e-4ebb-88b8-a053b5911163",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "subtask_id": "st-2",
+              "title": "Menghitung forecast & batas ROP"
+            }
+          },
+          {
+            "id": "fb76bf05-f5f5-46ca-9b22-53b62ebb8ad4",
+            "step_index": 7,
+            "event_type": "tool.called",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "fb76bf05-f5f5-46ca-9b22-53b62ebb8ad4",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "tool": "forecast_demand",
+              "args": {
+                "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+                "branch_id": "12a23ee0-327a-4dac-9710-e0225e8df5b1",
+                "horizon_days": 14
+              }
+            }
+          },
+          {
+            "id": "e498fd39-fd4c-445f-8c98-9a3cfa52326e",
+            "step_index": 8,
+            "event_type": "tool.result",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "e498fd39-fd4c-445f-8c98-9a3cfa52326e",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "tool": "forecast_demand",
+              "ok": true,
+              "summary": "Mie Goreng: avg 9.72/hari, ROP 36, estimasi habis 1.9 hari.",
+              "duration_ms": 21
+            }
+          },
+          {
+            "id": "6595a3ba-eb38-43e9-805d-0c79e35344a5",
+            "step_index": 9,
+            "event_type": "step.started",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "6595a3ba-eb38-43e9-805d-0c79e35344a5",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "subtask_id": "st-3",
+              "title": "Mengecek gudang & membandingkan supplier"
+            }
+          },
+          {
+            "id": "e4035bf5-e507-4cb4-b102-ba3128397085",
+            "step_index": 10,
+            "event_type": "tool.called",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "e4035bf5-e507-4cb4-b102-ba3128397085",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "tool": "get_warehouse_stock",
+              "args": {
+                "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a"
+              }
+            }
+          },
+          {
+            "id": "99c2be30-9eeb-42a1-ab8d-59070d8c0b52",
+            "step_index": 11,
+            "event_type": "tool.result",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "99c2be30-9eeb-42a1-ab8d-59070d8c0b52",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "tool": "get_warehouse_stock",
+              "ok": true,
+              "summary": "Stok Gudang Pusat tersedia 12 unit.",
+              "duration_ms": 9
+            }
+          },
+          {
+            "id": "e3fec334-f8f8-4a4a-b7e1-949e7f5d03c9",
+            "step_index": 12,
+            "event_type": "step.started",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "e3fec334-f8f8-4a4a-b7e1-949e7f5d03c9",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "subtask_id": "st-4",
+              "title": "Menyusun usulan transfer / PO"
+            }
+          },
+          {
+            "id": "755a8917-3a03-4248-80eb-eaacffeb7537",
+            "step_index": 13,
+            "event_type": "tool.called",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "755a8917-3a03-4248-80eb-eaacffeb7537",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "tool": "get_supplier_options",
+              "args": {
+                "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+                "desired_qty": 120
+              }
+            }
+          },
+          {
+            "id": "25620329-5503-42f1-8cb1-9f9d846bb1a1",
+            "step_index": 14,
+            "event_type": "tool.result",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "25620329-5503-42f1-8cb1-9f9d846bb1a1",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "tool": "get_supplier_options",
+              "ok": true,
+              "summary": "Supplier terbaik: PT Sumber Pangan (skor 0.982).",
+              "duration_ms": 3
+            }
+          },
+          {
+            "id": "8430e5f6-127f-4d3a-8839-a6c0a453623e",
+            "step_index": 15,
+            "event_type": "tool.called",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "8430e5f6-127f-4d3a-8839-a6c0a453623e",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "tool": "create_purchase_requisition",
+              "args": {
+                "items": [
+                  {
+                    "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+                    "location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+                    "qty": 120
+                  }
+                ],
+                "reason": "Stok Mie Goreng kritis (sisa 18, ROP 36)",
+                "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+                "idempotency_key": "run-5bf77be2-b3ad-4b70-a651-352c3f44902b-pr"
+              }
+            }
+          },
+          {
+            "id": "82e361c7-e48a-4bd4-b346-6268b5f4008d",
+            "step_index": 16,
+            "event_type": "tool.result",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "82e361c7-e48a-4bd4-b346-6268b5f4008d",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "tool": "create_purchase_requisition",
+              "ok": true,
+              "summary": "PR-2026-002 dibuat otomatis.",
+              "duration_ms": 14
+            }
+          },
+          {
+            "id": "460f9cd7-cc17-4c87-b61c-9ca9390837da",
+            "step_index": 17,
+            "event_type": "tool.called",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "460f9cd7-cc17-4c87-b61c-9ca9390837da",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "tool": "draft_purchase_order",
+              "args": {
+                "pr_id": "165775f0-e11f-460d-a419-65842044e7d5",
+                "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+                "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+                "items": [
+                  {
+                    "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+                    "qty": 120
+                  }
+                ],
+                "reasoning": "Stok Mie Goreng di Cabang A tersisa 18 unit (ROP 36, estimasi habis 1.9 hari, lead time 3 hari).",
+                "evidence": [
+                  {
+                    "tool": "forecast_demand",
+                    "summary": "rata-rata 9.72 unit/hari, 28 hari"
+                  },
+                  {
+                    "tool": "get_supplier_options",
+                    "summary": "PT Sumber Pangan skor 0.982"
+                  }
+                ],
+                "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+                "idempotency_key": "run-5bf77be2-b3ad-4b70-a651-352c3f44902b-po-9cf08a9c-9452-4430-a9c9-a1bd891f7a86"
+              }
+            }
+          },
+          {
+            "id": "0a0d3a5b-0d59-4f4b-9f60-b48808d10e1c",
+            "step_index": 18,
+            "event_type": "tool.result",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "0a0d3a5b-0d59-4f4b-9f60-b48808d10e1c",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "tool": "draft_purchase_order",
+              "ok": true,
+              "summary": "Draft PO total Rp384,000 siap, menunggu persetujuan manajer.",
+              "duration_ms": 24
+            }
+          },
+          {
+            "id": "f60bbff7-fc4e-4775-b215-5f92e00b62d4",
+            "step_index": 19,
+            "event_type": "step.started",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "f60bbff7-fc4e-4775-b215-5f92e00b62d4",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "subtask_id": "st-5",
+              "title": "Menunggu persetujuan manajer"
+            }
+          },
+          {
+            "id": "8e8c3260-6cd7-4641-9a0f-26ef4a0ab49a",
+            "step_index": 20,
+            "event_type": "approval.required",
+            "payload": {
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "step_id": "8e8c3260-6cd7-4641-9a0f-26ef4a0ab49a",
+              "ts": "2026-12-18T00:01:23+07:00",
+              "approval_id": "147b5252-647c-48ee-a1e7-f37d1b621271",
+              "title": "PO ke PT Sumber Pangan, 1 SKU (Mie Goreng)",
+              "risk": "high"
+            }
+          }
+        ],
+        "pending_approvals": [
+          {
+            "id": "147b5252-647c-48ee-a1e7-f37d1b621271",
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "action_type": "purchase_order",
+            "risk": "high",
+            "title": "PO ke PT Sumber Pangan, 1 SKU",
+            "payload": {
+              "pr_id": "165775f0-e11f-460d-a419-65842044e7d5",
+              "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+              "supplier_name": "PT Sumber Pangan",
+              "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+              "items": [
+                {
+                  "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+                  "product_name": "Mie Goreng",
+                  "qty": 120,
+                  "unit_price": 3200
+                }
+              ],
+              "total": 384000
+            },
+            "modified_payload": null,
+            "reasoning": "Stok Mie Goreng di Cabang A tersisa 18 unit (ROP 36, estimasi habis 1.9 hari, lead time 3 hari).",
+            "evidence": [
+              {
+                "tool": "forecast_demand",
+                "summary": "rata-rata 9.72 unit/hari, 28 hari"
+              },
+              {
+                "tool": "get_supplier_options",
+                "summary": "PT Sumber Pangan skor 0.982"
+              }
+            ],
+            "status": "pending",
+            "required_role": "ops_manager",
+            "decision_note": null,
+            "decided_by": null,
+            "decided_at": null,
+            "execution_result": null,
+            "expires_at": "2026-12-19T00:01:23+07:00",
+            "created_at": "2026-12-18T00:01:23+07:00"
+          }
+        ],
+        "created_at": "2026-12-18T00:01:22+07:00",
+        "completed_at": null
+      }
+    },
+    "GET /api/v1/approvals?status=pending": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "147b5252-647c-48ee-a1e7-f37d1b621271",
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "action_type": "purchase_order",
+            "risk": "high",
+            "title": "PO ke PT Sumber Pangan, 1 SKU",
+            "payload": {
+              "pr_id": "165775f0-e11f-460d-a419-65842044e7d5",
+              "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+              "supplier_name": "PT Sumber Pangan",
+              "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+              "items": [
+                {
+                  "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+                  "product_name": "Mie Goreng",
+                  "qty": 120,
+                  "unit_price": 3200
+                }
+              ],
+              "total": 384000
+            },
+            "modified_payload": null,
+            "reasoning": "Stok Mie Goreng di Cabang A tersisa 18 unit (ROP 36, estimasi habis 1.9 hari, lead time 3 hari).",
+            "evidence": [
+              {
+                "tool": "forecast_demand",
+                "summary": "rata-rata 9.72 unit/hari, 28 hari"
+              },
+              {
+                "tool": "get_supplier_options",
+                "summary": "PT Sumber Pangan skor 0.982"
+              }
+            ],
+            "status": "pending",
+            "required_role": "ops_manager",
+            "decision_note": null,
+            "decided_by": null,
+            "decided_at": null,
+            "execution_result": null,
+            "expires_at": "2026-12-19T00:01:23+07:00",
+            "created_at": "2026-12-18T00:01:23+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 1
+        }
+      }
+    },
+    "GET /api/v1/approvals/:id": {
+      "status_code": 200,
+      "example_path": "/api/v1/approvals/147b5252-647c-48ee-a1e7-f37d1b621271",
+      "response": {
+        "id": "147b5252-647c-48ee-a1e7-f37d1b621271",
+        "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+        "action_type": "purchase_order",
+        "risk": "high",
+        "title": "PO ke PT Sumber Pangan, 1 SKU",
+        "payload": {
+          "pr_id": "165775f0-e11f-460d-a419-65842044e7d5",
+          "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+          "supplier_name": "PT Sumber Pangan",
+          "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+          "items": [
+            {
+              "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+              "product_name": "Mie Goreng",
+              "qty": 120,
+              "unit_price": 3200
+            }
+          ],
+          "total": 384000
+        },
+        "modified_payload": null,
+        "reasoning": "Stok Mie Goreng di Cabang A tersisa 18 unit (ROP 36, estimasi habis 1.9 hari, lead time 3 hari).",
+        "evidence": [
+          {
+            "tool": "forecast_demand",
+            "summary": "rata-rata 9.72 unit/hari, 28 hari"
+          },
+          {
+            "tool": "get_supplier_options",
+            "summary": "PT Sumber Pangan skor 0.982"
+          }
+        ],
+        "status": "pending",
+        "required_role": "ops_manager",
+        "decision_note": null,
+        "decided_by": null,
+        "decided_at": null,
+        "execution_result": null,
+        "expires_at": "2026-12-19T00:01:23+07:00",
+        "created_at": "2026-12-18T00:01:23+07:00"
+      }
+    },
+    "POST /api/v1/approvals/:id/modify": {
+      "status_code": 200,
+      "request": {
+        "payload": {
+          "items": [
+            {
+              "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+              "product_name": "Mie Goreng",
+              "qty": 240,
+              "unit_price": 3200
+            }
+          ]
+        },
+        "note": "Tambah buffer promo akhir pekan"
+      },
+      "response": {
+        "status": "modified",
+        "result": {
+          "po_id": "088288f3-e04b-4c31-b18b-302a2e3d1fd5",
+          "po_number": "PO-0404",
+          "status": "sent",
+          "total": 768000
+        },
+        "approval": {
+          "id": "147b5252-647c-48ee-a1e7-f37d1b621271",
+          "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+          "action_type": "purchase_order",
+          "risk": "high",
+          "title": "PO ke PT Sumber Pangan, 1 SKU",
+          "payload": {
+            "pr_id": "165775f0-e11f-460d-a419-65842044e7d5",
+            "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+            "supplier_name": "PT Sumber Pangan",
+            "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "items": [
+              {
+                "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+                "product_name": "Mie Goreng",
+                "qty": 120,
+                "unit_price": 3200
+              }
+            ],
+            "total": 384000
+          },
+          "modified_payload": {
+            "pr_id": "165775f0-e11f-460d-a419-65842044e7d5",
+            "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+            "supplier_name": "PT Sumber Pangan",
+            "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "items": [
+              {
+                "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+                "product_name": "Mie Goreng",
+                "qty": 240,
+                "unit_price": 3200
+              }
+            ],
+            "total": 768000
+          },
+          "reasoning": "Stok Mie Goreng di Cabang A tersisa 18 unit (ROP 36, estimasi habis 1.9 hari, lead time 3 hari).",
+          "evidence": [
+            {
+              "tool": "forecast_demand",
+              "summary": "rata-rata 9.72 unit/hari, 28 hari"
+            },
+            {
+              "tool": "get_supplier_options",
+              "summary": "PT Sumber Pangan skor 0.982"
+            }
+          ],
+          "status": "modified",
+          "required_role": "ops_manager",
+          "decision_note": "Tambah buffer promo akhir pekan",
+          "decided_by": "19da5620-4a49-4d49-bcee-eb00b45bb529",
+          "decided_at": "2026-12-18T00:01:23+07:00",
+          "execution_result": {
+            "po_id": "088288f3-e04b-4c31-b18b-302a2e3d1fd5",
+            "po_number": "PO-0404",
+            "status": "sent",
+            "total": 768000
+          },
+          "expires_at": "2026-12-19T00:01:23+07:00",
+          "created_at": "2026-12-18T00:01:23+07:00"
+        }
+      }
+    },
+    "GET /api/v1/agent/runs/:id/stream (SSE)": {
+      "status_code": 200,
+      "content_type": "text/event-stream",
+      "events": [
+        {
+          "event": "run.started",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "679321da-e38a-49e4-b647-55f35f13d0e8",
+            "ts": "2026-12-18T00:01:22+07:00",
+            "goal": "Cek stok kritis semua cabang dan usulkan PO terbaik"
+          }
+        },
+        {
+          "event": "plan.created",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "1655deb6-2e2c-45c7-98ae-959e0bf68c8d",
+            "ts": "2026-12-18T00:01:22+07:00",
+            "subtasks": [
+              {
+                "id": "st-1",
+                "title": "Memindai stok cabang & rak"
+              },
+              {
+                "id": "st-2",
+                "title": "Menghitung forecast & batas ROP"
+              },
+              {
+                "id": "st-3",
+                "title": "Mengecek gudang & membandingkan supplier"
+              },
+              {
+                "id": "st-4",
+                "title": "Menyusun usulan transfer / PO"
+              },
+              {
+                "id": "st-5",
+                "title": "Menunggu persetujuan manajer"
+              }
+            ]
+          }
+        },
+        {
+          "event": "step.started",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "6abcf5aa-bbc5-48c6-b423-c724bf0b2d47",
+            "ts": "2026-12-18T00:01:22+07:00",
+            "subtask_id": "st-1",
+            "title": "Memindai stok cabang & rak"
+          }
+        },
+        {
+          "event": "tool.called",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "d37ba2e4-6db4-40ea-a7fd-892b10f5893f",
+            "ts": "2026-12-18T00:01:22+07:00",
+            "tool": "get_inventory_snapshot",
+            "args": {
+              "branch_id": null,
+              "category": null,
+              "status": null
+            }
+          }
+        },
+        {
+          "event": "tool.result",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "0f6a72b6-2bc4-4e01-b857-7a96240140ea",
+            "ts": "2026-12-18T00:01:22+07:00",
+            "tool": "get_inventory_snapshot",
+            "ok": true,
+            "summary": "Memindai 360 posisi stok cabang & gudang.",
+            "duration_ms": 64
+          }
+        },
+        {
+          "event": "step.started",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "2c0c5ec5-ac1e-4ebb-88b8-a053b5911163",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "subtask_id": "st-2",
+            "title": "Menghitung forecast & batas ROP"
+          }
+        },
+        {
+          "event": "tool.called",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "fb76bf05-f5f5-46ca-9b22-53b62ebb8ad4",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "tool": "forecast_demand",
+            "args": {
+              "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+              "branch_id": "12a23ee0-327a-4dac-9710-e0225e8df5b1",
+              "horizon_days": 14
+            }
+          }
+        },
+        {
+          "event": "tool.result",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "e498fd39-fd4c-445f-8c98-9a3cfa52326e",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "tool": "forecast_demand",
+            "ok": true,
+            "summary": "Mie Goreng: avg 9.72/hari, ROP 36, estimasi habis 1.9 hari.",
+            "duration_ms": 21
+          }
+        },
+        {
+          "event": "step.started",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "6595a3ba-eb38-43e9-805d-0c79e35344a5",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "subtask_id": "st-3",
+            "title": "Mengecek gudang & membandingkan supplier"
+          }
+        },
+        {
+          "event": "tool.called",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "e4035bf5-e507-4cb4-b102-ba3128397085",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "tool": "get_warehouse_stock",
+            "args": {
+              "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a"
+            }
+          }
+        },
+        {
+          "event": "tool.result",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "99c2be30-9eeb-42a1-ab8d-59070d8c0b52",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "tool": "get_warehouse_stock",
+            "ok": true,
+            "summary": "Stok Gudang Pusat tersedia 12 unit.",
+            "duration_ms": 9
+          }
+        },
+        {
+          "event": "step.started",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "e3fec334-f8f8-4a4a-b7e1-949e7f5d03c9",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "subtask_id": "st-4",
+            "title": "Menyusun usulan transfer / PO"
+          }
+        },
+        {
+          "event": "tool.called",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "755a8917-3a03-4248-80eb-eaacffeb7537",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "tool": "get_supplier_options",
+            "args": {
+              "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+              "desired_qty": 120
+            }
+          }
+        },
+        {
+          "event": "tool.result",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "25620329-5503-42f1-8cb1-9f9d846bb1a1",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "tool": "get_supplier_options",
+            "ok": true,
+            "summary": "Supplier terbaik: PT Sumber Pangan (skor 0.982).",
+            "duration_ms": 3
+          }
+        },
+        {
+          "event": "tool.called",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "8430e5f6-127f-4d3a-8839-a6c0a453623e",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "tool": "create_purchase_requisition",
+            "args": {
+              "items": [
+                {
+                  "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+                  "location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+                  "qty": 120
+                }
+              ],
+              "reason": "Stok Mie Goreng kritis (sisa 18, ROP 36)",
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "idempotency_key": "run-5bf77be2-b3ad-4b70-a651-352c3f44902b-pr"
+            }
+          }
+        },
+        {
+          "event": "tool.result",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "82e361c7-e48a-4bd4-b346-6268b5f4008d",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "tool": "create_purchase_requisition",
+            "ok": true,
+            "summary": "PR-2026-002 dibuat otomatis.",
+            "duration_ms": 14
+          }
+        },
+        {
+          "event": "tool.called",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "460f9cd7-cc17-4c87-b61c-9ca9390837da",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "tool": "draft_purchase_order",
+            "args": {
+              "pr_id": "165775f0-e11f-460d-a419-65842044e7d5",
+              "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+              "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+              "items": [
+                {
+                  "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+                  "qty": 120
+                }
+              ],
+              "reasoning": "Stok Mie Goreng di Cabang A tersisa 18 unit (ROP 36, estimasi habis 1.9 hari, lead time 3 hari).",
+              "evidence": [
+                {
+                  "tool": "forecast_demand",
+                  "summary": "rata-rata 9.72 unit/hari, 28 hari"
+                },
+                {
+                  "tool": "get_supplier_options",
+                  "summary": "PT Sumber Pangan skor 0.982"
+                }
+              ],
+              "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+              "idempotency_key": "run-5bf77be2-b3ad-4b70-a651-352c3f44902b-po-9cf08a9c-9452-4430-a9c9-a1bd891f7a86"
+            }
+          }
+        },
+        {
+          "event": "tool.result",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "0a0d3a5b-0d59-4f4b-9f60-b48808d10e1c",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "tool": "draft_purchase_order",
+            "ok": true,
+            "summary": "Draft PO total Rp384,000 siap, menunggu persetujuan manajer.",
+            "duration_ms": 24
+          }
+        },
+        {
+          "event": "step.started",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "f60bbff7-fc4e-4775-b215-5f92e00b62d4",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "subtask_id": "st-5",
+            "title": "Menunggu persetujuan manajer"
+          }
+        },
+        {
+          "event": "approval.required",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "8e8c3260-6cd7-4641-9a0f-26ef4a0ab49a",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "approval_id": "147b5252-647c-48ee-a1e7-f37d1b621271",
+            "title": "PO ke PT Sumber Pangan, 1 SKU (Mie Goreng)",
+            "risk": "high"
+          }
+        },
+        {
+          "event": "run.resumed",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "253e8c07-96a9-4038-a860-7ba7d0fbabba",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "approval_id": "147b5252-647c-48ee-a1e7-f37d1b621271",
+            "decision": "modified"
+          }
+        },
+        {
+          "event": "run.completed",
+          "data": {
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "step_id": "72399e4a-5511-4f40-a991-93b44c02cc93",
+            "ts": "2026-12-18T00:01:23+07:00",
+            "summary": "Usulan 'PO ke PT Sumber Pangan, 1 SKU' telah modified oleh Manajer Operasional dan dieksekusi.",
+            "stats": {
+              "steps": 22,
+              "decision": "modified"
+            }
+          }
+        }
+      ]
+    },
+    "POST /api/v1/dev/simulate (short_delivery)": {
+      "status_code": 200,
+      "request": {
+        "scenario": "short_delivery"
+      },
+      "response": {
+        "scenario": "short_delivery",
+        "message": "Simulasi kiriman kurang dibuat sebagai approval 54fd22f2-7e5c-4108-abee-382023eb914c",
+        "approval_id": "54fd22f2-7e5c-4108-abee-382023eb914c"
+      }
+    },
+    "POST /api/v1/approvals/:id/reject": {
+      "status_code": 200,
+      "request": {
+        "reason": "Supplier akan kirim kekurangan besok"
+      },
+      "response": {
+        "status": "rejected",
+        "approval": {
+          "id": "54fd22f2-7e5c-4108-abee-382023eb914c",
+          "run_id": null,
+          "action_type": "stock_adjustment",
+          "risk": "high",
+          "title": "Simulasi kiriman kurang pada PO-0404 (Mie Goreng)",
+          "payload": {
+            "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "delta": -60,
+            "reason": "Simulasi short_delivery: kurang 60 unit dari PO-0404"
+          },
+          "modified_payload": null,
+          "reasoning": "Kiriman dari supplier lebih sedikit dari jumlah pesanan pada PO. Perlu approval adjustment.",
+          "evidence": [
+            {
+              "tool": "goods_receipt_reconciliation",
+              "summary": "Selisih -60 unit"
+            }
+          ],
+          "status": "rejected",
+          "required_role": "ops_manager",
+          "decision_note": "Supplier akan kirim kekurangan besok",
+          "decided_by": "19da5620-4a49-4d49-bcee-eb00b45bb529",
+          "decided_at": "2026-12-18T00:01:23+07:00",
+          "execution_result": {
+            "rejected": true,
+            "reason": "Supplier akan kirim kekurangan besok"
+          },
+          "expires_at": "2026-12-19T00:01:23+07:00",
+          "created_at": "2026-12-18T00:01:23+07:00"
+        }
+      }
+    },
+    "POST /api/v1/agent/runs/:id/cancel": {
+      "status_code": 200,
+      "response": {
+        "status": "cancelled"
+      }
+    },
+    "POST /api/v1/approvals/:id/approve": {
+      "status_code": 200,
+      "request": {
+        "note": "Sesuai hasil cek gudang"
+      },
+      "response": {
+        "status": "approved",
+        "result": {
+          "movement_id": "3fef11f8-aed3-458c-8505-f1e4480e9577",
+          "balance_after": 0,
+          "status": "stockout"
+        },
+        "approval": {
+          "id": "408fb8da-f3ef-433a-9e43-9eb26fde6b35",
+          "run_id": null,
+          "action_type": "stock_adjustment",
+          "risk": "high",
+          "title": "Simulasi kiriman kurang pada PO-0404 (Mie Goreng)",
+          "payload": {
+            "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "delta": -60,
+            "reason": "Simulasi short_delivery: kurang 60 unit dari PO-0404"
+          },
+          "modified_payload": null,
+          "reasoning": "Kiriman dari supplier lebih sedikit dari jumlah pesanan pada PO. Perlu approval adjustment.",
+          "evidence": [
+            {
+              "tool": "goods_receipt_reconciliation",
+              "summary": "Selisih -60 unit"
+            }
+          ],
+          "status": "approved",
+          "required_role": "ops_manager",
+          "decision_note": "Sesuai hasil cek gudang",
+          "decided_by": "19da5620-4a49-4d49-bcee-eb00b45bb529",
+          "decided_at": "2026-12-18T00:01:24+07:00",
+          "execution_result": {
+            "movement_id": "3fef11f8-aed3-458c-8505-f1e4480e9577",
+            "balance_after": 0,
+            "status": "stockout"
+          },
+          "expires_at": "2026-12-19T00:01:23+07:00",
+          "created_at": "2026-12-18T00:01:23+07:00"
+        }
+      }
+    },
+    "GET /api/v1/purchase-requisitions": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "f1888ec0-0b71-4b38-869d-392f6225d695",
+            "pr_number": "PR-2026-003",
+            "status": "open",
+            "reason": "Stok Mie Goreng kritis (sisa 18, ROP 36)",
+            "run_id": "40dfe574-e652-4b76-a923-023fbe256522",
+            "created_by": "Agen Prima",
+            "items_count": 1,
+            "created_at": "2026-12-18T00:01:24+07:00"
+          },
+          {
+            "id": "165775f0-e11f-460d-a419-65842044e7d5",
+            "pr_number": "PR-2026-002",
+            "status": "converted",
+            "reason": "Stok Mie Goreng kritis (sisa 18, ROP 36)",
+            "run_id": "5bf77be2-b3ad-4b70-a651-352c3f44902b",
+            "created_by": "Agen Prima",
+            "items_count": 1,
+            "created_at": "2026-12-18T00:01:23+07:00"
+          },
+          {
+            "id": "a56d9432-c475-4d1c-b054-702e5ca1a7e6",
+            "pr_number": "PR-2026-001",
+            "status": "converted",
+            "reason": "Restock stok gudang pusat untuk produk fast-moving",
+            "run_id": null,
+            "created_by": "agent_ino",
+            "items_count": 1,
+            "created_at": "2026-12-18T00:01:20+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 5,
+          "total": 3
+        }
+      }
+    },
+    "GET /api/v1/purchase-orders": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "088288f3-e04b-4c31-b18b-302a2e3d1fd5",
+            "po_number": "PO-0404",
+            "pr_id": "165775f0-e11f-460d-a419-65842044e7d5",
+            "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+            "supplier_name": "PT Sumber Pangan",
+            "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "status": "sent",
+            "total_amount": 768000,
+            "items_count": 1,
+            "eta": "2026-12-21T00:01:23+07:00",
+            "created_at": "2026-12-18T00:01:23+07:00"
+          },
+          {
+            "id": "6a7bd759-4bff-466a-8cab-182951ec9504",
+            "po_number": "PO-0405",
+            "pr_id": null,
+            "supplier_id": "f459a9d2-44c1-4613-9717-18da839e2059",
+            "supplier_name": "UD Gula Jaya",
+            "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "status": "received",
+            "total_amount": 540000,
+            "items_count": 1,
+            "eta": null,
+            "created_at": "2026-12-18T00:01:20+07:00"
+          },
+          {
+            "id": "b7139bcf-1858-431d-be4f-3cd1c592730a",
+            "po_number": "PO-0411",
+            "pr_id": null,
+            "supplier_id": "ae9162fc-fa80-477f-9574-c0f32a1f2b1a",
+            "supplier_name": "CV Mitra Kopi",
+            "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "status": "confirmed",
+            "total_amount": 860000,
+            "items_count": 1,
+            "eta": "2026-12-20T00:01:14+07:00",
+            "created_at": "2026-12-18T00:01:20+07:00"
+          },
+          {
+            "id": "641eb4c7-8f72-4f8d-894a-c41be88c103a",
+            "po_number": "PO-0412",
+            "pr_id": "a56d9432-c475-4d1c-b054-702e5ca1a7e6",
+            "supplier_id": "9cf08a9c-9452-4430-a9c9-a1bd891f7a86",
+            "supplier_name": "PT Sumber Pangan",
+            "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "status": "shipped",
+            "total_amount": 1450000,
+            "items_count": 2,
+            "eta": "2026-12-19T00:01:14+07:00",
+            "created_at": "2026-12-18T00:01:20+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 5,
+          "total": 4
+        }
+      }
+    },
+    "GET /api/v1/purchase-orders/:id": {
+      "status_code": 200,
+      "example_path": "/api/v1/purchase-orders/b7139bcf-1858-431d-be4f-3cd1c592730a",
+      "response": {
+        "po": {
+          "id": "b7139bcf-1858-431d-be4f-3cd1c592730a",
+          "po_number": "PO-0411",
+          "pr_id": null,
+          "supplier_id": "ae9162fc-fa80-477f-9574-c0f32a1f2b1a",
+          "supplier_name": "CV Mitra Kopi",
+          "delivery_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+          "status": "confirmed",
+          "total_amount": 860000,
+          "eta": "2026-12-20T00:01:14+07:00",
+          "created_at": "2026-12-18T00:01:20+07:00"
+        },
+        "items": [
+          {
+            "id": "12f7fba9-ddba-43bb-a4f4-0affc638f8e5",
+            "product_id": "07e47687-70f1-44b6-a724-2114c5f8748a",
+            "product_sku": "SKU-010",
+            "product_name": "Air Mineral 600 ml",
+            "qty_ordered": 200,
+            "qty_received": 0,
+            "unit_price": 3000,
+            "subtotal": 600000
+          }
+        ],
+        "timeline": [
+          {
+            "status": "draft",
+            "at": "2026-12-17T00:01:14+07:00",
+            "note": "Disusun oleh Agen Prima"
+          },
+          {
+            "status": "sent",
+            "at": "2026-12-17T00:01:14+07:00",
+            "note": "Dikirim ke CV Mitra Kopi"
+          },
+          {
+            "status": "confirmed",
+            "at": "2026-12-17T14:01:14+07:00",
+            "note": "Dikonfirmasi supplier"
+          }
+        ]
+      }
+    },
+    "POST /api/v1/webhooks/supplier": {
+      "status_code": 200,
+      "headers": {
+        "X-Signature": "<hmac-sha256-hex>"
+      },
+      "request": {
+        "po_id": "b7139bcf-1858-431d-be4f-3cd1c592730a",
+        "status": "shipped"
+      },
+      "response": {
+        "status": "ok",
+        "po_id": "b7139bcf-1858-431d-be4f-3cd1c592730a",
+        "po_status": "shipped",
+        "eta": "2026-12-20T00:01:14+07:00"
+      }
+    },
+    "POST /api/v1/purchase-orders/:id/goods-receipts": {
+      "status_code": 200,
+      "request": {
+        "items": [
+          {
+            "product_id": "07e47687-70f1-44b6-a724-2114c5f8748a",
+            "qty_received": 195,
+            "condition": "good"
+          }
+        ],
+        "notes": "Kurang 5 unit dari surat jalan"
+      },
+      "response": {
+        "receipt": {
+          "id": "af26ecee-c21b-4c92-9ef6-1c69e61351c2",
+          "receipt_number": "GR-0401",
+          "po_id": "b7139bcf-1858-431d-be4f-3cd1c592730a",
+          "po_status": "partially_received",
+          "has_discrepancy": true,
+          "created_at": "2026-12-18T00:01:24+07:00"
+        },
+        "discrepancy": {
+          "items": [
+            {
+              "product_id": "07e47687-70f1-44b6-a724-2114c5f8748a",
+              "product_name": "Air Mineral 600 ml",
+              "qty_expected": 200,
+              "qty_received": 195,
+              "delta": -5,
+              "condition": "good"
+            }
+          ],
+          "approval_id": "d9a3409e-3f6a-4bc0-afba-e7bd0397d977"
+        }
+      }
+    },
+    "GET /api/v1/transfers": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "d9f5a778-1a03-47de-96b3-a92cafc1c183",
+            "transfer_number": "TR-205",
+            "product_id": "85e7e136-1f8e-4520-ac4e-69c225aa3572",
+            "product_name": "Minyak Goreng",
+            "from_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "from_location_name": "Gudang Pusat",
+            "to_location_id": "43786d00-7599-491f-9a78-ae3358439c6b",
+            "to_location_name": "Cabang C - Rak Utama",
+            "qty": 36,
+            "qty_received": 36,
+            "status": "received",
+            "created_by": "agent_wiro",
+            "created_at": "2026-12-18T00:01:20+07:00",
+            "received_at": "2026-12-17T00:01:14+07:00"
+          },
+          {
+            "id": "5496a5f3-115d-4f67-a8ed-d47d7980c033",
+            "transfer_number": "TR-209",
+            "product_id": "a6b9cf70-ffb1-4481-a19e-4c0e5333bb2a",
+            "product_name": "Mie Goreng",
+            "from_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "from_location_name": "Gudang Pusat",
+            "to_location_id": "278cc1e9-6296-4f7e-9b32-6e28b8ed0616",
+            "to_location_name": "Cabang B - Rak Utama",
+            "qty": 48,
+            "qty_received": 0,
+            "status": "in_transit",
+            "created_by": "agent_wiro",
+            "created_at": "2026-12-18T00:01:20+07:00",
+            "received_at": null
+          },
+          {
+            "id": "18298d25-fd68-4b69-88dd-74b963df27af",
+            "transfer_number": "TR-210",
+            "product_id": "db595e44-7d70-4777-b139-7e487bc751c8",
+            "product_name": "Susu UHT",
+            "from_location_id": "7478d753-4393-4c06-a8f1-30cf01870573",
+            "from_location_name": "Gudang Pusat",
+            "to_location_id": "0478b704-50bf-484a-8353-4d7e3e65c563",
+            "to_location_name": "Cabang D - Rak Utama",
+            "qty": 60,
+            "qty_received": 0,
+            "status": "in_transit",
+            "created_by": "agent_wiro",
+            "created_at": "2026-12-18T00:01:20+07:00",
+            "received_at": null
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 3
+        }
+      }
+    },
+    "POST /api/v1/transfers/:id/receive": {
+      "status_code": 200,
+      "request": {
+        "items": []
+      },
+      "response": {
+        "id": "5496a5f3-115d-4f67-a8ed-d47d7980c033",
+        "transfer_number": "TR-209",
+        "status": "received",
+        "qty_received": 48,
+        "destination_on_hand": 70,
+        "received_at": "2026-12-18T00:01:24+07:00"
+      }
+    },
+    "POST /api/v1/dev/simulate (demand_spike)": {
+      "status_code": 200,
+      "request": {
+        "scenario": "demand_spike"
+      },
+      "response": {
+        "scenario": "demand_spike",
+        "message": "Lonjakan permintaan diterapkan",
+        "affected": [
+          {
+            "product": "Mie Goreng",
+            "location": "Cabang B - Rak Utama",
+            "new_on_hand": 0
+          },
+          {
+            "product": "Susu UHT",
+            "location": "Cabang D - Rak Utama",
+            "new_on_hand": 6
+          }
+        ]
+      }
+    },
+    "POST /api/v1/dev/simulate (supplier_delay)": {
+      "status_code": 200,
+      "request": {
+        "scenario": "supplier_delay"
+      },
+      "response": {
+        "scenario": "supplier_delay",
+        "message": "PO-0404 ditunda +3 hari",
+        "po_id": "088288f3-e04b-4c31-b18b-302a2e3d1fd5",
+        "new_eta": "2026-12-24T00:01:23+07:00"
+      }
+    },
+    "GET /api/v1/audit-logs": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "dfc4a86e-933c-4b1c-b3bb-7d35e02181a5",
+            "actor": "Simulator",
+            "actor_role": "supplier",
+            "action": "Simulasi keterlambatan supplier pada PO-0404 (+3 hari)",
+            "entity_type": "purchase_order",
+            "entity_id": "088288f3-e04b-4c31-b18b-302a2e3d1fd5",
+            "details": {
+              "po_number": "PO-0404",
+              "new_eta": "2026-12-24T00:01:23+07:00"
+            },
+            "is_agent": false,
+            "created_at": "2026-12-18T00:01:24+07:00"
+          },
+          {
+            "id": "22e47397-a4cb-43c6-a123-c55fa10c2a1a",
+            "actor": "Manajer Operasional",
+            "actor_role": "ops_manager",
+            "action": "Menjalankan simulasi lonjakan permintaan (demand_spike)",
+            "entity_type": "simulator",
+            "entity_id": "858a2d57-557e-40fe-a037-352134cec176",
+            "details": {
+              "scenario": "demand_spike",
+              "affected": [
+                {
+                  "product": "Mie Goreng",
+                  "location": "Cabang B - Rak Utama",
+                  "new_on_hand": 0
+                },
+                {
+                  "product": "Susu UHT",
+                  "location": "Cabang D - Rak Utama",
+                  "new_on_hand": 6
+                }
+              ]
+            },
+            "is_agent": false,
+            "created_at": "2026-12-18T00:01:24+07:00"
+          },
+          {
+            "id": "0b7fb3f1-68be-4d85-9219-9d3e7415d735",
+            "actor": "Manajer Operasional",
+            "actor_role": "ops_manager",
+            "action": "Mengonfirmasi penerimaan transfer TR-209 (48 unit)",
+            "entity_type": "transfer",
+            "entity_id": "5496a5f3-115d-4f67-a8ed-d47d7980c033",
+            "details": {
+              "qty_received": 48,
+              "new_balance": 70
+            },
+            "is_agent": false,
+            "created_at": "2026-12-18T00:01:24+07:00"
+          },
+          {
+            "id": "6da1eab7-1b66-4580-8e3f-4af55daf2fb7",
+            "actor": "Manajer Operasional",
+            "actor_role": "ops_manager",
+            "action": "Mencatat goods receipt GR-0401 untuk PO-0411",
+            "entity_type": "goods_receipt",
+            "entity_id": "af26ecee-c21b-4c92-9ef6-1c69e61351c2",
+            "details": {
+              "po_number": "PO-0411",
+              "has_discrepancy": true,
+              "discrepancies": [
+                {
+                  "product_id": "07e47687-70f1-44b6-a724-2114c5f8748a",
+                  "product_name": "Air Mineral 600 ml",
+                  "qty_expected": 200,
+                  "qty_received": 195,
+                  "delta": -5,
+                  "condition": "good"
+                }
+              ]
+            },
+            "is_agent": false,
+            "created_at": "2026-12-18T00:01:24+07:00"
+          },
+          {
+            "id": "2816bbb5-1c7b-440f-8899-945932ee83ef",
+            "actor": "Supplier Webhook",
+            "actor_role": "supplier",
+            "action": "Memperbarui status PO-0411 menjadi shipped",
+            "entity_type": "purchase_order",
+            "entity_id": "b7139bcf-1858-431d-be4f-3cd1c592730a",
+            "details": {
+              "po_number": "PO-0411",
+              "status": "shipped",
+              "eta": "2026-12-20T00:01:14+07:00"
+            },
+            "is_agent": false,
+            "created_at": "2026-12-18T00:01:24+07:00"
+          },
+          {
+            "id": "939346e7-92fc-4d83-bdfc-8ee7127495df",
+            "actor": "Agen Prima",
+            "actor_role": "agent",
+            "action": "Mengajukan draft PO ke PT Sumber Pangan menunggu persetujuan",
+            "entity_type": "pending_action",
+            "entity_id": "2c99d739-f915-438a-a4c8-bd134db14b0c",
+            "details": {
+              "total": 384000,
+              "sku_count": 1
+            },
+            "is_agent": true,
+            "created_at": "2026-12-18T00:01:24+07:00"
+          },
+          {
+            "id": "197c6326-b371-4e93-bfed-6a4f2e25d111",
+            "actor": "Agen Prima",
+            "actor_role": "agent",
+            "action": "Membuat draft PR PR-2026-003 (1 produk)",
+            "entity_type": "purchase_requisition",
+            "entity_id": "f1888ec0-0b71-4b38-869d-392f6225d695",
+            "details": {
+              "pr_number": "PR-2026-003",
+              "reason": "Stok Mie Goreng kritis (sisa 18, ROP 36)"
+            },
+            "is_agent": true,
+            "created_at": "2026-12-18T00:01:24+07:00"
+          },
+          {
+            "id": "c14626c3-0cef-49cc-95b0-ee644222f2e1",
+            "actor": "Manajer Operasional",
+            "actor_role": "ops_manager",
+            "action": "Menyetujui penyesuaian stok (-60) karena: Simulasi short_delivery: kurang 60 unit dari PO-0404",
+            "entity_type": "inventory",
+            "entity_id": "b45eb266-b393-4b8f-9c75-043ed2d3755c",
+            "details": {
+              "delta": -60,
+              "balance_after": 0,
+              "reason": "Simulasi short_delivery: kurang 60 unit dari PO-0404"
+            },
+            "is_agent": false,
+            "created_at": "2026-12-18T00:01:24+07:00"
+          },
+          {
+            "id": "8e7cb700-a167-4070-8442-9e824f0e0e81",
+            "actor": "Simulator",
+            "actor_role": "system",
+            "action": "Simulasi short_delivery pada PO-0404 (-60 unit)",
+            "entity_type": "pending_action",
+            "entity_id": "408fb8da-f3ef-433a-9e43-9eb26fde6b35",
+            "details": {
+              "po_number": "PO-0404",
+              "short_qty": 60
+            },
+            "is_agent": false,
+            "created_at": "2026-12-18T00:01:24+07:00"
+          },
+          {
+            "id": "636f19ac-0ee3-478c-a719-158b96e1ae97",
+            "actor": "Manajer Operasional",
+            "actor_role": "ops_manager",
+            "action": "Menolak usulan 'Simulasi kiriman kurang pada PO-0404 (Mie Goreng)': Supplier akan kirim kekurangan besok",
+            "entity_type": "pending_action",
+            "entity_id": "54fd22f2-7e5c-4108-abee-382023eb914c",
+            "details": {
+              "reason": "Supplier akan kirim kekurangan besok",
+              "action_type": "stock_adjustment"
+            },
+            "is_agent": false,
+            "created_at": "2026-12-18T00:01:23+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 10,
+          "total": 16
+        }
+      }
+    }
+  },
+  "errors": {
+    "401_unauthorized": {
+      "status_code": 401,
+      "response": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "Missing Bearer access token",
+          "details": {}
+        }
+      }
+    },
+    "422_validation_error": {
+      "status_code": 422,
+      "response": {
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Request validation failed",
+          "details": {
+            "errors": [
+              {
+                "type": "string_too_short",
+                "loc": [
+                  "body",
+                  "email"
+                ],
+                "msg": "String should have at least 3 characters",
+                "input": "x",
+                "ctx": {
+                  "min_length": 3
+                }
+              },
+              {
+                "type": "missing",
+                "loc": [
+                  "body",
+                  "password"
+                ],
+                "msg": "Field required",
+                "input": {
+                  "email": "x"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

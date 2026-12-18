@@ -1,0 +1,653 @@
+/* ===== Riwayat & Audit — Token & Ritme Visual Setara Inventory, Pengadaan & Transfer ===== */
+.his-page,
+.his-sheet {
+  --his-surface: #ffffff;
+  --his-soft: #f2f5fa;
+  --his-hover: #f7f9fd;
+  --his-border: #e5ecf4;
+  --his-outline: #d8e0eb;
+  --his-ink: #171c26;
+  --his-muted: #667085;
+  --his-primary: #1a73e8;
+  --his-primary-hover: #155fc4;
+  --his-shadow: 0 2px 6px rgba(27, 31, 41, 0.03), 0 12px 28px -18px rgba(27, 31, 41, 0.14);
+
+  --st-blue-bar: #1a73e8;
+  --st-blue-bg: #e6f0ff;
+  --st-blue-ink: #1d4ed8;
+
+  --st-amber-bar: #d98a0b;
+  --st-amber-bg: #fef4dd;
+  --st-amber-ink: #a16207;
+
+  --st-green-bar: #15803d;
+  --st-green-bg: #e2f3e8;
+  --st-green-ink: #15803d;
+
+  --st-red-bar: #dc2626;
+  --st-red-bg: #fdeaea;
+  --st-red-ink: #c81e1e;
+}
+
+.his-sheet {
+  width: min(680px, calc(100vw - 24px));
+  max-width: 680px;
+  gap: 0;
+  overflow-y: auto;
+}
+
+:root[data-theme='dark'] .his-page,
+.app-shell[data-theme='dark'] .his-page,
+:root[data-theme='dark'] .his-sheet,
+.app-shell[data-theme='dark'] .his-sheet {
+  --his-surface: #111a2b;
+  --his-soft: #1a263d;
+  --his-hover: #162238;
+  --his-border: #26334a;
+  --his-outline: #33425c;
+  --his-ink: #f1f5f9;
+  --his-muted: #94a3b8;
+  --his-primary: #3b82f6;
+  --his-primary-hover: #2563eb;
+  --his-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.7);
+
+  --st-blue-bg: rgba(59, 130, 246, 0.22);
+  --st-blue-ink: #93c5fd;
+  --st-amber-bg: rgba(245, 158, 11, 0.2);
+  --st-amber-ink: #fcd34d;
+  --st-green-bg: rgba(18, 185, 129, 0.18);
+  --st-green-ink: #6ee7b7;
+  --st-red-bg: rgba(220, 38, 38, 0.2);
+  --st-red-ink: #fca5a5;
+}
+
+.his-page {
+  padding-bottom: 32px;
+}
+
+/* Mapping warna bar proporsi */
+.st-agent, .st-completed { --seg-color: var(--st-green-bar); }
+.st-manager, .st-running { --seg-color: var(--st-blue-bar); }
+.st-supplier, .st-pending { --seg-color: var(--st-amber-bar); }
+.st-failed { --seg-color: var(--st-red-bar); }
+
+.his-card {
+  background: var(--his-surface);
+  border: 1px solid var(--his-border);
+  border-radius: 22px;
+  box-shadow: var(--his-shadow);
+  color: var(--his-ink);
+  overflow: hidden;
+}
+
+.his-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 22px 24px 0;
+}
+
+.his-head h2 {
+  margin: 0;
+  color: var(--his-ink);
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.his-head p {
+  margin: 5px 0 0;
+  color: var(--his-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* Switch pill Audit log / Riwayat run (sesuai screenshot) */
+.his-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.his-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--his-border);
+  border-radius: 999px;
+  background: var(--his-surface);
+  color: var(--his-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.his-switch-btn:hover:not(.is-active) {
+  background: var(--his-soft);
+  border-color: var(--his-outline);
+}
+
+.his-switch-btn.is-active {
+  background: var(--his-primary);
+  border-color: var(--his-primary);
+  color: #ffffff;
+}
+
+/* Bar proporsi */
+.his-ratio-bar {
+  display: flex;
+  gap: 3px;
+  height: 11px;
+  margin: 14px 24px 0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.his-ratio-seg {
+  min-width: 10px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--seg-color);
+  cursor: pointer;
+  transition: opacity 0.16s ease, filter 0.16s ease;
+}
+
+.his-ratio-seg:hover {
+  filter: brightness(1.06);
+}
+
+.his-ratio-seg.is-dimmed {
+  opacity: 0.25;
+}
+
+/* Filter pill */
+.his-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 24px 16px;
+  border-bottom: 1px solid var(--his-soft);
+}
+
+.his-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--his-border);
+  border-radius: 999px;
+  background: var(--his-surface);
+  color: var(--his-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.his-filter-pill span {
+  font-weight: 500;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.his-filter-pill:hover:not(.is-active) {
+  background: var(--his-soft);
+  border-color: var(--his-outline);
+}
+
+.his-filter-pill.is-active {
+  background: var(--his-primary);
+  border-color: var(--his-primary);
+  color: #ffffff;
+}
+
+.his-filter-pill.is-active span {
+  opacity: 0.9;
+}
+
+.his-state {
+  padding: 18px 24px 28px;
+}
+
+/* ===== Activity Feed (Audit log) ===== */
+.his-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.his-feed-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--his-soft);
+  transition: background 0.14s ease;
+}
+
+.his-feed-row:last-child {
+  border-bottom: 0;
+}
+
+.his-feed-row:hover {
+  background: var(--his-hover);
+}
+
+.his-actor-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 84px;
+  max-width: 100%;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.his-actor-pill.tone-blue,
+.his-status-pill.tone-blue {
+  background: var(--st-blue-bg);
+  color: var(--st-blue-ink);
+}
+
+.his-actor-pill.tone-amber,
+.his-status-pill.tone-amber {
+  background: var(--st-amber-bg);
+  color: var(--st-amber-ink);
+}
+
+.his-actor-pill.tone-green,
+.his-status-pill.tone-green {
+  background: var(--st-green-bg);
+  color: var(--st-green-ink);
+}
+
+.his-status-pill.tone-red {
+  background: var(--st-red-bg);
+  color: var(--st-red-ink);
+}
+
+.his-feed-copy {
+  min-width: 0;
+}
+
+.his-feed-copy b {
+  display: block;
+  color: var(--his-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.his-feed-copy small {
+  display: block;
+  margin-top: 2px;
+  color: var(--his-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.his-feed-time {
+  color: var(--his-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ===== Tabel Riwayat Run ===== */
+.his-table-scroll {
+  overflow-x: auto;
+}
+
+.his-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.his-table thead th {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--his-border);
+  color: var(--his-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.his-table thead th:first-child,
+.his-table tbody td:first-child {
+  padding-left: 24px;
+}
+
+.his-table thead th:last-child,
+.his-table tbody td:last-child {
+  padding-right: 24px;
+}
+
+.his-table tbody tr {
+  border-bottom: 1px solid var(--his-soft);
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.his-table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.his-table tbody tr:hover,
+.his-table tbody tr:focus-visible {
+  background: var(--his-hover);
+  outline: none;
+}
+
+.his-table tbody td {
+  padding: 14px;
+  vertical-align: middle;
+}
+
+.his-cell-main b {
+  display: block;
+  color: var(--his-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.his-cell-main small {
+  display: block;
+  margin-top: 2px;
+  color: var(--his-muted);
+  font-size: 12px;
+}
+
+.his-cell-muted {
+  color: var(--his-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.his-table .col-status {
+  width: 140px;
+}
+
+.his-table .col-action {
+  width: 100px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.his-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.his-row-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--his-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: color 0.14s ease, transform 0.14s ease;
+}
+
+.his-table tbody tr:hover .his-row-link {
+  color: var(--his-primary);
+  transform: translateX(2px);
+}
+
+/* ===== Drawer Detail Run ===== */
+.his-sheet-header {
+  gap: 10px;
+  padding: 28px 32px 0;
+}
+
+.his-sheet-eyebrow {
+  color: var(--his-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.his-sheet-title {
+  max-width: calc(100% - 48px);
+  color: var(--his-ink);
+  font-size: 28px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.his-sheet-description {
+  color: var(--his-muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.his-sheet-close {
+  position: absolute;
+  top: 24px;
+  right: 28px;
+  z-index: 1;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--his-border);
+  border-radius: 50%;
+  background: var(--his-surface);
+  color: var(--his-ink);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.his-sheet-close:hover {
+  border-color: var(--his-outline);
+  background: var(--his-soft);
+}
+
+.his-sheet-body {
+  display: grid;
+  gap: 18px;
+  margin-top: 24px;
+  padding: 0 32px 32px;
+}
+
+.his-sheet-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.his-sheet-meta > div {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--his-soft);
+}
+
+.his-sheet-meta small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--his-muted);
+}
+
+.his-sheet-meta b {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--his-ink);
+}
+
+.his-sheet-section {
+  display: grid;
+  gap: 12px;
+}
+
+.his-section-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--his-muted);
+}
+
+.his-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.his-step-item {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+
+.his-step-item:last-child {
+  padding-bottom: 0;
+}
+
+.his-step-item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 22px;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--his-border);
+}
+
+.his-step-node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--st-green-bar);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.his-step-card {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--his-border);
+  border-radius: 12px;
+  background: var(--his-hover);
+}
+
+.his-step-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.his-step-top b {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--his-ink);
+}
+
+.his-step-top small {
+  font-size: 11px;
+  color: var(--his-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.his-step-card p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--his-muted);
+}
+
+.his-sheet-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--his-muted);
+}
+
+@media (max-width: 640px) {
+  .his-head {
+    padding: 18px 16px 0;
+  }
+  .his-ratio-bar {
+    margin: 12px 16px 0;
+  }
+  .his-filters {
+    padding: 12px 16px 14px;
+  }
+  .his-feed-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'actor time'
+      'copy copy';
+    gap: 8px 12px;
+    padding: 13px 16px;
+  }
+  .his-feed-actor { grid-area: actor; }
+  .his-feed-copy { grid-area: copy; }
+  .his-feed-time { grid-area: time; }
+  .his-table thead th:first-child,
+  .his-table tbody td:first-child {
+    padding-left: 16px;
+  }
+  .his-table thead th:last-child,
+  .his-table tbody td:last-child {
+    padding-right: 16px;
+  }
+  .his-sheet-meta {
+    grid-template-columns: 1fr;
+  }
+  .his-sheet-header {
+    padding: 24px 20px 0;
+  }
+  .his-sheet-title {
+    font-size: 24px;
+  }
+  .his-sheet-close {
+    top: 18px;
+    right: 18px;
+    width: 40px;
+    height: 40px;
+  }
+  .his-sheet-body {
+    padding: 0 20px 24px;
+  }
+}

@@ -1,0 +1,48 @@
+.drawer-backdrop { position: fixed; z-index: 25; inset: 0; display: flex; justify-content: flex-end; background: #02070fa6; }
+.evidence-drawer {
+  width: min(410px, 100%);
+  height: 100%;
+  padding: 25px;
+  overflow-y: auto;
+  background: #101a2b;
+  border-left: 1px solid #33415a;
+  box-shadow: -20px 0 70px #0005;
+}
+.drawer-heading { display: flex; align-items: flex-start; justify-content: space-between; }
+.drawer-heading span, .formula-card > span { color: #54d6af; font-size: 8px; font-weight: 750; letter-spacing: .09em; }
+.drawer-heading h2 { margin: 7px 0 0; font-size: 20px; letter-spacing: -.04em; }
+.drawer-intro { margin: 18px 0; color: #93a0b3; font-size: 11px; line-height: 1.65; }
+.formula-card, .supplier-score { padding: 13px; margin-bottom: 10px; background: #141f32; border: 1px solid #2a3951; border-radius: 9px; }
+.formula-card > span, .formula-card > b, .formula-card p { display: block; }
+.formula-card > b { margin-top: 8px; color: #e3eaf2; font-family: var(--font-mono); font-size: 10px; line-height: 1.5; }
+.formula-card p { margin: 8px 0 0; color: #98a6ba; font-size: 10px; }
+.formula-card p strong { color: #f1f5f9; }
+.evidence-title { margin: 22px 0 7px; color: #95a3b7; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.evidence-row { display: flex; gap: 9px; padding: 11px 0; color: #55d6ad; border-bottom: 1px solid #253148; }
+.evidence-row span, .evidence-row b, .evidence-row small { display: block; }
+.evidence-row span { flex: 1; }
+.evidence-row b { color: #dce5ef; font-family: var(--font-mono); font-size: 9px; }
+.evidence-row small { margin-top: 4px; color: #8896aa; font-size: 9px; line-height: 1.4; }
+.supplier-score { margin-top: 20px; background: #0d1728; }
+.supplier-score > div { display: flex; justify-content: space-between; color: #99a7ba; font-size: 9px; }
+.supplier-score > div b { color: #59d9b1; font-family: var(--font-mono); font-size: 17px; }
+.supplier-score > i { display: block; height: 5px; margin: 9px 0; overflow: hidden; background: #26334a; border-radius: 4px; }
+.supplier-score > i span { display: block; width: 87%; height: 100%; background: #12b981; }
+.supplier-score small { color: #77869b; font-size: 8px; }
+.toast-message {
+  position: fixed;
+  z-index: 35;
+  right: 25px;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 15px;
+  color: #d9e8e4;
+  background: #15342f;
+  border: 1px solid #21654f;
+  border-radius: 8px;
+  box-shadow: 0 8px 35px #0005;
+  font-size: 11px;
+}
+.toast-message svg { color: #5bd8b2; }

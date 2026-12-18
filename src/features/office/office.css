@@ -1,0 +1,884 @@
+/* ===== Kantor AI (Default: Light Blue) ===== */
+.office-page {
+  --off-surface: #ffffff;
+  --off-soft: #f2f5fa;
+  --off-border: #e5ecf4;
+  --off-ink: #171c26;
+  --off-muted: #667085;
+  --off-accent: #1a73e8;
+  --off-accent-hover: #155fc4;
+  --off-accent-soft: #e8f1ff;
+  --off-on-accent: #ffffff;
+
+  --off-ok: #15803d;
+  --off-lw: #c77700;
+  --off-cr: #d9620b;
+  --off-out: #d93025;
+  --off-ov: #1a73e8;
+
+  --off-wall: #e8eefb;
+  --off-floor: #efe3cf;
+  --off-desk: #c9a57a;
+  --off-win-top: #9cc8ff;
+  --off-win-bot: #e3f0ff;
+  --off-win-frame: #ffffff;
+  --off-kb: #ede6da;
+  --off-wait-bg: #f5b53d;
+  --off-wait-ink: #1f1400;
+  --off-shadow: 0 2px 6px rgba(27, 31, 41, 0.03), 0 12px 28px -18px rgba(27, 31, 41, 0.16);
+
+  animation: off-in 0.28s both;
+}
+
+:root[data-theme='dark'] .office-page,
+.app-shell[data-theme='dark'] .office-page {
+  --off-surface: #111a2b;
+  --off-soft: #1a263d;
+  --off-border: #26334a;
+  --off-ink: #f1f5f9;
+  --off-muted: #8d9bb0;
+  --off-accent: #3b82f6;
+  --off-accent-hover: #2563eb;
+  --off-accent-soft: rgba(59, 130, 246, 0.18);
+  --off-on-accent: #ffffff;
+
+  --off-ok: #5bd08a;
+  --off-lw: #f5b53d;
+  --off-cr: #ff9152;
+  --off-out: #ff6b62;
+  --off-ov: #8ab4f8;
+
+  --off-wall: #1c2336;
+  --off-floor: #2b2622;
+  --off-desk: #6b5339;
+  --off-win-top: #1d3a6b;
+  --off-win-bot: #0f1c38;
+  --off-win-frame: #161a22;
+  --off-kb: #d8d1c5;
+  --off-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes off-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Grid utama: kedua frame setara persis tingginya */
+.office-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.48fr) minmax(320px, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  height: clamp(500px, calc(100vh - 114px), 590px);
+}
+
+.office-room,
+.office-chat-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  border-radius: 24px;
+  background: var(--off-surface);
+  border: 1px solid var(--off-border);
+  box-shadow: var(--off-shadow);
+  overflow: hidden;
+  color: var(--off-ink);
+}
+
+/* ===== Ruang Kantor (Kiri) ===== */
+.office-wall {
+  flex: 0 0 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 22px;
+  background: var(--off-wall);
+}
+
+.office-window {
+  width: 72px;
+  height: 44px;
+  border-radius: 10px;
+  background: linear-gradient(var(--off-win-top), var(--off-win-bot));
+  border: 4px solid var(--off-win-frame);
+  box-shadow: 0 6px 14px -10px rgba(27, 31, 41, 0.25);
+}
+
+.office-board {
+  min-width: 204px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: var(--off-surface);
+  border: 1px solid var(--off-border);
+  box-shadow: 0 6px 14px -12px rgba(27, 31, 41, 0.22);
+  font-size: 11.5px;
+}
+
+.office-board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.office-board-head b {
+  font-weight: 700;
+  color: var(--off-ink);
+}
+
+.office-board-head small {
+  color: var(--off-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.office-board i {
+  display: block;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--off-border);
+  overflow: hidden;
+}
+
+.office-board u {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--off-accent);
+  text-decoration: none;
+  transition: width 0.5s ease;
+}
+
+.office-floor {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px 18px;
+  padding: 10px 20px;
+  background: var(--off-floor);
+}
+
+.office-desk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 0;
+  cursor: pointer;
+  text-align: center;
+  outline: none;
+}
+
+.office-desk:focus-visible .office-tag {
+  outline: 2px solid var(--off-accent);
+  outline-offset: 2px;
+}
+
+.office-bubble {
+  position: relative;
+  z-index: 3;
+  max-width: 100%;
+  margin-bottom: 6px;
+  padding: 4px 11px;
+  border-radius: 12px;
+  background: var(--off-surface);
+  color: var(--off-ink);
+  border: 1px solid var(--off-border);
+  box-shadow: 0 4px 12px -6px rgba(27, 31, 41, 0.18);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.office-bubble span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.office-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--off-surface);
+  border-right: 1px solid var(--off-border);
+  border-bottom: 1px solid var(--off-border);
+  transform: rotate(45deg);
+}
+
+.office-desk.wait .office-bubble {
+  background: var(--off-wait-bg);
+  color: var(--off-wait-ink);
+  border-color: transparent;
+}
+
+.office-desk.wait .office-bubble::after {
+  background: var(--off-wait-bg);
+  border: 0;
+}
+
+.office-who {
+  position: relative;
+  z-index: 1;
+  width: 68px;
+  margin: 0 auto -24px;
+  flex-shrink: 0;
+  transition: transform 0.22s ease;
+}
+
+.office-desk:hover .office-who {
+  transform: translateY(-3px);
+}
+
+.office-table {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 224px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--off-desk);
+  box-shadow: 0 8px 14px -10px rgba(0, 0, 0, 0.42);
+}
+
+.office-monitor {
+  position: absolute;
+  top: -21px;
+  width: 52px;
+  height: 34px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-radius: 7px;
+  background: #1d2433;
+  border: 2.5px solid #2e374b;
+}
+
+.office-monitor i {
+  display: block;
+  height: 3px;
+  width: 60%;
+  border-radius: 3px;
+  background: #6ea8ff;
+}
+
+.office-monitor i:nth-child(2) {
+  width: 85%;
+  background: #7be0a4;
+}
+
+.office-monitor i:nth-child(3) {
+  width: 45%;
+  background: #ffb36b;
+}
+
+.office-desk.work .office-monitor i {
+  animation: off-line 1s infinite alternate;
+}
+
+.office-desk.work .office-monitor i:nth-child(2) {
+  animation-delay: 0.3s;
+}
+
+@keyframes off-line {
+  to {
+    width: 25%;
+  }
+}
+
+.office-kb {
+  position: absolute;
+  bottom: 7px;
+  width: 44px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--off-kb);
+}
+
+.office-mug {
+  position: absolute;
+  right: 14px;
+  bottom: 8px;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px 3px 5px 5px;
+  background: #ffffff;
+}
+
+.office-tag {
+  display: inline-block;
+  flex-shrink: 0;
+  margin-top: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--off-surface);
+  color: var(--off-ink);
+  border: 1px solid var(--off-border);
+  box-shadow: 0 4px 10px -8px rgba(27, 31, 41, 0.25);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.office-tag small {
+  margin-left: 5px;
+  color: inherit;
+  opacity: 0.72;
+  font-weight: 500;
+}
+
+.office-desk.sel .office-tag {
+  background: var(--off-accent);
+  color: var(--off-on-accent);
+  border-color: var(--off-accent);
+}
+
+/* Footer menyatu di dalam frame kiri */
+.office-room-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--off-surface);
+  border-top: 1px solid var(--off-border);
+}
+
+.office-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--off-muted);
+}
+
+.office-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 18px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--off-accent);
+  color: var(--off-on-accent);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.office-btn:hover:not(:disabled) {
+  background: var(--off-accent-hover);
+  transform: translateY(-1px);
+}
+
+.office-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* ===== Animasi Karakter SVG ===== */
+.office-char {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  animation: off-breathe 4s ease-in-out infinite;
+}
+
+.office-char-header {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--off-soft);
+  overflow: hidden;
+  animation: none;
+}
+
+@keyframes off-breathe {
+  50% {
+    transform: translateY(-2px) scale(1.01);
+  }
+}
+
+.office-arm {
+  transform-box: fill-box;
+  transform-origin: 50% 8%;
+}
+
+.office-desk.work .office-arm.l {
+  animation: off-type 0.35s infinite alternate;
+}
+
+.office-desk.work .office-arm.r {
+  animation: off-type 0.35s 0.17s infinite alternate;
+}
+
+@keyframes off-type {
+  to {
+    transform: rotate(-12deg) translateY(-3px);
+  }
+}
+
+.office-desk.wait .office-arm.r {
+  animation: off-wave 0.7s infinite alternate;
+}
+
+@keyframes off-wave {
+  from {
+    transform: rotate(-135deg);
+  }
+  to {
+    transform: rotate(-165deg);
+  }
+}
+
+.office-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: off-blink 5s infinite;
+}
+
+@keyframes off-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+.office-mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.office-desk.talk .office-mouth {
+  animation: off-talk 0.25s infinite alternate;
+}
+
+@keyframes off-talk {
+  to {
+    transform: scaleY(0.2);
+  }
+}
+
+/* ===== Panel Chat, Analisis & Tugas (Kanan) ===== */
+.office-chat-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--off-border);
+}
+
+.office-chat-header b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.office-sub {
+  font-size: 12px;
+  color: var(--off-muted);
+}
+
+.office-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--off-border);
+}
+
+.office-tab {
+  padding: 6px 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--off-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.office-tab:hover {
+  background: var(--off-soft);
+  color: var(--off-ink);
+}
+
+.office-tab.on {
+  background: var(--off-accent-soft);
+  color: var(--off-accent);
+}
+
+.office-chat-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.office-msg {
+  max-width: 88%;
+  padding: 9px 13px;
+  border-radius: 16px 16px 16px 5px;
+  background: var(--off-soft);
+  color: var(--off-ink);
+  font-size: 13px;
+  line-height: 1.48;
+  animation: off-in 0.22s both;
+}
+
+.office-msg.user {
+  align-self: flex-end;
+  background: var(--off-accent);
+  color: var(--off-on-accent);
+  border-radius: 16px 16px 5px 16px;
+  font-weight: 500;
+}
+
+.office-typing span {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: var(--off-muted);
+  animation: off-bounce 1s infinite;
+}
+
+.office-typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.office-typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes off-bounce {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* ===== Widget Kartu Analisis ===== */
+.office-card-inner {
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: var(--off-soft);
+  border: 1px solid var(--off-border);
+  font-size: 12.5px;
+}
+
+.office-msg .office-card-inner {
+  margin-top: 8px;
+  background: var(--off-surface);
+}
+
+.office-card-inner b {
+  font-weight: 700;
+}
+
+.office-card-inner small {
+  display: block;
+  margin-top: 6px;
+  color: var(--off-muted);
+  font-size: 11.5px;
+}
+
+.office-score {
+  display: grid;
+  grid-template-columns: minmax(0, 112px) minmax(0, 1fr) 40px;
+  gap: 8px;
+  align-items: center;
+  margin: 7px 0;
+  font-size: 12.5px;
+}
+
+.office-score b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.office-score i {
+  display: block;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--off-border);
+  overflow: hidden;
+}
+
+.office-score u {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--off-accent);
+  text-decoration: none;
+}
+
+.office-line-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--off-border);
+}
+
+.office-line-item small {
+  flex: 1;
+  margin: 0;
+}
+
+.office-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 62px;
+  margin-top: 8px;
+}
+
+.office-bars i {
+  flex: 1;
+  border-radius: 5px 5px 2px 2px;
+  background: color-mix(in srgb, var(--off-accent) 45%, transparent);
+}
+
+.office-bars i:last-child {
+  background: var(--off-accent);
+}
+
+.office-eq {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.office-eq b {
+  padding: 3px 9px;
+  border-radius: 9px;
+  background: var(--off-accent-soft);
+  color: var(--off-accent);
+}
+
+.office-eq em {
+  font-style: normal;
+  padding: 3px 11px;
+  border-radius: 9px;
+  background: var(--off-ink);
+  color: var(--off-surface);
+}
+
+.office-eq span {
+  color: var(--off-muted);
+}
+
+.office-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--st-c, var(--off-accent));
+  background: color-mix(in srgb, var(--st-c, var(--off-accent)) 14%, transparent);
+}
+
+.s-ok {
+  --st-c: var(--off-ok);
+}
+
+.s-low,
+.s-sent {
+  --st-c: var(--off-lw);
+}
+
+.s-critical {
+  --st-c: var(--off-cr);
+}
+
+.s-stockout {
+  --st-c: var(--off-out);
+}
+
+.s-overstock,
+.s-shipped,
+.s-confirmed {
+  --st-c: var(--off-ov);
+}
+
+.office-task-btn {
+  display: block;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--off-border);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--off-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.office-task-btn:hover {
+  background: var(--off-soft);
+  border-color: #cbd5e1;
+}
+
+.office-task-btn small {
+  display: block;
+  margin-top: 2px;
+  color: var(--off-muted);
+  font-size: 11.5px;
+}
+
+/* Quick reply 1 baris geser horizontal */
+.office-quick-list {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 0 14px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.office-quick-list::-webkit-scrollbar {
+  display: none;
+}
+
+.office-quick {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--off-border);
+  background: var(--off-surface);
+  color: var(--off-accent);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.office-quick:hover {
+  background: var(--off-accent-soft);
+  border-color: transparent;
+}
+
+.office-chat-input {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--off-border);
+}
+
+.office-chat-input input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--off-soft);
+  color: var(--off-ink);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.office-chat-input input::placeholder {
+  color: var(--off-muted);
+}
+
+.office-chat-input .office-btn {
+  height: 38px;
+}
+
+/* ===== Responsif ===== */
+@media (max-width: 960px) {
+  .office-grid {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .office-room {
+    min-height: 460px;
+  }
+
+  .office-chat-card {
+    height: min(560px, 80vh);
+  }
+}
+
+@media (max-width: 560px) {
+  .office-floor {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    gap: 14px;
+  }
+
+  .office-wall {
+    padding: 0 12px;
+  }
+
+  .office-window {
+    width: 48px;
+    height: 36px;
+  }
+
+  .office-board {
+    min-width: 160px;
+  }
+
+  .office-room-footer {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .office-page * {
+    animation: none !important;
+  }
+}
