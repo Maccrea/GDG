@@ -110,7 +110,7 @@
   background: transparent;
   color: var(--tb-ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .top-search input::placeholder {

@@ -2,12 +2,6 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import './team-avatars.css'
 
-type ActivitySnapshot = {
-  title: string
-  detail?: string
-  durationMs?: number
-}
-
 type CharacterId = 'ino' | 'wiro' | 'prima' | 'tari'
 type Mood = 'idle' | 'happy' | 'surprised' | 'cozy'
 
@@ -18,9 +12,11 @@ type Props = {
   stockoutCount?: number
   criticalCount?: number
   lowCount?: number
-  latestActivity?: ActivitySnapshot
+  /** Lama satu tahap tampil di stepper (ms). Harus sama dengan STAGE_STEP_MS di halaman. */
+  stageMs?: number
   onReview?: () => void
   onInspectInventory?: () => void
+  waitingApproval?: boolean
 }
 
 type CharacterDef = {
@@ -29,8 +25,6 @@ type CharacterDef = {
   role: string
   cx: number
   pct: number
-  popPct: number
-  popTail: string
   dy: number
   accent: string
   skinA: string
@@ -45,6 +39,7 @@ type CharacterDef = {
   jobLine: string
   poke: string
   dropLine: string
+  chatter: readonly string[]
 }
 
 const CHARACTERS: readonly CharacterDef[] = [
@@ -54,8 +49,6 @@ const CHARACTERS: readonly CharacterDef[] = [
     role: 'Inventory',
     cx: 96,
     pct: 16,
-    popPct: 19,
-    popTail: '38%',
     dy: 10,
     accent: '#2E9E6B',
     skinA: '#F7D4B4',
@@ -70,6 +63,7 @@ const CHARACTERS: readonly CharacterDef[] = [
     jobLine: 'Cek rak dulu.',
     poke: 'Santai dong!',
     dropLine: 'Balik ngecek rak.',
+    chatter: ['Cek rak dulu.', 'Catat dulu ya.', 'Rak-rak aman kok.'],
   },
   {
     id: 'wiro',
@@ -77,8 +71,6 @@ const CHARACTERS: readonly CharacterDef[] = [
     role: 'Warehouse',
     cx: 232,
     pct: 38.67,
-    popPct: 38.67,
-    popTail: '50%',
     dy: 4,
     accent: '#3B7DDD',
     skinA: '#D9A076',
@@ -93,6 +85,7 @@ const CHARACTERS: readonly CharacterDef[] = [
     jobLine: 'Dus aman, bos.',
     poke: 'Pelan, dusnya!',
     dropLine: 'Aman, jagain dus.',
+    chatter: ['Dus aman, bos.', 'Gudang rapi jaya.', 'Ada kiriman masuk?'],
   },
   {
     id: 'prima',
@@ -100,8 +93,6 @@ const CHARACTERS: readonly CharacterDef[] = [
     role: 'Procurement',
     cx: 368,
     pct: 61.33,
-    popPct: 61.33,
-    popTail: '50%',
     dy: 9,
     accent: '#E5732B',
     skinA: '#F1C7A2',
@@ -116,6 +107,7 @@ const CHARACTERS: readonly CharacterDef[] = [
     jobLine: 'Draft PO siap.',
     poke: 'Bentar, PO-nya!',
     dropLine: 'Siap lanjut draft.',
+    chatter: ['Lagi bandingin harga.', 'Supplier oke nih.', 'Draft PO siap.'],
   },
   {
     id: 'tari',
@@ -123,8 +115,6 @@ const CHARACTERS: readonly CharacterDef[] = [
     role: 'Store Ops',
     cx: 504,
     pct: 84,
-    popPct: 81,
-    popTail: '62%',
     dy: 12,
     accent: '#8A5CE0',
     skinA: '#FBE0C8',
@@ -139,11 +129,27 @@ const CHARACTERS: readonly CharacterDef[] = [
     jobLine: 'Grafik aman!',
     poke: 'Kacamataku!',
     dropLine: 'Sip, balik pantau.',
+    chatter: ['Grafik aman!', 'Penjualan lumayan.', 'Kopi dulu ah.'],
   },
 ]
 
 const STAGE_TO_CHAR: readonly number[] = [0, 3, 1, 2, 2]
+
+// Naskah per tahap. Urutannya WAJIB sama dengan STAGES di stepper halaman.
+// Tiap tahap = 2 ketukan: (1) "lagi kerja" saat node berputar, (2) "hasil" tepat sebelum node centang.
+// Tahap terakhir (Persetujuan) ditangani efek "selesai bekerja" di bawah.
+type StageLine = { work: string; done: (ctx: { attention: number }) => string }
+const STAGE_SCRIPT: readonly StageLine[] = [
+  { work: 'Cek rak dulu ya.', done: ({ attention }) => (attention > 0 ? `${attention} produk perlu dicek.` : 'Semua rak aman.') },
+  { work: 'Hitung kebutuhan dulu.', done: () => 'Angkanya sudah siap.' },
+  { work: 'Bandingin supplier dulu.', done: () => 'Supplier terbaik ketemu!' },
+  { work: 'Aku susun draft PO.', done: () => 'Draft PO selesai.' },
+]
+const BEAT_WORK_AT = 450 // beri waktu memo "berpindah" ke karakter berikutnya
+const BEAT_GAP = 200
+const STAGE_TAIL = 250 // jeda sebelum stepper pindah tahap
 const INK = '#2B211C'
+const PAT_LINES = ['Hehe, geli.', 'Eh, makasih!', 'Aduh, jadi malu.']
 
 type SpringVal = { v: number; d: number }
 type CharPhysics = {
@@ -164,6 +170,8 @@ type CharPhysics = {
 
 const mkSpring = (v = 0): SpringVal => ({ v, d: 0 })
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
+// Waktu baca balon: ±25 huruf/detik, minimal 1,5 dtk
+const readMs = (text: string) => clamp(800 + text.length * 40, 1500, 3000)
 
 function stepSpring(s: SpringVal, target: number, k: number, damp: number, dt: number) {
   s.d = (s.d + (target - s.v) * k * dt) * Math.pow(damp, dt)
@@ -200,17 +208,21 @@ export function TeamAvatars({
   pendingCount,
   stockoutCount,
   criticalCount,
-  latestActivity,
+  lowCount,
+  stageMs = 4400,
   onReview,
   onInspectInventory,
+  waitingApproval = false,
 }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const [relayIdx, setRelayIdx] = useState(0)
-  const [bubble, setBubble] = useState<{ idx: number; text: string } | null>(null)
+  const [bubble, setBubble] = useState<{ id: number; idx: number; text: string } | null>(null)
+  const [sceneW, setSceneW] = useState(620)
   const [blinkMap, setBlinkMap] = useState<Partial<Record<CharacterId, boolean>>>({})
   const [moodMap, setMoodMap] = useState<Partial<Record<CharacterId, Mood>>>({})
   const [wavingMap, setWavingMap] = useState<Partial<Record<CharacterId, boolean>>>({})
+  const [heart, setHeart] = useState<{ idx: number; key: number } | null>(null)
 
   // Interaksi properti & elemen gantung
   const [plantRustle, setPlantRustle] = useState(false)
@@ -230,11 +242,19 @@ export function TeamAvatars({
   const sceneRef = useRef<HTMLDivElement | null>(null)
 
   const mouseRef = useRef({ x: 0, y: 0, lastMove: 0 })
-  const glanceRef = useRef({ nextAt: 0, dirX: 0, dirY: 0 })
+  const gazeRef = useRef(CHARACTERS.map(() => ({ nextAt: 0, nx: 0, ny: 0.05 })))
+  const patRef = useRef({ idx: -1, travel: 0, lastX: 0, resetAt: 0, cooldownUntil: 0 })
+  const greetedRef = useRef<number[]>(CHARACTERS.map(() => 0))
+  const chatterIdxRef = useRef<number[]>(CHARACTERS.map(() => 0))
   const dragRef = useRef<{ idx: number; startX: number; startY: number; dx: number; dy: number; moved: boolean } | null>(null)
   const clickStreakRef = useRef<{ idx: number; count: number; lastAt: number }>({ idx: -1, count: 0, lastAt: 0 })
   const timersRef = useRef<number[]>([])
+  const bubbleSeqRef = useRef(0)
+  const moodSeqRef = useRef<number[]>(CHARACTERS.map(() => 0))
+  const stageMsRef = useRef(stageMs)
+  const attentionRef = useRef(0)
   const enteredRef = useRef<boolean[]>(CHARACTERS.map(() => false))
+  const prevRunningRef = useRef(running)
 
   const physRef = useRef<CharPhysics[]>(
     CHARACTERS.map(() => ({
@@ -261,17 +281,43 @@ export function TeamAvatars({
 
   const activeIdx = hoveredIdx !== null ? hoveredIdx : running ? stageCharIdx : relayIdx
 
-  const focusIdxRef = useRef(activeIdx)
+  const speakerIdx = bubble ? bubble.idx : running ? stageCharIdx : null
+
+  const speakerRef = useRef<number | null>(speakerIdx)
+  const lookAtRef = useRef<number | null>(speakerIdx)
   const hoverRef = useRef(hoveredIdx)
   const moodRef = useRef(moodMap)
   const runningRef = useRef(running)
+  const pendingRef = useRef(pendingCount)
+  const waitingRef = useRef(waitingApproval)
+  const bubbleRef = useRef(bubble)
 
   useEffect(() => {
-    focusIdxRef.current = activeIdx
+    speakerRef.current = speakerIdx
+    lookAtRef.current = hoveredIdx !== null ? hoveredIdx : speakerIdx
     hoverRef.current = hoveredIdx
     moodRef.current = moodMap
     runningRef.current = running
-  }, [activeIdx, hoveredIdx, moodMap, running])
+    pendingRef.current = pendingCount
+    waitingRef.current = waitingApproval
+    bubbleRef.current = bubble
+  }, [speakerIdx, hoveredIdx, moodMap, running, pendingCount, waitingApproval, bubble])
+
+  useEffect(() => {
+    stageMsRef.current = stageMs
+    attentionRef.current = (stockoutCount ?? 0) + (criticalCount ?? 0) + (lowCount ?? 0)
+  }, [stageMs, stockoutCount, criticalCount, lowCount])
+
+  // Lebar scene dipakai untuk menjaga balon tetap di dalam bingkai
+  useEffect(() => {
+    const el = sceneRef.current
+    if (!el) return
+    setSceneW(el.clientWidth || 620)
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([entry]) => setSceneW(entry.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   const scheduleTimeout = (fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms)
@@ -295,18 +341,30 @@ export function TeamAvatars({
     scheduleTimeout(() => setWavingMap((w) => ({ ...w, [id]: false })), duration)
   }
 
-  const sayOnce = (idx: number, text: string, mood: Mood = 'happy', duration = 1750) => {
-    const id = CHARACTERS[idx].id
+  // Durasi balon tidak pernah lebih pendek dari waktu baca teksnya (kecuali exact = true, dipakai naskah tahap)
+  const sayOnce = (idx: number, text: string, mood: Mood = 'happy', duration = 0, exact = false) => {
+    const charId = CHARACTERS[idx].id
+    const seq = ++bubbleSeqRef.current
+    const ms = exact ? duration : Math.max(duration, readMs(text))
+    moodSeqRef.current[idx] = seq
     setRelayIdx(idx)
-    setBubble({ idx, text })
-    setMoodMap((m) => ({ ...m, [id]: mood }))
+    setBubble({ id: seq, idx, text })
+    setMoodMap((m) => ({ ...m, [charId]: mood }))
     scheduleTimeout(() => {
-      setBubble((b) => (b && b.idx === idx && b.text === text ? null : b))
-      setMoodMap((m) => (m[id] === mood ? { ...m, [id]: 'idle' } : m))
-    }, duration)
+      setBubble((b) => (b && b.id === seq ? null : b))
+      if (moodSeqRef.current[idx] === seq) setMoodMap((m) => (m[charId] === mood ? { ...m, [charId]: 'idle' } : m))
+    }, ms)
   }
 
-  // Entrance + estafet sapaan bergantian (1 balon saja per giliran)
+  const lineFor = (idx: number) => {
+    if (idx === 2 && waitingRef.current) return 'Tinggal kamu setujui ya.'
+    if (idx === 2 && pendingRef.current > 0) return `${pendingRef.current} draft PO siap.`
+    const list = CHARACTERS[idx].chatter
+    const n = chatterIdxRef.current[idx]++
+    return list[n % list.length]
+  }
+
+  // Masuk satu per satu, lalu ngobrol santai sesekali (bukan terus-terusan)
   useEffect(() => {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (reduced) {
@@ -319,7 +377,7 @@ export function TeamAvatars({
       return
     }
 
-    CHARACTERS.forEach((char, idx) => {
+    CHARACTERS.forEach((_, idx) => {
       scheduleTimeout(() => {
         enteredRef.current[idx] = true
         const p = physRef.current[idx]
@@ -330,40 +388,84 @@ export function TeamAvatars({
       }, 130 + idx * 140)
     })
 
-    const lines = CHARACTERS.map((c, idx) =>
-      idx === 2 && pendingCount > 0 ? `${pendingCount} draft PO siap.` : c.jobLine,
-    )
-
-    let step = 0
-    const runRelay = () => {
-      if (runningRef.current || hoverRef.current !== null || dragRef.current !== null || document.hidden) return
-      const idx = step % CHARACTERS.length
-      impulseBounce(idx, 0.055, -2.8)
-      sayOnce(idx, lines[idx], 'happy', 2100)
-      step += 1
+    let cancelled = false
+    let timer = 0
+    let lastIdx = -1
+    const talk = () => {
+      if (cancelled) return
+      const busy = runningRef.current || hoverRef.current !== null || dragRef.current !== null || bubbleRef.current !== null || document.hidden
+      if (!busy) {
+        let idx = Math.floor(Math.random() * CHARACTERS.length)
+        if (idx === lastIdx) idx = (idx + 1) % CHARACTERS.length
+        lastIdx = idx
+        impulseBounce(idx, 0.035, -1.8)
+        sayOnce(idx, lineFor(idx), 'idle', 2000)
+      }
+      timer = window.setTimeout(talk, 9000 + Math.random() * 6000)
     }
+    timer = window.setTimeout(talk, 2400)
 
-    const firstTimer = scheduleTimeout(runRelay, 760)
-    const loopTimer = window.setInterval(runRelay, 2550)
+    // Gerak kecil khas manusia: miring kepala / angkat bahu, jarang dan pelan
+    const fidget = window.setInterval(() => {
+      if (document.hidden) return
+      const idx = Math.floor(Math.random() * CHARACTERS.length)
+      const p = physRef.current[idx]
+      if (!p) return
+      if (Math.random() < 0.6) p.tilt.d += (Math.random() < 0.5 ? -1 : 1) * 0.9
+      else {
+        p.lift.d -= 1.5
+        p.sy.v = 0.988
+      }
+    }, 4800)
+
     return () => {
-      window.clearTimeout(firstTimer)
-      window.clearInterval(loopTimer)
+      cancelled = true
+      window.clearTimeout(timer)
+      window.clearInterval(fidget)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Saat analisis berjalan, tampilkan ringkas tugas karakter aktif
+  // Saat analisis berjalan: dialog mengikuti TAHAP di stepper (bukan data backend yang bisa lebih cepat dari animasi).
+  // Karakter menjelaskan apa yang dikerjakan, lalu menyebut hasilnya tepat sebelum stepper mencentang tahap itu.
   useEffect(() => {
     if (!running) return
-    const detail = latestActivity?.detail?.trim()
-    const text = detail
-      ? detail.length > 34
-        ? `${detail.slice(0, 34)}…`
-        : detail
-      : CHARACTERS[stageCharIdx].jobLine
-    sayOnce(stageCharIdx, text, 'happy', 2200)
+    const line = STAGE_SCRIPT[safeStage]
+    if (!line) return
+    const speaker = STAGE_TO_CHAR[safeStage]
+    const stageLen = stageMsRef.current
+
+    const workMs = readMs(line.work)
+    const doneAt = BEAT_WORK_AT + workMs + BEAT_GAP
+    const doneText = line.done({ attention: attentionRef.current })
+    const doneMs = Math.min(readMs(doneText), Math.max(900, stageLen - STAGE_TAIL - doneAt))
+
+    setBubble(null)
+    const t1 = window.setTimeout(() => {
+      impulseBounce(speaker, 0.04, -2)
+      sayOnce(speaker, line.work, 'idle', workMs, true)
+    }, BEAT_WORK_AT)
+    const t2 = window.setTimeout(() => {
+      impulseBounce(speaker, 0.07, -3.4)
+      sayOnce(speaker, doneText, 'happy', doneMs, true)
+    }, doneAt)
+    return () => {
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, stageCharIdx, latestActivity?.detail])
+  }, [running, safeStage])
+
+  // Selesai bekerja (atau berhenti menunggu persetujuan): hop kecil + satu kalimat saja
+  useEffect(() => {
+    if (prevRunningRef.current && !running) {
+      CHARACTERS.forEach((_, i) => scheduleTimeout(() => impulseBounce(i, 0.05, -3), i * 100))
+      const hasPo = pendingRef.current > 0 || waitingRef.current
+      scheduleTimeout(() => sayOnce(2, hasPo ? 'Draft PO siap, tolong dicek ya.' : 'Selesai, semua aman!', 'happy', 2400), 450)
+    }
+    prevRunningRef.current = running
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running])
 
   // Kedip natural
   useEffect(() => {
@@ -405,7 +507,7 @@ export function TeamAvatars({
     } else {
       impulseBounce(idx, 0.08, -4.4)
       triggerWave(idx, 900)
-      sayOnce(idx, char.jobLine, 'happy', 1500)
+      sayOnce(idx, lineFor(idx), 'happy', 1600)
     }
   }
 
@@ -414,13 +516,63 @@ export function TeamAvatars({
     handleClickCharRef.current = handleClickChar
   })
 
+  // Dielus (gerakkan kursor bolak-balik di atas kepala): senyum, hati kecil, satu kalimat
+  const handlePat = (idx: number) => {
+    const p = physRef.current[idx]
+    if (p) {
+      p.tilt.d += idx % 2 ? 1.5 : -1.5
+      p.sy.v = 0.975
+      p.sx.v = 1.02
+    }
+    setHeart({ idx, key: performance.now() })
+    scheduleTimeout(() => setHeart(null), 1500)
+    sayOnce(idx, PAT_LINES[Math.floor(Math.random() * PAT_LINES.length)], 'cozy', 1600)
+  }
+  const handlePatRef = useRef(handlePat)
+  useEffect(() => {
+    handlePatRef.current = handlePat
+  })
+
+  const greetOnHover = (idx: number) => {
+    const now = performance.now()
+    if (dragRef.current || now - greetedRef.current[idx] < 9000) return
+    greetedRef.current[idx] = now
+    triggerWave(idx, 800)
+  }
+
   // Spring physics 60fps
   useEffect(() => {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (reduced) return
 
+    const detectPat = (clientX: number, clientY: number) => {
+      const rect = sceneRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const vx = ((clientX - rect.left) / rect.width) * 600
+      const vy = ((clientY - rect.top) / rect.height) * 260
+      const now = performance.now()
+      const pat = patRef.current
+      const idx = CHARACTERS.findIndex((c) => ((vx - c.cx) / 34) ** 2 + ((vy - (108 + c.dy)) / 34) ** 2 <= 1)
+      if (idx < 0 || now < pat.cooldownUntil) {
+        pat.idx = -1
+        return
+      }
+      if (pat.idx !== idx || now > pat.resetAt) {
+        patRef.current = { ...pat, idx, travel: 0, lastX: vx, resetAt: now + 1100 }
+        return
+      }
+      pat.travel += Math.abs(vx - pat.lastX)
+      pat.lastX = vx
+      if (pat.travel > 70) {
+        pat.cooldownUntil = now + 4200
+        pat.idx = -1
+        handlePatRef.current(idx)
+      }
+    }
+
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') mouseRef.current = { x: e.clientX, y: e.clientY, lastMove: performance.now() }
+      if (!dragRef.current && e.pointerType !== 'touch') detectPat(e.clientX, e.clientY)
       const d = dragRef.current
       if (!d) return
       const rx = e.clientX - d.startX
@@ -428,7 +580,7 @@ export function TeamAvatars({
       if (!d.moved && Math.hypot(rx, ry) > 6) {
         d.moved = true
         setMoodMap((m) => ({ ...m, [CHARACTERS[d.idx].id]: 'surprised' }))
-        setBubble({ idx: d.idx, text: 'Waduh, ditarik!' })
+        setBubble({ id: ++bubbleSeqRef.current, idx: d.idx, text: 'Waduh, ditarik!' })
       }
       if (d.moved) {
         d.dx = clamp(rx * 0.52, -26, 26)
@@ -467,12 +619,9 @@ export function TeamAvatars({
 
       const rect = sceneRef.current?.getBoundingClientRect()
       const mouseRecent = now - mouseRef.current.lastMove < 2600
-      const focusIdx = focusIdxRef.current
+      const lookAt = lookAtRef.current
+      const speaker = speakerRef.current
       const hIdx = hoverRef.current
-
-      if (!mouseRecent && now > glanceRef.current.nextAt) {
-        glanceRef.current = { nextAt: now + 2400 + Math.random() * 2000, dirX: 0, dirY: 0.06 }
-      }
 
       if (bgParallaxRef.current && rect && mouseRecent) {
         const relX = clamp(((mouseRef.current.x - rect.left) / rect.width - 0.5) * -7, -4.2, 4.2)
@@ -485,7 +634,7 @@ export function TeamAvatars({
         const face = faceRefs.current[idx]
         const hair = hairRefs.current[idx]
         const pupil = pupilRefs.current[idx]
-        if (!rig || !head || !face || !hair || !pupil) return
+        if (!rig || !head || !face || !hair) return
 
         const dragging = dragRef.current?.idx === idx && dragRef.current.moved ? dragRef.current : null
         let nx = 0
@@ -503,19 +652,29 @@ export function TeamAvatars({
           const strength = Math.min(1, dist / 220)
           nx = (dx / (dist || 1)) * strength
           ny = (dy / (dist || 1)) * strength
-        } else if (idx !== focusIdx) {
-          // Teman-teman otomatis menoleh ke arah karakter yang lagi jelasin tugasnya
-          const diff = focusIdx - idx
-          nx = Math.sign(diff) * Math.min(0.92, 0.58 + Math.abs(diff) * 0.14)
+        } else if (lookAt !== null && idx !== lookAt) {
+          // Teman-teman menoleh ke yang lagi bicara
+          const diff = lookAt - idx
+          nx = Math.sign(diff) * Math.min(0.9, 0.56 + Math.abs(diff) * 0.14)
           ny = 0.04
         } else {
-          nx = glanceRef.current.dirX
-          ny = glanceRef.current.dirY
+          // Santai: kadang lurus, kadang melirik teman, kadang menunduk ke meja
+          const g = gazeRef.current[idx]
+          if (now > g.nextAt) {
+            const r = Math.random()
+            g.nextAt = now + 2200 + Math.random() * 3600 + idx * 240
+            if (r < 0.4) { g.nx = 0; g.ny = 0.05 }
+            else if (r < 0.62) { g.nx = (Math.random() < 0.5 ? -1 : 1) * 0.5; g.ny = 0.05 }
+            else if (r < 0.88) { g.nx = (Math.random() - 0.5) * 0.3; g.ny = 0.55 }
+            else { g.nx = (Math.random() - 0.5) * 0.8; g.ny = -0.25 }
+          }
+          nx = g.nx
+          ny = g.ny
         }
 
         const p = physRef.current[idx]
         const mood = moodRef.current[char.id]
-        const isHot = hIdx === idx || focusIdx === idx
+        const isHot = hIdx === idx || speaker === idx
         const targetLift = !enteredRef.current[idx]
           ? 52
           : mood === 'surprised'
@@ -525,10 +684,10 @@ export function TeamAvatars({
               : isHot
                 ? -2.8
                 : 0
-        const talkBob = focusIdx === idx ? Math.sin(now / 160 + idx) * 1.2 : 0
+        const talkBob = speaker === idx ? Math.sin(now / 190 + idx) * 1 : 0
         const targetLean = dragging
           ? clamp(dragging.dx * 0.22, -6.5, 6.5)
-          : nx * 1.7 + (idx !== focusIdx ? Math.sign(focusIdx - idx) * 1.2 : 0)
+          : nx * 1.7 + (lookAt !== null && idx !== lookAt ? Math.sign(lookAt - idx) * 1.2 : 0)
 
         const px = stepSpring(p.px, nx * 2.1, 0.22, 0.62, dt)
         const py = stepSpring(p.py, ny * 1.5, 0.22, 0.62, dt)
@@ -536,7 +695,7 @@ export function TeamAvatars({
         const fy = stepSpring(p.fy, ny * 1.9, 0.1, 0.72, dt)
         const hx = stepSpring(p.hx, nx * 1.6, 0.088, 0.74, dt)
         const hy = stepSpring(p.hy, ny * 0.9 + talkBob * 0.4, 0.088, 0.74, dt)
-        const tilt = stepSpring(p.tilt, nx * 3.4 + (mood === 'surprised' ? -3.4 : mood === 'cozy' ? 2.5 : 0), 0.09, 0.74, dt)
+        const tilt = stepSpring(p.tilt, nx * 3.4 + Math.sin(now / 2300 + idx * 1.7) * 0.7 + (mood === 'surprised' ? -3.4 : mood === 'cozy' ? 2.5 : 0), 0.09, 0.74, dt)
         const lean = stepSpring(p.lean, targetLean, 0.075, 0.78, dt)
         const lift = stepSpring(p.lift, targetLift, enteredRef.current[idx] ? 0.13 : 0.1, 0.69, dt)
         const dragX = stepSpring(p.dragX, dragging ? dragging.dx : 0, dragging ? 0.28 : 0.14, dragging ? 0.6 : 0.68, dt)
@@ -551,7 +710,7 @@ export function TeamAvatars({
         head.setAttribute('transform', `translate(${hx.toFixed(2)}, ${(hy + talkBob).toFixed(2)}) rotate(${tilt.toFixed(2)}, 0, 146)`)
         face.setAttribute('transform', `translate(${fx.toFixed(2)}, ${fy.toFixed(2)})`)
         hair.setAttribute('transform', `translate(${(-fx * 0.18).toFixed(2)}, ${(-fy * 0.12).toFixed(2)})`)
-        pupil.setAttribute('transform', `translate(${px.toFixed(2)}, ${py.toFixed(2)})`)
+        pupil?.setAttribute('transform', `translate(${px.toFixed(2)}, ${py.toFixed(2)})`)
       })
 
       raf = window.requestAnimationFrame(tick)
@@ -569,6 +728,17 @@ export function TeamAvatars({
   const handlePointerDownChar = (e: ReactPointerEvent<SVGGElement>, idx: number) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return
     dragRef.current = { idx, startX: e.clientX, startY: e.clientY, dx: 0, dy: 0, moved: false }
+  }
+
+  // Posisi balon dijepit di dalam scene; ekor tetap menunjuk ke karakter
+  let bubbleStyle: CSSProperties | null = null
+  if (bubble) {
+    const maxW = Math.max(120, Math.min(250, sceneW - 16))
+    const w = Math.min(maxW, bubble.text.length * 6.7 + 26)
+    const charX = (CHARACTERS[bubble.idx].pct / 100) * sceneW
+    const left = clamp(charX, 8 + w / 2, sceneW - 8 - w / 2)
+    const tail = clamp(charX - (left - w / 2), 16, Math.max(16, w - 16))
+    bubbleStyle = { left: `${left}px`, maxWidth: `${maxW}px`, '--c': CHARACTERS[bubble.idx].accent, '--tail': `${tail}px` } as CSSProperties
   }
 
   return (
@@ -663,7 +833,7 @@ export function TeamAvatars({
 
           {/* Elemen gantung 2: sticky tag PO */}
           <g
-            className={`tv-hang-tag tv-prop-btn ${tagBoing ? 'is-boing' : ''}`}
+            className={`tv-hang-tag tv-prop-btn ${tagBoing ? 'is-boing' : ''} ${waitingApproval || pendingCount > 0 ? 'is-waiting' : ''}`}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation()
@@ -721,8 +891,8 @@ export function TeamAvatars({
 
         {/* 4 Karakter */}
         {CHARACTERS.map((char, idx) => {
-          const isFocus = idx === activeIdx
-          const isSpeaking = bubble?.idx === idx || (isFocus && running)
+          const isFocus = idx === (hoveredIdx ?? speakerIdx)
+          const isSpeaking = bubble?.idx === idx
           const mood = moodMap[char.id] ?? 'idle'
           const isHappy = mood === 'happy' || mood === 'cozy'
           const isSurprised = mood === 'surprised'
@@ -738,7 +908,10 @@ export function TeamAvatars({
               tabIndex={0}
               aria-label={`${char.name}, ${char.role}. Klik untuk menyapa.`}
               className={['tv-char-hit', isFocus ? 'is-focus' : '', isBlinking ? 'is-blink' : ''].filter(Boolean).join(' ')}
-              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseEnter={() => {
+                setHoveredIdx(idx)
+                greetOnHover(idx)
+              }}
               onPointerDown={(e) => handlePointerDownChar(e, idx)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -827,6 +1000,7 @@ export function TeamAvatars({
                         strokeWidth="0.9"
                       />
                       <path d="M -20 155 Q 0 165 20 155" fill="none" stroke="#DBC7AE" strokeWidth="1.2" strokeLinecap="round" />
+                      <circle cx="15" cy="159" r="2.7" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="0.9" />
                     </g>
                   )}
 
@@ -846,6 +1020,12 @@ export function TeamAvatars({
                     <g ref={(el) => { faceRefs.current[idx] = el }}>
                       <ellipse cx="-14.8" cy="125.2" rx="5.6" ry="2.9" fill="#FF7B89" opacity={isHappy ? 0.44 : 0.28} />
                       <ellipse cx="14.8" cy="125.2" rx="5.6" ry="2.9" fill="#FF7B89" opacity={isHappy ? 0.44 : 0.28} />
+                      {char.id === 'ino' && (
+                        <g fill={char.skinShadow} opacity="0.5">
+                          <circle cx="-17" cy="122.6" r="0.7" /><circle cx="-13.4" cy="123.6" r="0.7" /><circle cx="-15.4" cy="121" r="0.6" />
+                          <circle cx="17" cy="122.6" r="0.7" /><circle cx="13.4" cy="123.6" r="0.7" /><circle cx="15.4" cy="121" r="0.6" />
+                        </g>
+                      )}
 
                       <g
                         fill="none"
@@ -865,18 +1045,23 @@ export function TeamAvatars({
                         </g>
                       ) : (
                         <g ref={(el) => { pupilRefs.current[idx] = el }}>
-                          <g transform="translate(-10.2, 116.4)">
-                            <g className="tv-eye-squash">
-                              <ellipse cx="0" cy="0" rx={isSurprised ? 3.6 : 3.2} ry={isSurprised ? 4.4 : 3.85} fill={INK} />
-                              <circle cx="-1" cy="-1.3" r="1.2" fill="#FFFFFF" />
+                          {[-10.2, 10.2].map((ex) => (
+                            <g key={ex} transform={`translate(${ex}, 116.4)`}>
+                              <g className="tv-eye-squash">
+                                <ellipse cx="0" cy="0" rx={isSurprised ? 3.9 : 3.6} ry={isSurprised ? 4.8 : 4.3} fill={INK} />
+                                <ellipse cx="0" cy="1.5" rx={isSurprised ? 3.2 : 2.9} ry={isSurprised ? 3 : 2.6} fill="#6B4A3A" opacity="0.65" />
+                                <circle cx="-1.2" cy="-1.5" r="1.45" fill="#FFFFFF" />
+                                <circle cx="1.3" cy="1.6" r="0.65" fill="#FFFFFF" opacity="0.85" />
+                                <path
+                                  d="M -4.2 -2.7 Q 0 -5.7 4.2 -2.7"
+                                  fill="none"
+                                  stroke={INK}
+                                  strokeWidth={char.id === 'tari' || char.id === 'prima' ? 1.7 : 1.2}
+                                  strokeLinecap="round"
+                                />
+                              </g>
                             </g>
-                          </g>
-                          <g transform="translate(10.2, 116.4)">
-                            <g className="tv-eye-squash">
-                              <ellipse cx="0" cy="0" rx={isSurprised ? 3.6 : 3.2} ry={isSurprised ? 4.4 : 3.85} fill={INK} />
-                              <circle cx="-1" cy="-1.3" r="1.2" fill="#FFFFFF" />
-                            </g>
-                          </g>
+                          ))}
                         </g>
                       )}
 
@@ -904,7 +1089,7 @@ export function TeamAvatars({
                       ) : isSpeaking ? (
                         <ellipse className="tv-talk-mouth" cx="0" cy="130.2" rx="4.5" ry="2.9" fill="#8A443C" />
                       ) : (
-                        <path d="M -6 129 Q 0 134 6 129" fill="none" stroke="#7E3F33" strokeWidth="2.15" strokeLinecap="round" />
+                        <path d="M -5.2 129.2 Q 0.6 133.6 5.8 128.6" fill="none" stroke="#7E3F33" strokeWidth="2" strokeLinecap="round" />
                       )}
                     </g>
 
@@ -916,6 +1101,7 @@ export function TeamAvatars({
                             fill={`url(#${uid}-ino-hair)`}
                           />
                           <path d="M -11.5 84.5 Q 2 79.5 15.5 86.5" fill="none" stroke={char.hairHi} strokeWidth="2.6" strokeLinecap="round" opacity="0.55" />
+                          <path d="M -2 78.5 Q 1 71.5 7.5 73.5" fill="none" stroke={char.hairA} strokeWidth="2.6" strokeLinecap="round" />
                         </>
                       )}
                       {char.id === 'wiro' && (
@@ -926,7 +1112,7 @@ export function TeamAvatars({
                       )}
                       {char.id === 'prima' && (
                         <>
-                          <path d="M -21 101 C -18 89 -9.5 84 0 84 C 9.5 84 18 89 21 101 C 12.5 93.5 6.5 90.5 0 90.5 C -6.5 90.5 -12.5 93.5 -21 101 Z" fill="#5C493F" opacity="0.45" />
+                          <path d="M -21 101 C -18 89 -9.5 84 0 84 C 9.5 84 18 89 21 101 C 12.5 93.5 6.5 90.5 0 90.5 C -6.5 90.5 -12.5 93.5 -21 101 Z" fill="#CDB89C" opacity="0.55" />
                           <path
                             d="M -27.5 112 C -27.5 90 -15 79 0 79 C 15 79 27.5 90 27.5 112 C 27.5 133 15.5 144 0 144 C -15.5 144 -27.5 133 -27.5 112 M -33.2 115 C -34 82 -20 72 0 72 C 20 72 34 82 33.2 115 C 34.8 134 36.4 154 27.5 167 L -27.5 167 C -36.4 154 -34.8 134 -33.2 115 Z"
                             fill={`url(#${uid}-prima-hair)`}
@@ -943,6 +1129,10 @@ export function TeamAvatars({
                             fill={`url(#${uid}-tari-hair)`}
                           />
                           <path d="M -11.5 85 Q 3 80.5 15.5 87.5" fill="none" stroke={char.hairHi} strokeWidth="2.4" strokeLinecap="round" opacity="0.48" />
+                          <g transform="translate(19, 90) rotate(26)">
+                            <rect x="-5.5" y="-1.7" width="11" height="3.4" rx="1.7" fill="#C4B5FD" />
+                            <circle cx="-3.2" cy="0" r="1.1" fill="#FFFFFF" />
+                          </g>
                         </>
                       )}
                     </g>
@@ -1138,19 +1328,22 @@ export function TeamAvatars({
       )}
 
       {/* Balon estafet tunggal */}
-      {bubble && (
-        <span
-          key={`pop-${CHARACTERS[bubble.idx].id}-${bubble.text}`}
-          className="tv-pop"
-          style={
-            {
-              left: `${CHARACTERS[bubble.idx].popPct}%`,
-              '--c': CHARACTERS[bubble.idx].accent,
-              '--tail': CHARACTERS[bubble.idx].popTail,
-            } as CSSProperties
-          }
-        >
+      {bubble && bubbleStyle && (
+        <span key={`pop-${bubble.id}`} className="tv-pop" style={bubbleStyle}>
           {bubble.text}
+        </span>
+      )}
+
+      {heart && (
+        <span
+          key={heart.key}
+          className="tv-heart"
+          style={{ left: `${CHARACTERS[heart.idx].pct}%`, top: `${((64 + CHARACTERS[heart.idx].dy) / 260) * 100}%` }}
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M12 21s-7-4.6-9.3-9.1C1 8.5 3 5 6.5 5c2 0 3.5 1.1 4.5 2.6C12 6.1 13.5 5 15.5 5 19 5 21 8.5 19.3 11.9 17 16.4 12 21 12 21z" fill="#F472B6" />
+          </svg>
         </span>
       )}
 

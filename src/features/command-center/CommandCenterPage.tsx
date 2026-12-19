@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useOutletContext } from 'react-router'
-import { Check, CircleCheck, Clock } from 'lucide-react'
+import { Check, CircleCheck, Clock, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { getDashboardSummary } from './api'
 import { getInventory } from '../inventory/api'
@@ -43,7 +43,6 @@ const FALLBACK_ACTIVITY: ActivityEntry[] = [
 ]
 const STATUS_LABEL: Record<StockStatus, string> = { stockout: 'Habis', critical: 'Hampir habis', low: 'Mulai menipis', ok: 'Aman', overstock: 'Berlebih' }
 const SEVERITY_RANK: Record<StockStatus, number> = { stockout: 0, critical: 1, low: 2, ok: 3, overstock: 4 }
-const AVATAR_PALETTE = [['#2E9E6B', '#F2C9A5', '#2a2420'], ['#3B7DDD', '#C98E64', '#4b2e1c'], ['#E5732B', '#E8B98F', '#1c1c28'], ['#8A5CE0', '#F6D3B3', '#3a2418']] as const
 const DEFAULT_GOAL = 'Cek stok kritis semua cabang dan usulkan PO terbaik'
 
 const calcRop = (i: number) => Math.round(SKUS[i][2] * SKUS[i][4] + Math.round(1.65 * SKUS[i][3] * Math.sqrt(SKUS[i][4])))
@@ -140,23 +139,31 @@ function resolveStage(activeStep: unknown, running: boolean) {
   return idx >= 0 ? idx : running ? 0 : 4
 }
 
-function HeroAvatar({ index }: { index: number }) {
-  const [color, skin, hair] = AVATAR_PALETTE[index] ?? AVATAR_PALETTE[0]
-  return (
-    <svg viewBox="10 4 80 78" className="cc-avatar-svg" aria-hidden="true">
-      {index === 2 && <ellipse cx="50" cy="48" rx="30" ry="34" fill="#FFF1E3" />}
-      <rect x="20" y="66" width="60" height="58" rx="26" fill={color} /><rect x="42" y="64" width="16" height="10" rx="5" fill={skin} />
-      <path d="M40 68l10 12 10-12" fill="#fff" opacity={0.9} /><circle cx="50" cy="44" r="23" fill={skin} />
-      {index === 0 && <path d="M27 40a23 23 0 0146 0c-10-9-34-10-46 0z" fill={hair} />}
-      {index === 1 && <g fill={hair}><circle cx="32" cy="24" r="9" /><circle cx="50" cy="18" r="11" /><circle cx="68" cy="24" r="9" /></g>}
-      {index === 2 && <path d="M26 41a24 24 0 0148 0c-8-5-15-11-24-11s-16 6-24 11z" fill="#FFF1E3" />}
-      {index === 3 && <path d="M24 56V38a26 26 0 0152 0v18c-5 0-6-10-6-17-10-3-30-3-40 0 0 7-1 17-6 17z" fill={hair} />}
-      <circle cx="36" cy="52" r="4" fill="#FF7A8A" opacity={0.35} /><circle cx="64" cy="52" r="4" fill="#FF7A8A" opacity={0.35} />
-      <ellipse cx="41" cy="44" rx="2.6" ry="3.2" fill="#222" /><ellipse cx="59" cy="44" rx="2.6" ry="3.2" fill="#222" />
-      <path d="M43 54q7 6 14 0" stroke="#7a3b2e" fill="none" strokeWidth={2.2} strokeLinecap="round" />
-      {index === 3 && <g fill="none" stroke="#222" strokeWidth={1.8}><circle cx="41" cy="44" r="7" /><circle cx="59" cy="44" r="7" /><path d="M48 44h4" /></g>}
-    </svg>
-  )
+// Satu tahap tampil ±4,4 dtk: cukup untuk 2 balon dialog (kerja -> hasil) yang terbaca santai.
+// TeamAvatars memakai angka yang sama lewat prop stageMs, jadi dialog & stepper selalu sejalan.
+const STAGE_STEP_MS = 4400
+
+// Backend/mock bisa mengirim semua tahap dalam sekejap; tampilkan satu tahap per STAGE_STEP_MS supaya terasa "bekerja".
+function usePacedStage(target: number, active: boolean) {
+  const [shown, setShown] = useState(target)
+  const stageStartRef = useRef(0)
+
+  // Reset langsung di render (tanpa kedip satu frame) saat run baru dimulai / berhenti.
+  if ((!active || target < shown) && shown !== target) setShown(target)
+
+  useEffect(() => {
+    stageStartRef.current = performance.now()
+  }, [shown])
+
+  useEffect(() => {
+    if (!active || shown >= target) return
+    // Hitung sisa waktu supaya perubahan target di tengah tahap tidak memperpanjang tahap itu.
+    const wait = Math.max(0, STAGE_STEP_MS - (performance.now() - stageStartRef.current))
+    const id = window.setTimeout(() => setShown((s) => Math.min(target, s + 1)), wait)
+    return () => window.clearTimeout(id)
+  }, [target, shown, active])
+
+  return shown
 }
 
 export function CommandCenterPage() {
@@ -184,7 +191,13 @@ export function CommandCenterPage() {
     .slice(0, 4), [stockCells, branch, searchLower])
 
   const activities = useMemo(() => normalizeActivities(agent.steps), [agent.steps])
-  const currentStage = resolveStage(agent.activeStep, agent.running)
+  // Run masih "hidup" di backend saat menunggu persetujuan, tapi tim AI sebenarnya sudah selesai bekerja.
+  const lastStage = STAGES.length - 1
+  const rawWaiting = agent.awaitingApproval
+  const currentStage = usePacedStage(rawWaiting ? lastStage : resolveStage(agent.activeStep, agent.running), agent.running)
+  const busy = agent.running && (!rawWaiting || currentStage < lastStage)
+  const waiting = rawWaiting && !busy
+  const hasProposal = pendingCount > 0 || waiting
   const handleAnalyze = () => void agent.startRun(goal.trim() || DEFAULT_GOAL, 'simulation')
   const handleCellClick = (c: StockCell) => toast.info(`${c.skuFull} · ${c.branch}: stok ${c.qty} (ROP ${c.rop}, cukup ±${c.daysLeft} hari) — ${STATUS_LABEL[c.status]}.`)
 
@@ -194,25 +207,36 @@ export function CommandCenterPage() {
         <div className="cc-hero-top">
           <div className="cc-hero-copy">
             <span className="cc-greeting">{getGreeting()}, Manajer</span>
-            <h1>{pendingCount > 0 ? `Ada ${pendingCount} usulan yang menunggu keputusanmu` : 'Semua stok cabang siap dipantau'}</h1>
-            <p>{pendingCount > 0 ? 'PO sudah disiapkan. Periksa dulu, lalu setujui, ubah, atau tolak.' : 'Jalankan analisis tim AI untuk memindai stok dan menyusun rekomendasi.'}</p>
+            <h1>{pendingCount > 0 ? `Ada ${pendingCount} usulan yang menunggu keputusanmu` : waiting ? 'Ada usulan yang menunggu keputusanmu' : 'Semua stok cabang siap dipantau'}</h1>
+            <p>{hasProposal ? 'PO sudah disiapkan. Periksa dulu, lalu setujui, ubah, atau tolak.' : 'Jalankan analisis tim AI untuk memindai stok dan menyusun rekomendasi.'}</p>
             <div className="cc-hero-controls">
               <input type="text" className="cc-goal-input" value={goal} aria-label="Instruksi analisis AI" placeholder={DEFAULT_GOAL} onChange={(e) => setGoal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !agent.running) handleAnalyze() }} />
-              <button type="button" className="cc-btn cc-btn-primary" disabled={agent.running} onClick={handleAnalyze}>
-                {agent.running ? <><span className="cc-spinner" aria-hidden="true" />Menganalisis…</> : 'Mulai analisis'}
-              </button>
-              {agent.running && <button type="button" className="cc-btn cc-btn-ghost" onClick={() => void agent.cancelRun()}>Batal</button>}
+              <div className="cc-hero-actions">
+                {busy ? (
+                  <>
+                    <button type="button" className="cc-btn cc-btn-primary" disabled><span className="cc-spinner" aria-hidden="true" />Menganalisis…</button>
+                    <button type="button" className="cc-btn cc-btn-ghost" onClick={() => void agent.cancelRun()}>Batal</button>
+                  </>
+                ) : (
+                  <>
+                    {hasProposal && <button type="button" className="cc-btn cc-btn-primary" onClick={() => navigate('/approvals')}>Tinjau usulan</button>}
+                    <button type="button" className={`cc-btn ${hasProposal ? 'cc-btn-ghost' : 'cc-btn-primary'}`} disabled={waiting} title={waiting ? 'Selesaikan persetujuan dulu' : undefined} onClick={handleAnalyze}>
+                      {waiting ? <><Clock size={14} strokeWidth={2.4} aria-hidden="true" />Menunggu persetujuanmu</> : 'Mulai analisis'}
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-            {pendingCount > 0 && <div className="cc-hero-secondary"><button type="button" className="cc-btn cc-btn-primary" onClick={() => navigate('/approvals')}>Tinjau usulan</button></div>}
           </div>
           <TeamAvatars
-  running={agent.running}
+  running={busy}
+  waitingApproval={waiting}
   stage={currentStage}
   pendingCount={pendingCount}
   stockoutCount={statusCounts.stockout}
   criticalCount={statusCounts.critical}
   lowCount={statusCounts.low}
-  latestActivity={activities[0]}
+  stageMs={STAGE_STEP_MS}
   onReview={() => navigate('/approvals')}
   onInspectInventory={() => navigate('/inventory')}
 />
@@ -220,11 +244,13 @@ export function CommandCenterPage() {
         <ol className="cc-stepper" aria-label="Tahap alur kerja AI">
           {STAGES.map((label, idx) => {
             const isDone = idx < currentStage
+            const isWaitingStep = waiting && idx === currentStage
+            const isLoadingStep = busy && idx === currentStage
             return (
-              <li className={`cc-step ${isDone ? 'is-done' : idx === currentStage ? 'is-active' : 'is-pending'}`} key={label}>
-                <span className="cc-step-node">{isDone ? <Check size={12} strokeWidth={3} /> : idx + 1}</span>
+              <li className={`cc-step ${isDone ? 'is-done' : isWaitingStep ? 'is-waiting' : idx === currentStage ? 'is-active' : 'is-pending'}`} key={label}>
+                <span className="cc-step-node">{isDone ? <Check size={12} strokeWidth={3} /> : isWaitingStep ? <Clock size={12} strokeWidth={2.6} /> : isLoadingStep ? <Loader2 className="cc-step-spin" size={12} strokeWidth={2.8} /> : idx + 1}</span>
                 <span className="cc-step-label">{label}</span>
-                {idx < STAGES.length - 1 && <i className="cc-step-line" aria-hidden="true" />}
+                {idx < STAGES.length - 1 && <i className={`cc-step-line ${isDone ? 'is-filled' : ''}`} aria-hidden="true" />}
               </li>
             )
           })}

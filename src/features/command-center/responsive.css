@@ -20,7 +20,7 @@
   .mobile-close { margin-left: auto; }
   .mobile-backdrop { position: fixed; z-index: 30; inset: 0; display: block; background: #02070f99; border: 0; }
   .topbar { height: 60px; padding: 0 17px; }
-  .topbar-actions { gap: 8px; }
+  .topbar-actions { gap: 12px; }
   .breadcrumb { gap: 7px; }
   .connection-pill { display: none; }
   .top-search { display: none; }
@@ -34,7 +34,7 @@
   .breadcrumb span, .breadcrumb i { display: none; }
   .branch-select { height: 31px; gap: 4px; padding: 0 7px; }
   .branch-select select { max-width: 82px; font-size: 9px; }
-  .topbar-actions { gap: 7px; }
+  .topbar-actions { gap: 12px; }
   .notification-button { width: 31px; height: 31px; }
   .page-content { padding: 21px 12px; }
   .page-heading h1 { font-size: 23px; }

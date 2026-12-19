@@ -21,6 +21,7 @@ export type AgentController = {
   steps: RunStep[]
   running: boolean
   activeStep: number
+  awaitingApproval: boolean
   startRun: (goal: string, trigger?: 'manual' | 'simulation') => Promise<void>
   cancelRun: () => Promise<void>
   resetDemo: () => Promise<void>
@@ -34,6 +35,7 @@ export function useAgentStream(): AgentController {
   const [steps, setSteps] = useState<RunStep[]>(INITIAL_STEPS)
   const [running, setRunning] = useState(false)
   const [activeStep, setActiveStep] = useState(-1)
+  const [awaitingApproval, setAwaitingApproval] = useState(false)
 
   const stepsRef = useRef<RunStep[]>(INITIAL_STEPS)
   const controllerRef = useRef<AbortController | null>(null)
@@ -119,11 +121,13 @@ export function useAgentStream(): AgentController {
       if (event.type === 'approval.required') {
         const index = stepsRef.current.findIndex((step) => step.tool === 'approval.required')
         if (index >= 0) setActiveStep(index)
+        setAwaitingApproval(true)
         void queryClient.invalidateQueries({ queryKey: ['approvals'] })
         void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
         return
       }
       if (event.type === 'run.resumed') {
+        setAwaitingApproval(false)
         const next = stepsRef.current.map((step) =>
           step.tool === 'approval.required' ? { ...step, done: true } : step,
         )
@@ -141,6 +145,7 @@ export function useAgentStream(): AgentController {
         event.type === 'run.cancelled'
       ) {
         setRunning(false)
+        setAwaitingApproval(false)
         setActiveStep(-1)
         setActiveRunId(null)
         if (event.type === 'run.failed') toast.error(event.message)
@@ -168,6 +173,7 @@ export function useAgentStream(): AgentController {
         stepsRef.current = freshSteps
         setSteps(freshSteps)
         setActiveStep(0)
+        setAwaitingApproval(false)
         setRunning(true)
 
         if (useMock) {
@@ -181,6 +187,7 @@ export function useAgentStream(): AgentController {
           toast.error(error instanceof Error ? error.message : 'Run agen gagal dijalankan.')
         }
         setRunning(false)
+        setAwaitingApproval(false)
         setActiveStep(-1)
         setActiveRunId(null)
       } finally {
@@ -199,6 +206,7 @@ export function useAgentStream(): AgentController {
       controllerRef.current?.abort()
       controllerRef.current = null
       setRunning(false)
+      setAwaitingApproval(false)
       setActiveStep(-1)
       setActiveRunId(null)
       toast.info('Run dibatalkan.')
@@ -215,6 +223,7 @@ export function useAgentStream(): AgentController {
       stepsRef.current = INITIAL_STEPS
       setSteps(INITIAL_STEPS)
       setRunning(false)
+      setAwaitingApproval(false)
       setActiveStep(-1)
       setActiveRunId(null)
       await invalidateDashboardData()
@@ -224,5 +233,5 @@ export function useAgentStream(): AgentController {
     }
   }, [invalidateDashboardData, setActiveRunId])
 
-  return { steps, running, activeStep, startRun, cancelRun, resetDemo }
+  return { steps, running, activeStep, awaitingApproval, startRun, cancelRun, resetDemo }
 }
