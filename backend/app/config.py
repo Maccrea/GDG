@@ -14,7 +14,12 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 1440
 
     webhook_secret: str = "jagarak-supplier-webhook-secret"
-    approval_owner_threshold: int = 5000000
+    approval_po_threshold: int = 5000000
+    demo_mode: bool = True
+    auto_init_db: bool = True
+
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
 
     enable_supplier_simulator: bool = True
     supplier_sim_delay_seconds: float = 2.0

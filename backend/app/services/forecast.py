@@ -6,10 +6,25 @@ from app.config import get_settings
 from app.enums import StockStatus
 
 
+Z_SCORE_MAP = {
+    85: 1.04,
+    90: 1.28,
+    95: 1.65,
+    98: 2.05,
+    99: 2.33,
+}
+
+
+def get_z_score(service_level: int = 95) -> float:
+    return Z_SCORE_MAP.get(int(service_level), 1.65)
+
+
 @dataclass
 class ForecastMetrics:
     avg_daily: float
     sigma_daily: float
+    service_level: int
+    z_score: float
     safety_stock: int
     rop: int
     target_max: int
@@ -23,12 +38,13 @@ def compute_forecast_metrics(
     review_days: int = 7,
     horizon_days: int = 14,
     on_hand: int = 0,
+    service_level: int = 95,
 ) -> ForecastMetrics:
     """
-    Deterministic inventory forecast calculation (Blueprint p.8):
+    Deterministic inventory forecast calculation:
     - avg_daily = average qty_sold over last 28 non-stockout days
-    - sigma_d = daily sample/population standard deviation
-    - safety_stock = round(1.65 * sigma_d * sqrt(lead_time))
+    - sigma_d = daily population standard deviation
+    - safety_stock = round(z * sigma_d * sqrt(lead_time))  (z=1.28 for 90%, 1.65 for 95%, 2.33 for 99%)
     - rop = round(avg_daily * lead_time + safety_stock)
     - target_max = round(avg_daily * (lead_time + review_days) + safety_stock)
     """
@@ -44,7 +60,8 @@ def compute_forecast_metrics(
         sigma_daily = round(statistics.pstdev(valid_qty), 2) if len(valid_qty) >= 2 else 0.0
 
     lt = max(1, int(lead_time_days))
-    safety_stock = int(round(1.65 * sigma_daily * math.sqrt(lt)))
+    z = get_z_score(service_level)
+    safety_stock = int(round(z * sigma_daily * math.sqrt(lt)))
     rop = max(1, int(round(avg_daily * lt + safety_stock))) if avg_daily > 0 else max(1, safety_stock)
     target_max = max(rop + 1, int(round(avg_daily * (lt + review_days) + safety_stock)))
     forecast_qty = int(round(avg_daily * horizon_days))
@@ -53,6 +70,8 @@ def compute_forecast_metrics(
     return ForecastMetrics(
         avg_daily=avg_daily,
         sigma_daily=sigma_daily,
+        service_level=int(service_level),
+        z_score=z,
         safety_stock=safety_stock,
         rop=rop,
         target_max=target_max,
@@ -68,9 +87,7 @@ def compute_order_qty(
     pack_size: int = 12,
     moq: int = 24,
 ) -> int:
-    """
-    order_qty = target_max - on_hand - on_order, rounded up to pack_size, at least MOQ.
-    """
+    """order_qty = target_max - on_hand - on_order, rounded up to pack_size, at least MOQ."""
     raw_need = target_max - on_hand - on_order
     if raw_need <= 0:
         return 0
@@ -103,29 +120,18 @@ def score_suppliers(candidates: list[dict], desired_qty: int = 100) -> list[dict
         return []
 
     weights = get_settings().supplier_weights
-    prices = [c["unit_price"] for c in candidates]
-    lead_times = [c["lead_time_days"] for c in candidates]
+    prices = [int(c["unit_price"]) for c in candidates]
+    lead_times = [int(c["lead_time_days"]) for c in candidates]
     min_price, max_price = min(prices), max(prices)
     min_lt, max_lt = min(lead_times), max(lead_times)
 
     scored: list[dict] = []
     for c in candidates:
-        if max_price == min_price:
-            price_score = 1.0
-        else:
-            price_score = 1.0 - ((c["unit_price"] - min_price) / (max_price - min_price)) * 0.6
-
-        if max_lt == min_lt:
-            lt_score = 1.0
-        else:
-            lt_score = 1.0 - ((c["lead_time_days"] - min_lt) / (max_lt - min_lt)) * 0.6
-
+        price_score = 1.0 if max_price == min_price else 1.0 - ((c["unit_price"] - min_price) / (max_price - min_price)) * 0.6
+        lt_score = 1.0 if max_lt == min_lt else 1.0 - ((c["lead_time_days"] - min_lt) / (max_lt - min_lt)) * 0.6
         rel_score = max(0.0, min(1.0, float(c["reliability"])))
         moq = max(1, int(c["moq"]))
-        if desired_qty <= 0 or moq <= desired_qty:
-            moq_fit = 1.0
-        else:
-            moq_fit = max(0.2, desired_qty / moq)
+        moq_fit = 1.0 if (desired_qty <= 0 or moq <= desired_qty) else max(0.2, desired_qty / moq)
 
         total_score = (
             weights["price"] * price_score
@@ -133,7 +139,6 @@ def score_suppliers(candidates: list[dict], desired_qty: int = 100) -> list[dict
             + weights["reliability"] * rel_score
             + weights["moq_fit"] * moq_fit
         )
-
         scored.append(
             {
                 **c,

@@ -9,11 +9,19 @@ class LoginRequest(BaseModel):
 class UserOut(BaseModel):
     id: str
     name: str
-    email: str
     role: str
+    branch_id: str | None = None
+    email: str | None = None
+
+
+class TokenUserOut(BaseModel):
+    id: str
+    name: str
+    role: str
+    branch_id: str | None = None
 
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
-    user: UserOut
+    user: TokenUserOut

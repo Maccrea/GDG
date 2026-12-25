@@ -1,6 +1,6 @@
 import json
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.exceptions import AppError
@@ -9,18 +9,19 @@ from app.models.procurement import (
     GoodsReceipt,
     GoodsReceiptItem,
     PurchaseOrder,
-    PurchaseOrderItem,
+    PurchaseOrderEvent,
     PurchaseRequisition,
 )
 from app.schemas.procurement import GoodsReceiptIn, SupplierWebhookIn
-from app.security import get_current_user, require_webhook_signature, verify_webhook_signature
+from app.security import require_role, require_webhook_signature, verify_webhook_signature
 from app.services.approval_svc import create_pending_action
 from app.services.audit import log_audit
 from app.services.inventory_svc import apply_stock_change
 from app.services.supplier_sim import apply_supplier_status_update
-from app.utils import now_wib, paginate_meta, to_iso_wib
+from app.services.task_svc import complete_matching_field_task
+from app.utils import new_uuid, now_utc, paginate_meta, to_iso_wib
 
-router = APIRouter(tags=["Procurement"])
+router = APIRouter(tags=["Procurement & Webhook"])
 
 
 @router.get("/purchase-requisitions")
@@ -29,7 +30,7 @@ def list_purchase_requisitions(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_role("ops_manager", "warehouse_staff", "procurement_staff")),
 ):
     stmt = select(PurchaseRequisition)
     if status:
@@ -41,12 +42,9 @@ def list_purchase_requisitions(
         "data": [
             {
                 "id": pr.id,
-                "pr_number": pr.pr_number,
+                "run_id": pr.run_id,
                 "status": pr.status,
                 "reason": pr.reason,
-                "run_id": pr.run_id,
-                "created_by": pr.created_by,
-                "items_count": len(pr.items),
                 "created_at": to_iso_wib(pr.created_at),
             }
             for pr in sliced
@@ -62,30 +60,29 @@ def list_purchase_orders(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_role("ops_manager", "warehouse_staff", "procurement_staff")),
 ):
     stmt = select(PurchaseOrder, Supplier.name).join(Supplier, PurchaseOrder.supplier_id == Supplier.id)
     if status:
         stmt = stmt.where(PurchaseOrder.status == status)
     if supplier_id:
         stmt = stmt.where(PurchaseOrder.supplier_id == supplier_id)
-    rows = db.execute(stmt.order_by(PurchaseOrder.created_at.desc())).all()
+    rows = db.execute(stmt.order_by(PurchaseOrder.sent_at.desc())).all()
     total = len(rows)
     sliced = rows[(page - 1) * limit : page * limit]
     return {
         "data": [
             {
                 "id": po.id,
-                "po_number": po.po_number,
                 "pr_id": po.pr_id,
                 "supplier_id": po.supplier_id,
                 "supplier_name": sup_name,
                 "delivery_location_id": po.delivery_location_id,
                 "status": po.status,
-                "total_amount": po.total_amount,
+                "total": int(po.total),
                 "items_count": len(po.items),
                 "eta": to_iso_wib(po.eta),
-                "created_at": to_iso_wib(po.created_at),
+                "sent_at": to_iso_wib(po.sent_at),
             }
             for po, sup_name in sliced
         ],
@@ -97,43 +94,56 @@ def list_purchase_orders(
 def get_purchase_order_detail(
     po_id: str,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_role("ops_manager", "warehouse_staff", "procurement_staff")),
 ):
     po = db.get(PurchaseOrder, po_id)
     if not po:
         raise AppError("NOT_FOUND", "Purchase Order tidak ditemukan", status_code=404)
     supplier = db.get(Supplier, po.supplier_id)
+
     items_out = []
     for it in po.items:
         prod = db.get(Product, it.product_id)
         items_out.append(
             {
-                "id": it.id,
                 "product_id": it.product_id,
                 "product_sku": prod.sku if prod else "",
                 "product_name": prod.name if prod else "",
-                "qty_ordered": it.qty_ordered,
-                "qty_received": it.qty_received,
-                "unit_price": it.unit_price,
-                "subtotal": it.qty_ordered * it.unit_price,
+                "qty": it.qty,
+                "unit_price": int(it.unit_price),
+                "subtotal": int(it.qty * it.unit_price),
             }
         )
+
+    events = db.execute(
+        select(PurchaseOrderEvent)
+        .where(PurchaseOrderEvent.po_id == po.id)
+        .order_by(PurchaseOrderEvent.created_at.asc())
+    ).scalars().all()
 
     return {
         "po": {
             "id": po.id,
-            "po_number": po.po_number,
             "pr_id": po.pr_id,
             "supplier_id": po.supplier_id,
             "supplier_name": supplier.name if supplier else "",
             "delivery_location_id": po.delivery_location_id,
             "status": po.status,
-            "total_amount": po.total_amount,
+            "total": int(po.total),
             "eta": to_iso_wib(po.eta),
-            "created_at": to_iso_wib(po.created_at),
+            "sent_at": to_iso_wib(po.sent_at),
         },
         "items": items_out,
-        "timeline": po.timeline or [],
+        "events": [
+            {
+                "id": e.id,
+                "status": e.status,
+                "actor_type": e.actor_type,
+                "note": e.note,
+                "created_at": to_iso_wib(e.created_at),
+            }
+            for e in events
+        ],
     }
 
 
@@ -152,13 +162,7 @@ async def supplier_webhook(
     except Exception as exc:
         raise AppError("VALIDATION_ERROR", "Payload webhook tidak valid", status_code=422) from exc
 
-    po = apply_supplier_status_update(
-        db,
-        body.po_id,
-        body.status,
-        body.eta,
-        actor="Supplier Webhook",
-    )
+    po = apply_supplier_status_update(db, body.po_id, body.status, body.eta, actor_id="supplier_webhook")
     db.commit()
     return {"status": "ok", "po_id": po.id, "po_status": po.status, "eta": to_iso_wib(po.eta)}
 
@@ -168,7 +172,7 @@ def create_goods_receipt(
     po_id: str,
     body: GoodsReceiptIn,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("warehouse_staff")),
 ):
     po = db.get(PurchaseOrder, po_id)
     if not po:
@@ -177,16 +181,8 @@ def create_goods_receipt(
         raise AppError("CONFLICT", f"PO berstatus '{po.status}' tidak bisa menerima barang lagi", status_code=409)
 
     po_items_by_prod = {it.product_id: it for it in po.items}
-    rc_count = db.execute(select(func.count(GoodsReceipt.id))).scalar_one()
-    receipt_number = f"GR-{400 + rc_count + 1:04d}"
-
-    gr = GoodsReceipt(
-        receipt_number=receipt_number,
-        po_id=po.id,
-        received_by=current_user.name,
-        notes=body.notes,
-        has_discrepancy=False,
-    )
+    now = now_utc()
+    gr = GoodsReceipt(id=new_uuid(), po_id=po.id, received_by=current_user.id, discrepancy=False, created_at=now)
     db.add(gr)
     db.flush()
 
@@ -194,117 +190,95 @@ def create_goods_receipt(
     for item_in in body.items:
         po_item = po_items_by_prod.get(item_in.product_id)
         if not po_item:
-            raise AppError(
-                "VALIDATION_ERROR",
-                f"Produk {item_in.product_id} tidak ada dalam PO {po.po_number}",
-                status_code=422,
+            raise AppError("VALIDATION_ERROR", f"Produk {item_in.product_id} tidak ada dalam PO {po.id}", status_code=422)
+
+        db.add(
+            GoodsReceiptItem(
+                receipt_id=gr.id,
+                product_id=item_in.product_id,
+                qty_ordered=po_item.qty,
+                qty_received=item_in.qty_received,
+                condition=item_in.condition,
             )
-
-        remaining_expected = max(0, po_item.qty_ordered - po_item.qty_received)
-        po_item.qty_received += item_in.qty_received
-
-        gr_item = GoodsReceiptItem(
-            receipt_id=gr.id,
-            product_id=item_in.product_id,
-            qty_expected=remaining_expected,
-            qty_received=item_in.qty_received,
-            condition=item_in.condition,
         )
-        db.add(gr_item)
-
         apply_stock_change(
             db,
             product_id=item_in.product_id,
             location_id=po.delivery_location_id,
             qty_delta=item_in.qty_received,
             movement_type="receipt",
-            reference_type="goods_receipt",
-            reference_id=gr.id,
-            notes=f"Penerimaan {receipt_number} untuk {po.po_number} ({item_in.condition})",
-            created_by=current_user.name,
-            on_order_delta=-min(remaining_expected, item_in.qty_received),
+            ref_type="goods_receipt",
+            ref_id=gr.id,
+            actor_type="user",
+            actor_id=current_user.id,
+            on_order_delta=-min(po_item.qty, item_in.qty_received),
         )
 
-        delta = item_in.qty_received - remaining_expected
+        delta = item_in.qty_received - po_item.qty
         if delta != 0 or item_in.condition.lower() not in ("good", "baik"):
-            gr.has_discrepancy = True
+            gr.discrepancy = True
             prod = db.get(Product, item_in.product_id)
             discrepancies.append(
                 {
                     "product_id": item_in.product_id,
                     "product_name": prod.name if prod else item_in.product_id,
-                    "qty_expected": remaining_expected,
+                    "qty_ordered": po_item.qty,
                     "qty_received": item_in.qty_received,
                     "delta": delta,
                     "condition": item_in.condition,
                 }
             )
 
-    all_complete = all(it.qty_received >= it.qty_ordered for it in po.items)
-    po.status = "received" if all_complete else "partially_received"
-    now = now_wib()
-    timeline = list(po.timeline or [])
-    timeline.append(
-        {
-            "status": po.status,
-            "at": to_iso_wib(now),
-            "note": f"Goods receipt {receipt_number} dicatat oleh {current_user.name}",
-        }
+    po.status = "partially_received" if any(d["delta"] < 0 for d in discrepancies) else "received"
+    db.add(
+        PurchaseOrderEvent(
+            id=new_uuid(),
+            po_id=po.id,
+            status=po.status,
+            actor_type="user",
+            note=f"Goods receipt dicatat oleh {current_user.name}",
+            created_at=now,
+        )
     )
-    po.timeline = timeline
 
-    created_approval = None
+    approval_id = None
     if discrepancies:
         first = discrepancies[0]
         adj_delta = first["delta"] if first["delta"] != 0 else -1
         pa = create_pending_action(
             db,
-            idempotency_key=f"gr-discrepancy-{gr.id}-{first['product_id']}",
+            idempotency_key=f"gr-disc-{gr.id}-{first['product_id']}",
             action_type="stock_adjustment",
             risk="medium",
-            title=f"Rekonsiliasi selisih penerimaan {po.po_number} ({first['product_name']})",
-            payload={
+            payload_json={
                 "product_id": first["product_id"],
                 "location_id": po.delivery_location_id,
                 "delta": adj_delta,
-                "reason": f"Selisih goods receipt {receipt_number}: expected {first['qty_expected']}, received {first['qty_received']} ({first['condition']})",
+                "reason": f"Selisih goods receipt PO {po.id}: ordered {first['qty_ordered']}, received {first['qty_received']} ({first['condition']})",
             },
-            reasoning=(
-                f"Terdeteksi selisih pada penerimaan {receipt_number} untuk {po.po_number}. "
-                f"Diperlukan persetujuan penyesuaian stok."
-            ),
-            evidence=[
-                {
-                    "tool": "goods_receipt_reconciliation",
-                    "summary": f"{first['product_name']}: dipesan {first['qty_expected']}, diterima {first['qty_received']}",
-                }
-            ],
         )
-        created_approval = pa.id
+        approval_id = pa.id
 
+    complete_matching_field_task(db, task_type="receive_po", ref_id=po.id, user=current_user)
     log_audit(
         db,
-        actor=current_user.name,
+        actor_type="user",
+        actor_id=current_user.id,
         actor_role=current_user.role,
-        action=f"Mencatat goods receipt {receipt_number} untuk {po.po_number}",
-        entity_type="goods_receipt",
+        action="create_goods_receipt",
+        entity="goods_receipt",
         entity_id=gr.id,
-        details={"po_number": po.po_number, "has_discrepancy": gr.has_discrepancy, "discrepancies": discrepancies},
+        meta_json={"po_id": po.id, "discrepancy": gr.discrepancy, "approval_id": approval_id},
     )
     db.commit()
 
     return {
         "receipt": {
             "id": gr.id,
-            "receipt_number": gr.receipt_number,
             "po_id": po.id,
             "po_status": po.status,
-            "has_discrepancy": gr.has_discrepancy,
+            "discrepancy": gr.discrepancy,
             "created_at": to_iso_wib(gr.created_at),
         },
-        "discrepancy": (
-            {"items": discrepancies, "approval_id": created_approval}
-            if discrepancies
-            else None
-        ),
+        "discrepancy": {"items": discrepancies, "approval_id": approval_id} if discrepancies else None,
     }

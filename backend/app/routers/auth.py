@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.exceptions import AppError
 from app.models.master import User
-from app.schemas.auth import LoginRequest, TokenResponse, UserOut
+from app.schemas.auth import LoginRequest, TokenResponse, TokenUserOut, UserOut
 from app.security import create_access_token, get_current_user, verify_password
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -18,10 +18,11 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     if not user.is_active:
         raise AppError("FORBIDDEN", "Akun tidak aktif", status_code=403)
 
-    token = create_access_token(user.id, user.role)
+    token = create_access_token(user.id, user.role, user.branch_id)
     return TokenResponse(
         access_token=token,
-        user=UserOut(id=user.id, name=user.name, email=user.email, role=user.role),
+        token_type="bearer",
+        user=TokenUserOut(id=user.id, name=user.name, role=user.role, branch_id=user.branch_id),
     )
 
 
@@ -32,4 +33,5 @@ def me(current_user: User = Depends(get_current_user)):
         name=current_user.name,
         email=current_user.email,
         role=current_user.role,
+        branch_id=current_user.branch_id,
     )

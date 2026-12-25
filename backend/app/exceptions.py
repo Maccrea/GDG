@@ -15,12 +15,15 @@ class AppError(Exception):
         self.code = code
         self.message = message
         self.status_code = status_code
-        self.details = details or {}
+        self.details = details
         super().__init__(message)
 
 
 def error_envelope(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
-    return {"error": {"code": code, "message": message, "details": details or {}}}
+    err: dict[str, Any] = {"code": code, "message": message}
+    if details:
+        err["details"] = details
+    return {"error": err}
 
 
 async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
@@ -32,7 +35,7 @@ async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
 
 async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content=error_envelope(
             "VALIDATION_ERROR",
             "Request validation failed",

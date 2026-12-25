@@ -1,0 +1,3214 @@
+{
+  "_meta": {
+    "service": "JagaRak Backend v2",
+    "base_url_local": "http://127.0.0.1:8000/api/v1",
+    "demo_accounts": [
+      {
+        "id": "u-01",
+        "email": "manajer@jagarak.id",
+        "password": "demo1234",
+        "role": "ops_manager",
+        "branch_id": null
+      },
+      {
+        "id": "u-02",
+        "email": "inventory@jagarak.id",
+        "password": "demo1234",
+        "role": "inventory_staff",
+        "branch_id": null
+      },
+      {
+        "id": "u-03",
+        "email": "gudang@jagarak.id",
+        "password": "demo1234",
+        "role": "warehouse_staff",
+        "branch_id": null
+      },
+      {
+        "id": "u-04",
+        "email": "procurement@jagarak.id",
+        "password": "demo1234",
+        "role": "procurement_staff",
+        "branch_id": null
+      },
+      {
+        "id": "u-05",
+        "email": "toko@jagarak.id",
+        "password": "demo1234",
+        "role": "store_staff",
+        "branch_id": "b-A"
+      }
+    ]
+  },
+  "endpoints": {
+    "GET /health": {
+      "status_code": 200,
+      "response": {
+        "status": "ok",
+        "service": "JagaRak Backend",
+        "version": "2.0.0"
+      }
+    },
+    "GET /api/v1/health": {
+      "status_code": 200,
+      "response": {
+        "status": "ok",
+        "service": "JagaRak Backend",
+        "version": "2.0.0"
+      }
+    },
+    "POST /api/v1/auth/login": {
+      "status_code": 200,
+      "request": {
+        "email": "toko@jagarak.id",
+        "password": "demo1234"
+      },
+      "response": {
+        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1LTA1Iiwicm9sZSI6InN0b3JlX3N0YWZmIiwiYnJhbmNoX2lkIjoiYi1BIiwiaWF0IjoxNzk4MTg2NDE1LCJleHAiOjE3OTgyNzI4MTV9.gXYSlW_RRXC7Hx_VU-orD1_uTKW84mKg42zTbQjzH20",
+        "token_type": "bearer",
+        "user": {
+          "id": "u-05",
+          "name": "Agus Setiawan",
+          "role": "store_staff",
+          "branch_id": "b-A"
+        }
+      }
+    },
+    "GET /api/v1/auth/me": {
+      "status_code": 200,
+      "response": {
+        "id": "u-01",
+        "name": "Sari Kusuma",
+        "role": "ops_manager",
+        "branch_id": null,
+        "email": "manajer@jagarak.id"
+      }
+    },
+    "GET /api/v1/dashboard/summary": {
+      "status_code": 200,
+      "response": {
+        "stockout_count": 20,
+        "critical_count": 21,
+        "low_count": 20,
+        "overstock_count": 21,
+        "ok_count": 78,
+        "pending_approvals": 0,
+        "open_pos": 2,
+        "branch_filter": null,
+        "branch_health": [
+          {
+            "branch_id": "b-A",
+            "branch_name": "Cabang A",
+            "total_skus": 40,
+            "ok_count": 20,
+            "low_count": 1,
+            "critical_count": 0,
+            "stockout_count": 19,
+            "overstock_count": 0,
+            "health_score": 51.6
+          },
+          {
+            "branch_id": "b-B",
+            "branch_name": "Cabang B",
+            "total_skus": 40,
+            "ok_count": 20,
+            "low_count": 19,
+            "critical_count": 1,
+            "stockout_count": 0,
+            "overstock_count": 0,
+            "health_score": 81.5
+          },
+          {
+            "branch_id": "b-C",
+            "branch_name": "Cabang C",
+            "total_skus": 40,
+            "ok_count": 19,
+            "low_count": 0,
+            "critical_count": 20,
+            "stockout_count": 0,
+            "overstock_count": 1,
+            "health_score": 62.1
+          },
+          {
+            "branch_id": "b-D",
+            "branch_name": "Cabang D",
+            "total_skus": 40,
+            "ok_count": 19,
+            "low_count": 0,
+            "critical_count": 0,
+            "stockout_count": 1,
+            "overstock_count": 20,
+            "health_score": 90.0
+          }
+        ]
+      }
+    },
+    "GET /api/v1/branches": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "b-A",
+            "code": "BR-A",
+            "name": "Cabang A"
+          },
+          {
+            "id": "b-B",
+            "code": "BR-B",
+            "name": "Cabang B"
+          },
+          {
+            "id": "b-C",
+            "code": "BR-C",
+            "name": "Cabang C"
+          },
+          {
+            "id": "b-D",
+            "code": "BR-D",
+            "name": "Cabang D"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 4
+        }
+      }
+    },
+    "GET /api/v1/locations": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "loc-A-back",
+            "branch_id": "b-A",
+            "type": "backroom",
+            "name": "Cabang A - Backroom"
+          },
+          {
+            "id": "loc-A-shelf",
+            "branch_id": "b-A",
+            "type": "shelf",
+            "name": "Cabang A - Rak Utama"
+          },
+          {
+            "id": "loc-B-back",
+            "branch_id": "b-B",
+            "type": "backroom",
+            "name": "Cabang B - Backroom"
+          },
+          {
+            "id": "loc-B-shelf",
+            "branch_id": "b-B",
+            "type": "shelf",
+            "name": "Cabang B - Rak Utama"
+          },
+          {
+            "id": "loc-C-back",
+            "branch_id": "b-C",
+            "type": "backroom",
+            "name": "Cabang C - Backroom"
+          },
+          {
+            "id": "loc-C-shelf",
+            "branch_id": "b-C",
+            "type": "shelf",
+            "name": "Cabang C - Rak Utama"
+          },
+          {
+            "id": "loc-D-back",
+            "branch_id": "b-D",
+            "type": "backroom",
+            "name": "Cabang D - Backroom"
+          },
+          {
+            "id": "loc-D-shelf",
+            "branch_id": "b-D",
+            "type": "shelf",
+            "name": "Cabang D - Rak Utama"
+          },
+          {
+            "id": "loc-wh",
+            "branch_id": null,
+            "type": "warehouse",
+            "name": "Gudang Pusat"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 9
+        }
+      }
+    },
+    "GET /api/v1/sectors": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "sec-fmcg",
+            "name": "Food & Beverage"
+          },
+          {
+            "id": "sec-home",
+            "name": "Home & Personal Care"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 2,
+          "total": 2
+        }
+      }
+    },
+    "GET /api/v1/categories": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "cat-beverage",
+            "sector_id": "sec-fmcg",
+            "name": "Minuman",
+            "stock_method": "rop_safety",
+            "service_level": 95,
+            "default_lead_time_days": 2,
+            "pack_size": 24,
+            "moq": 48,
+            "po_threshold": 5000000
+          },
+          {
+            "id": "cat-clean",
+            "sector_id": "sec-home",
+            "name": "Kebersihan",
+            "stock_method": "min_max",
+            "service_level": 90,
+            "default_lead_time_days": 4,
+            "pack_size": 12,
+            "moq": 24,
+            "po_threshold": 5000000
+          },
+          {
+            "id": "cat-instant",
+            "sector_id": "sec-fmcg",
+            "name": "Makanan Instan",
+            "stock_method": "rop_safety",
+            "service_level": 95,
+            "default_lead_time_days": 3,
+            "pack_size": 40,
+            "moq": 80,
+            "po_threshold": 5000000
+          },
+          {
+            "id": "cat-personal",
+            "sector_id": "sec-home",
+            "name": "Perawatan Diri",
+            "stock_method": "min_max",
+            "service_level": 90,
+            "default_lead_time_days": 4,
+            "pack_size": 12,
+            "moq": 24,
+            "po_threshold": 5000000
+          },
+          {
+            "id": "cat-snack",
+            "sector_id": "sec-fmcg",
+            "name": "Snack & Bumbu",
+            "stock_method": "min_max",
+            "service_level": 90,
+            "default_lead_time_days": 3,
+            "pack_size": 12,
+            "moq": 24,
+            "po_threshold": 5000000
+          },
+          {
+            "id": "cat-staple",
+            "sector_id": "sec-fmcg",
+            "name": "Bahan Pokok",
+            "stock_method": "rop_safety",
+            "service_level": 95,
+            "default_lead_time_days": 3,
+            "pack_size": 12,
+            "moq": 24,
+            "po_threshold": 5000000
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 6,
+          "total": 6
+        }
+      }
+    },
+    "GET /api/v1/products": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "p-001",
+            "sku": "SKU-001",
+            "name": "Mie Goreng",
+            "category_id": "cat-instant",
+            "unit": "pcs",
+            "cost_price": 2800,
+            "sell_price": 3500
+          },
+          {
+            "id": "p-002",
+            "sku": "SKU-002",
+            "name": "Kopi Sachet",
+            "category_id": "cat-beverage",
+            "unit": "renceng",
+            "cost_price": 12500,
+            "sell_price": 15000
+          },
+          {
+            "id": "p-003",
+            "sku": "SKU-003",
+            "name": "Susu UHT",
+            "category_id": "cat-beverage",
+            "unit": "kotak",
+            "cost_price": 5500,
+            "sell_price": 7000
+          },
+          {
+            "id": "p-004",
+            "sku": "SKU-004",
+            "name": "Teh Botol",
+            "category_id": "cat-beverage",
+            "unit": "botol",
+            "cost_price": 3500,
+            "sell_price": 4500
+          },
+          {
+            "id": "p-005",
+            "sku": "SKU-005",
+            "name": "Gula 1 kg",
+            "category_id": "cat-staple",
+            "unit": "pack",
+            "cost_price": 14500,
+            "sell_price": 17000
+          },
+          {
+            "id": "p-006",
+            "sku": "SKU-006",
+            "name": "Sabun Cair",
+            "category_id": "cat-personal",
+            "unit": "pouch",
+            "cost_price": 18000,
+            "sell_price": 22000
+          },
+          {
+            "id": "p-007",
+            "sku": "SKU-007",
+            "name": "Minyak Goreng",
+            "category_id": "cat-staple",
+            "unit": "pouch",
+            "cost_price": 30000,
+            "sell_price": 35000
+          },
+          {
+            "id": "p-008",
+            "sku": "SKU-008",
+            "name": "Beras Premium 5 kg",
+            "category_id": "cat-staple",
+            "unit": "karung",
+            "cost_price": 64000,
+            "sell_price": 73000
+          },
+          {
+            "id": "p-009",
+            "sku": "SKU-009",
+            "name": "Mie Kuah Soto",
+            "category_id": "cat-instant",
+            "unit": "pcs",
+            "cost_price": 2700,
+            "sell_price": 3400
+          },
+          {
+            "id": "p-010",
+            "sku": "SKU-010",
+            "name": "Air Mineral 600 ml",
+            "category_id": "cat-beverage",
+            "unit": "botol",
+            "cost_price": 2200,
+            "sell_price": 3500
+          },
+          {
+            "id": "p-011",
+            "sku": "SKU-011",
+            "name": "Kecap Manis 520 ml",
+            "category_id": "cat-snack",
+            "unit": "pouch",
+            "cost_price": 15500,
+            "sell_price": 19000
+          },
+          {
+            "id": "p-012",
+            "sku": "SKU-012",
+            "name": "Saus Sambal 335 ml",
+            "category_id": "cat-snack",
+            "unit": "botol",
+            "cost_price": 11800,
+            "sell_price": 14500
+          },
+          {
+            "id": "p-013",
+            "sku": "SKU-013",
+            "name": "Tepung Terigu 1 kg",
+            "category_id": "cat-staple",
+            "unit": "pack",
+            "cost_price": 10500,
+            "sell_price": 13000
+          },
+          {
+            "id": "p-014",
+            "sku": "SKU-014",
+            "name": "Garam Beryodium 500 g",
+            "category_id": "cat-snack",
+            "unit": "pack",
+            "cost_price": 3600,
+            "sell_price": 4800
+          },
+          {
+            "id": "p-015",
+            "sku": "SKU-015",
+            "name": "Sarden Kaleng 155 g",
+            "category_id": "cat-instant",
+            "unit": "kaleng",
+            "cost_price": 9800,
+            "sell_price": 12000
+          },
+          {
+            "id": "p-016",
+            "sku": "SKU-016",
+            "name": "Biskuit Kelapa 300 g",
+            "category_id": "cat-snack",
+            "unit": "pack",
+            "cost_price": 9200,
+            "sell_price": 11500
+          },
+          {
+            "id": "p-017",
+            "sku": "SKU-017",
+            "name": "Wafer Cokelat 130 g",
+            "category_id": "cat-snack",
+            "unit": "pack",
+            "cost_price": 7000,
+            "sell_price": 9000
+          },
+          {
+            "id": "p-018",
+            "sku": "SKU-018",
+            "name": "Keripik Kentang 68 g",
+            "category_id": "cat-snack",
+            "unit": "pack",
+            "cost_price": 8800,
+            "sell_price": 11000
+          },
+          {
+            "id": "p-019",
+            "sku": "SKU-019",
+            "name": "Kental Manis 545 g",
+            "category_id": "cat-staple",
+            "unit": "pouch",
+            "cost_price": 13800,
+            "sell_price": 16500
+          },
+          {
+            "id": "p-020",
+            "sku": "SKU-020",
+            "name": "Teh Celup Isi 25",
+            "category_id": "cat-beverage",
+            "unit": "box",
+            "cost_price": 6200,
+            "sell_price": 7800
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 40
+        }
+      }
+    },
+    "GET /api/v1/suppliers": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "sup-01",
+            "name": "PT Sumber Pangan",
+            "reliability_score": 0.91
+          },
+          {
+            "id": "sup-02",
+            "name": "CV Mitra Kopi",
+            "reliability_score": 0.85
+          },
+          {
+            "id": "sup-03",
+            "name": "PT Susu Nusantara",
+            "reliability_score": 0.88
+          },
+          {
+            "id": "sup-04",
+            "name": "UD Gula Jaya",
+            "reliability_score": 0.79
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 4
+        }
+      }
+    },
+    "POST /api/v1/categories/{category_id}/preview": {
+      "status_code": 200,
+      "example_path": "/api/v1/categories/cat-instant/preview",
+      "request": {
+        "service_level": 99,
+        "default_lead_time_days": 5
+      },
+      "response": {
+        "category_id": "cat-instant",
+        "simulated_params": {
+          "service_level": 99,
+          "default_lead_time_days": 5
+        },
+        "affected_shelf_items": 16,
+        "avg_rop_before": 24.3,
+        "avg_rop_after": 41.3,
+        "status_changes_count": 9,
+        "status_changes": [
+          {
+            "product_id": "p-001",
+            "product_name": "Mie Goreng",
+            "location_id": "loc-A-shelf",
+            "old_rop": 36,
+            "new_rop": 62,
+            "old_status": "low",
+            "new_status": "critical"
+          },
+          {
+            "product_id": "p-001",
+            "product_name": "Mie Goreng",
+            "location_id": "loc-B-shelf",
+            "old_rop": 31,
+            "new_rop": 54,
+            "old_status": "low",
+            "new_status": "critical"
+          },
+          {
+            "product_id": "p-001",
+            "product_name": "Mie Goreng",
+            "location_id": "loc-C-shelf",
+            "old_rop": 30,
+            "new_rop": 51,
+            "old_status": "ok",
+            "new_status": "low"
+          },
+          {
+            "product_id": "p-009",
+            "product_name": "Mie Kuah Soto",
+            "location_id": "loc-B-shelf",
+            "old_rop": 31,
+            "new_rop": 51,
+            "old_status": "low",
+            "new_status": "critical"
+          },
+          {
+            "product_id": "p-009",
+            "product_name": "Mie Kuah Soto",
+            "location_id": "loc-C-shelf",
+            "old_rop": 27,
+            "new_rop": 46,
+            "old_status": "ok",
+            "new_status": "low"
+          },
+          {
+            "product_id": "p-015",
+            "product_name": "Sarden Kaleng 155 g",
+            "location_id": "loc-B-shelf",
+            "old_rop": 14,
+            "new_rop": 24,
+            "old_status": "low",
+            "new_status": "critical"
+          },
+          {
+            "product_id": "p-015",
+            "product_name": "Sarden Kaleng 155 g",
+            "location_id": "loc-C-shelf",
+            "old_rop": 12,
+            "new_rop": 21,
+            "old_status": "ok",
+            "new_status": "low"
+          },
+          {
+            "product_id": "p-039",
+            "product_name": "Roti Tawar Kupas",
+            "location_id": "loc-B-shelf",
+            "old_rop": 24,
+            "new_rop": 42,
+            "old_status": "low",
+            "new_status": "critical"
+          },
+          {
+            "product_id": "p-039",
+            "product_name": "Roti Tawar Kupas",
+            "location_id": "loc-C-shelf",
+            "old_rop": 21,
+            "new_rop": 35,
+            "old_status": "ok",
+            "new_status": "low"
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/categories/{category_id}": {
+      "status_code": 200,
+      "example_path": "/api/v1/categories/cat-instant",
+      "request": {
+        "service_level": 95
+      },
+      "response": {
+        "id": "cat-instant",
+        "sector_id": "sec-fmcg",
+        "name": "Makanan Instan",
+        "stock_method": "rop_safety",
+        "service_level": 95,
+        "default_lead_time_days": 3,
+        "pack_size": 40,
+        "moq": 80,
+        "po_threshold": 5000000,
+        "recalculated_inventory": 36
+      }
+    },
+    "POST /api/v1/products": {
+      "status_code": 201,
+      "request": {
+        "sku": "SKU-901",
+        "name": "Snack Demo",
+        "category_id": "cat-snack",
+        "unit": "pack",
+        "cost_price": 6000,
+        "sell_price": 8000
+      },
+      "response": {
+        "id": "7046f60d-5d91-42e8-8644-9b19a1a7add3",
+        "sku": "SKU-901",
+        "name": "Snack Demo",
+        "category_id": "cat-snack",
+        "unit": "pack",
+        "cost_price": 6000,
+        "sell_price": 8000
+      }
+    },
+    "PATCH /api/v1/products/{product_id}": {
+      "status_code": 200,
+      "example_path": "/api/v1/products/7046f60d-5d91-42e8-8644-9b19a1a7add3",
+      "request": {
+        "sell_price": 8500
+      },
+      "response": {
+        "id": "7046f60d-5d91-42e8-8644-9b19a1a7add3",
+        "sku": "SKU-901",
+        "name": "Snack Demo",
+        "category_id": "cat-snack",
+        "unit": "pack",
+        "cost_price": 6000,
+        "sell_price": 8500
+      }
+    },
+    "POST /api/v1/suppliers": {
+      "status_code": 201,
+      "request": {
+        "name": "CV Distribusi Demo",
+        "reliability_score": 0.89
+      },
+      "response": {
+        "id": "a9d42ae3-b32e-4cdc-8d27-4f4dcd61bceb",
+        "name": "CV Distribusi Demo",
+        "reliability_score": 0.89
+      }
+    },
+    "PATCH /api/v1/suppliers/{supplier_id}": {
+      "status_code": 200,
+      "example_path": "/api/v1/suppliers/a9d42ae3-b32e-4cdc-8d27-4f4dcd61bceb",
+      "request": {
+        "reliability_score": 0.93
+      },
+      "response": {
+        "id": "a9d42ae3-b32e-4cdc-8d27-4f4dcd61bceb",
+        "name": "CV Distribusi Demo",
+        "reliability_score": 0.93
+      }
+    },
+    "GET /api/v1/inventory": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "product_id": "p-001",
+            "product_sku": "SKU-001",
+            "product_name": "Mie Goreng",
+            "category_id": "cat-instant",
+            "category_name": "Makanan Instan",
+            "location_id": "loc-A-shelf",
+            "location_name": "Cabang A - Rak Utama",
+            "location_type": "shelf",
+            "branch_id": "b-A",
+            "branch_name": "Cabang A",
+            "on_hand": 18,
+            "on_order": 0,
+            "min_level": 18,
+            "max_level": 104,
+            "safety_stock": 7,
+            "rop": 36,
+            "status": "low"
+          },
+          {
+            "product_id": "p-001",
+            "product_sku": "SKU-001",
+            "product_name": "Mie Goreng",
+            "category_id": "cat-instant",
+            "category_name": "Makanan Instan",
+            "location_id": "loc-B-shelf",
+            "location_name": "Cabang B - Rak Utama",
+            "location_type": "shelf",
+            "branch_id": "b-B",
+            "branch_name": "Cabang B",
+            "on_hand": 22,
+            "on_order": 0,
+            "min_level": 16,
+            "max_level": 94,
+            "safety_stock": 5,
+            "rop": 32,
+            "status": "low"
+          },
+          {
+            "product_id": "p-001",
+            "product_sku": "SKU-001",
+            "product_name": "Mie Goreng",
+            "category_id": "cat-instant",
+            "category_name": "Makanan Instan",
+            "location_id": "loc-C-shelf",
+            "location_name": "Cabang C - Rak Utama",
+            "location_type": "shelf",
+            "branch_id": "b-C",
+            "branch_name": "Cabang C",
+            "on_hand": 48,
+            "on_order": 0,
+            "min_level": 15,
+            "max_level": 90,
+            "safety_stock": 5,
+            "rop": 30,
+            "status": "ok"
+          },
+          {
+            "product_id": "p-001",
+            "product_sku": "SKU-001",
+            "product_name": "Mie Goreng",
+            "category_id": "cat-instant",
+            "category_name": "Makanan Instan",
+            "location_id": "loc-D-shelf",
+            "location_name": "Cabang D - Rak Utama",
+            "location_type": "shelf",
+            "branch_id": "b-D",
+            "branch_name": "Cabang D",
+            "on_hand": 102,
+            "on_order": 0,
+            "min_level": 13,
+            "max_level": 77,
+            "safety_stock": 5,
+            "rop": 27,
+            "status": "overstock"
+          },
+          {
+            "product_id": "p-002",
+            "product_sku": "SKU-002",
+            "product_name": "Kopi Sachet",
+            "category_id": "cat-beverage",
+            "category_name": "Minuman",
+            "location_id": "loc-A-shelf",
+            "location_name": "Cabang A - Rak Utama",
+            "location_type": "shelf",
+            "branch_id": "b-A",
+            "branch_name": "Cabang A",
+            "on_hand": 59,
+            "on_order": 0,
+            "min_level": 18,
+            "max_level": 137,
+            "safety_stock": 8,
+            "rop": 37,
+            "status": "ok"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 5,
+          "total": 160
+        }
+      }
+    },
+    "GET /api/v1/inventory/{product_id}/{location_id}": {
+      "status_code": 200,
+      "example_path": "/api/v1/inventory/p-001/loc-A-shelf",
+      "response": {
+        "item": {
+          "product_id": "p-001",
+          "product_sku": "SKU-001",
+          "product_name": "Mie Goreng",
+          "category_id": "cat-instant",
+          "category_name": "Makanan Instan",
+          "location_id": "loc-A-shelf",
+          "location_name": "Cabang A - Rak Utama",
+          "location_type": "shelf",
+          "branch_id": "b-A",
+          "branch_name": "Cabang A",
+          "on_hand": 18,
+          "on_order": 0,
+          "min_level": 18,
+          "max_level": 104,
+          "safety_stock": 7,
+          "rop": 36,
+          "status": "low"
+        },
+        "forecast": {
+          "avg_daily": 9.72,
+          "sigma": 2.45,
+          "service_level": 95,
+          "z_score": 1.65,
+          "lead_time_days": 3,
+          "safety_stock": 7,
+          "rop": 36,
+          "target_max": 104,
+          "forecast_14d": 136,
+          "days_to_stockout": 1.9
+        },
+        "movements": [
+          {
+            "id": "ec93b850-f20d-4b5f-b4eb-e83e3e5708b0",
+            "type": "sale",
+            "qty": -9,
+            "ref_type": "pos",
+            "ref_id": null,
+            "actor_type": "system",
+            "actor_id": null,
+            "created_at": "2026-12-25T11:13:25+07:00"
+          }
+        ],
+        "supplier_options": [
+          {
+            "supplier_id": "sup-01",
+            "supplier_name": "PT Sumber Pangan",
+            "unit_price": 2800,
+            "lead_time_days": 3,
+            "moq": 80,
+            "reliability": 0.91,
+            "score": 0.982,
+            "score_breakdown": {
+              "price_score": 1.0,
+              "lead_time_score": 1.0,
+              "reliability_score": 0.91,
+              "moq_fit_score": 1.0,
+              "weights": {
+                "price": 0.4,
+                "lead_time": 0.3,
+                "reliability": 0.2,
+                "moq_fit": 0.1
+              }
+            }
+          },
+          {
+            "supplier_id": "sup-02",
+            "supplier_name": "CV Mitra Kopi",
+            "unit_price": 2950,
+            "lead_time_days": 4,
+            "moq": 160,
+            "reliability": 0.81,
+            "score": 0.706,
+            "score_breakdown": {
+              "price_score": 0.7,
+              "lead_time_score": 0.7,
+              "reliability_score": 0.81,
+              "moq_fit_score": 0.537,
+              "weights": {
+                "price": 0.4,
+                "lead_time": 0.3,
+                "reliability": 0.2,
+                "moq_fit": 0.1
+              }
+            }
+          },
+          {
+            "supplier_id": "sup-03",
+            "supplier_name": "PT Susu Nusantara",
+            "unit_price": 3100,
+            "lead_time_days": 5,
+            "moq": 160,
+            "reliability": 0.8,
+            "score": 0.494,
+            "score_breakdown": {
+              "price_score": 0.4,
+              "lead_time_score": 0.4,
+              "reliability_score": 0.8,
+              "moq_fit_score": 0.537,
+              "weights": {
+                "price": 0.4,
+                "lead_time": 0.3,
+                "reliability": 0.2,
+                "moq_fit": 0.1
+              }
+            }
+          }
+        ]
+      }
+    },
+    "GET /api/v1/stock-movements": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "ec93b850-f20d-4b5f-b4eb-e83e3e5708b0",
+            "product_id": "p-001",
+            "product_name": "Mie Goreng",
+            "location_id": "loc-A-shelf",
+            "location_name": "Cabang A - Rak Utama",
+            "type": "sale",
+            "qty": -9,
+            "ref_type": "pos",
+            "ref_id": null,
+            "actor_type": "system",
+            "actor_id": null,
+            "created_at": "2026-12-25T11:13:25+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 5,
+          "total": 1
+        }
+      }
+    },
+    "GET /api/v1/sales/daily": {
+      "status_code": 200,
+      "example_path": "/api/v1/sales/daily?product_id=p-001&branch_id=b-A&days=7",
+      "response": {
+        "data": [
+          {
+            "date": "2026-12-19",
+            "qty": 15
+          },
+          {
+            "date": "2026-12-20",
+            "qty": 11
+          },
+          {
+            "date": "2026-12-21",
+            "qty": 7
+          },
+          {
+            "date": "2026-12-22",
+            "qty": 12
+          },
+          {
+            "date": "2026-12-23",
+            "qty": 9
+          },
+          {
+            "date": "2026-12-24",
+            "qty": 6
+          },
+          {
+            "date": "2026-12-25",
+            "qty": 6
+          }
+        ]
+      }
+    },
+    "POST /api/v1/stock-counts": {
+      "status_code": 201,
+      "request": {
+        "location_id": "loc-A-shelf"
+      },
+      "response": {
+        "id": "7d02c45e-33a9-47bb-9b38-9d72448b7f26",
+        "location_id": "loc-A-shelf",
+        "status": "draft",
+        "created_at": "2026-12-25T15:13:37+07:00"
+      }
+    },
+    "POST /api/v1/stock-counts/{count_id}/items": {
+      "status_code": 200,
+      "example_path": "/api/v1/stock-counts/7d02c45e-33a9-47bb-9b38-9d72448b7f26/items",
+      "request": {
+        "product_id": "p-001",
+        "counted_qty": 15
+      },
+      "response": {
+        "count_id": "7d02c45e-33a9-47bb-9b38-9d72448b7f26",
+        "product_id": "p-001",
+        "system_qty": 18,
+        "counted_qty": 15,
+        "variance": -3
+      }
+    },
+    "POST /api/v1/stock-counts/{count_id}/submit": {
+      "status_code": 200,
+      "example_path": "/api/v1/stock-counts/7d02c45e-33a9-47bb-9b38-9d72448b7f26/submit",
+      "response": {
+        "id": "7d02c45e-33a9-47bb-9b38-9d72448b7f26",
+        "status": "submitted",
+        "items_count": 1,
+        "pending_action_ids": [
+          "5ac67146-4fc7-46c5-ab8b-64f1a29df3f3"
+        ]
+      }
+    },
+    "GET /api/v1/agents": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "ino",
+            "name": "Ino",
+            "division": "inventory",
+            "role_title": "Inventory Agent",
+            "allowed_tools": [
+              "get_inventory_snapshot",
+              "forecast_demand",
+              "propose_stock_adjustment"
+            ],
+            "forbidden": "Tidak boleh menyetujui PO atau mengubah harga"
+          },
+          {
+            "id": "wiro",
+            "name": "Wiro",
+            "division": "warehouse",
+            "role_title": "Warehouse Agent",
+            "allowed_tools": [
+              "get_warehouse_stock",
+              "propose_stock_transfer"
+            ],
+            "forbidden": "Tidak boleh mengubah forecast atau menyetujui PO"
+          },
+          {
+            "id": "prima",
+            "name": "Prima",
+            "division": "procurement",
+            "role_title": "Procurement Agent",
+            "allowed_tools": [
+              "get_supplier_options",
+              "get_open_orders",
+              "create_purchase_requisition",
+              "draft_purchase_order"
+            ],
+            "forbidden": "Tidak boleh mengubah stok atau mengirim PO langsung"
+          },
+          {
+            "id": "tari",
+            "name": "Tari",
+            "division": "store",
+            "role_title": "Store Ops Agent",
+            "allowed_tools": [
+              "get_sales_history",
+              "propose_shelf_replenishment"
+            ],
+            "forbidden": "Tidak boleh mengubah stok inti"
+          },
+          {
+            "id": "manager",
+            "name": "AI Manager",
+            "division": "manager",
+            "role_title": "Manager Orchestrator",
+            "allowed_tools": [
+              "notify_user"
+            ],
+            "forbidden": "Tidak boleh auto-approve atau menulis stok"
+          }
+        ]
+      }
+    },
+    "POST /api/v1/agent/runs": {
+      "status_code": 202,
+      "request": {
+        "goal": "Cek stok kritis semua cabang dan susun Brief terbaik",
+        "trigger": "manual"
+      },
+      "response": {
+        "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+        "snapshot_id": "e9098831-5003-4949-8bf1-38951e922b26",
+        "status": "queued"
+      }
+    },
+    "GET /api/v1/agent/runs": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "snapshot_id": "e9098831-5003-4949-8bf1-38951e922b26",
+            "goal": "Cek stok kritis semua cabang dan susun Brief terbaik",
+            "trigger": "manual",
+            "status": "waiting_approval",
+            "completion_reason": null,
+            "started_by": "u-01",
+            "summary": "Menunggu persetujuan untuk 2 usulan dari 4 item Brief.",
+            "created_at": "2026-12-25T15:13:37+07:00",
+            "finished_at": null
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 1
+        }
+      }
+    },
+    "GET /api/v1/agent/runs/{run_id}": {
+      "status_code": 200,
+      "example_path": "/api/v1/agent/runs/68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+      "response": {
+        "id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+        "snapshot_id": "e9098831-5003-4949-8bf1-38951e922b26",
+        "status": "waiting_approval",
+        "completion_reason": null,
+        "goal": "Cek stok kritis semua cabang dan susun Brief terbaik",
+        "trigger": "manual",
+        "summary": "Menunggu persetujuan untuk 2 usulan dari 4 item Brief.",
+        "steps": [
+          {
+            "id": "fa33d4de-cb97-4448-bee7-5010ff986c45",
+            "division": "manager",
+            "tool": "snapshot.created",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "fa33d4de-cb97-4448-bee7-5010ff986c45",
+              "event": "snapshot.created",
+              "division": "manager",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "snapshot_id": "e9098831-5003-4949-8bf1-38951e922b26"
+            },
+            "result_summary": "Snapshot e9098831 berhasil dibekukan.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "477c7efe-095e-4b83-ba09-244b00bb04b7",
+            "division": "inventory",
+            "tool": "division.started",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "477c7efe-095e-4b83-ba09-244b00bb04b7",
+              "event": "division.started",
+              "division": "inventory",
+              "ts": "2026-12-25T15:13:37+07:00"
+            },
+            "result_summary": "Divisi inventory mulai menganalisis snapshot.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "3ad9862f-66c4-402c-aa75-6756b443582e",
+            "division": "warehouse",
+            "tool": "division.started",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "3ad9862f-66c4-402c-aa75-6756b443582e",
+              "event": "division.started",
+              "division": "warehouse",
+              "ts": "2026-12-25T15:13:37+07:00"
+            },
+            "result_summary": "Divisi warehouse mulai menganalisis snapshot.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "c32043ac-3130-4adc-8291-a220ec59c9d7",
+            "division": "procurement",
+            "tool": "division.started",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "c32043ac-3130-4adc-8291-a220ec59c9d7",
+              "event": "division.started",
+              "division": "procurement",
+              "ts": "2026-12-25T15:13:37+07:00"
+            },
+            "result_summary": "Divisi procurement mulai menganalisis snapshot.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "abec039a-6ec1-46d2-b6aa-947c559ab73c",
+            "division": "store",
+            "tool": "division.started",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "abec039a-6ec1-46d2-b6aa-947c559ab73c",
+              "event": "division.started",
+              "division": "store",
+              "ts": "2026-12-25T15:13:37+07:00"
+            },
+            "result_summary": "Divisi store mulai menganalisis snapshot.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "620e68cd-e36d-4425-953c-32ee4957492e",
+            "division": "warehouse",
+            "tool": "division.report",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "620e68cd-e36d-4425-953c-32ee4957492e",
+              "event": "division.report",
+              "division": "warehouse",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "findings_count": 2
+            },
+            "result_summary": "Divisi warehouse mengirim 2 temuan.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "fdecfe15-9f93-4f0a-92a4-ee95464a6cdd",
+            "division": "procurement",
+            "tool": "division.report",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "fdecfe15-9f93-4f0a-92a4-ee95464a6cdd",
+              "event": "division.report",
+              "division": "procurement",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "findings_count": 2
+            },
+            "result_summary": "Divisi procurement mengirim 2 temuan.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "d1e83647-4a0f-4db3-a32f-c0cc15239786",
+            "division": "store",
+            "tool": "division.report",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "d1e83647-4a0f-4db3-a32f-c0cc15239786",
+              "event": "division.report",
+              "division": "store",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "findings_count": 4
+            },
+            "result_summary": "Divisi store mengirim 4 temuan.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "4a843a77-3c21-4738-8013-da89d0278315",
+            "division": "inventory",
+            "tool": "division.report",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "4a843a77-3c21-4738-8013-da89d0278315",
+              "event": "division.report",
+              "division": "inventory",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "findings_count": 4
+            },
+            "result_summary": "Divisi inventory mengirim 4 temuan.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "f75fcb54-47f1-4880-bb9e-aea936e60dfe",
+            "division": "manager",
+            "tool": "synthesis.conflict",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "f75fcb54-47f1-4880-bb9e-aea936e60dfe",
+              "event": "synthesis.conflict",
+              "division": "manager",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "product_id": "p-002",
+              "branch_id": "b-D",
+              "note": "Permintaan paralel dari 2 cabang untuk Kopi Sachet."
+            },
+            "result_summary": "Permintaan paralel dari 2 cabang untuk Kopi Sachet.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "1c780624-7a56-487b-9d7b-55a4dc7b9c36",
+            "division": "manager",
+            "tool": "synthesis.conflict",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "1c780624-7a56-487b-9d7b-55a4dc7b9c36",
+              "event": "synthesis.conflict",
+              "division": "manager",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "product_id": "p-002",
+              "branch_id": "b-C",
+              "note": "Permintaan paralel dari 2 cabang untuk Kopi Sachet."
+            },
+            "result_summary": "Permintaan paralel dari 2 cabang untuk Kopi Sachet.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "6d3ad64a-5762-4e29-ae50-18e33b237a38",
+            "division": "manager",
+            "tool": "synthesis.conflict",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "6d3ad64a-5762-4e29-ae50-18e33b237a38",
+              "event": "synthesis.conflict",
+              "division": "manager",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "product_id": "p-001",
+              "branch_id": "b-A",
+              "note": "Permintaan paralel dari 2 cabang untuk Mie Goreng."
+            },
+            "result_summary": "Permintaan paralel dari 2 cabang untuk Mie Goreng.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "dd28df8b-40e3-4658-825c-31af917e519e",
+            "division": "manager",
+            "tool": "synthesis.conflict",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "dd28df8b-40e3-4658-825c-31af917e519e",
+              "event": "synthesis.conflict",
+              "division": "manager",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "product_id": "p-001",
+              "branch_id": "b-B",
+              "note": "Permintaan paralel dari 2 cabang untuk Mie Goreng."
+            },
+            "result_summary": "Permintaan paralel dari 2 cabang untuk Mie Goreng.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "0bd0e3e5-a83a-4558-87ba-096a6de29346",
+            "division": "manager",
+            "tool": "brief.ready",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "0bd0e3e5-a83a-4558-87ba-096a6de29346",
+              "event": "brief.ready",
+              "division": "manager",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "brief_items_count": 4,
+              "approvals_count": 2
+            },
+            "result_summary": "Brief siap: 4 item, 2 usulan menunggu persetujuan.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "c98d7b64-61c7-44a3-a1d9-a8556b24ac78",
+            "division": "manager",
+            "tool": "approval.required",
+            "args_json": {
+              "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+              "step_id": "c98d7b64-61c7-44a3-a1d9-a8556b24ac78",
+              "event": "approval.required",
+              "division": "manager",
+              "ts": "2026-12-25T15:13:37+07:00",
+              "approvals_count": 2
+            },
+            "result_summary": "Menunggu persetujuan untuk 2 usulan dari 4 item Brief.",
+            "ok": true,
+            "duration_ms": 0,
+            "created_at": "2026-12-25T15:13:37+07:00"
+          }
+        ],
+        "division_reports_count": 12,
+        "pending_approvals": [
+          {
+            "id": "018ce81a-3918-4344-ac36-4bf346e20d6f",
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "brief_item_id": "40e76b03-e145-4eeb-a10b-774e8e220d6b",
+            "action_type": "stock_transfer",
+            "payload_json": {
+              "from_location_id": "loc-wh",
+              "to_location_id": "loc-C-shelf",
+              "items": [
+                {
+                  "product_id": "p-002",
+                  "qty": 120
+                }
+              ]
+            },
+            "risk": "medium",
+            "required_role": "procurement_staff",
+            "status": "pending",
+            "decided_by": null,
+            "decision_note": null,
+            "decided_at": null,
+            "expires_at": "2026-12-26T15:13:37+07:00",
+            "idempotency_key": "run-68fbf3eb-b2ce-42b1-8813-3a5e20cfb544-tr-1-p-002-b-C"
+          },
+          {
+            "id": "1072f32f-e496-4d67-a482-3da210b72bfe",
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "brief_item_id": "67d39ad2-40f8-4e7b-8748-d815bbd9547a",
+            "action_type": "purchase_order",
+            "payload_json": {
+              "pr_id": "a51f63a6-aee5-4008-8488-c21e9d69ec81",
+              "supplier_id": "sup-01",
+              "supplier_name": "PT Sumber Pangan",
+              "delivery_location_id": "loc-wh",
+              "items": [
+                {
+                  "product_id": "p-001",
+                  "product_name": "Mie Goreng",
+                  "qty": 120,
+                  "unit_price": 2800
+                }
+              ],
+              "total": 336000
+            },
+            "risk": "medium",
+            "required_role": "procurement_staff",
+            "status": "pending",
+            "decided_by": null,
+            "decision_note": null,
+            "decided_at": null,
+            "expires_at": "2026-12-26T15:13:37+07:00",
+            "idempotency_key": "run-68fbf3eb-b2ce-42b1-8813-3a5e20cfb544-po-2-p-001-sup-01"
+          }
+        ],
+        "created_at": "2026-12-25T15:13:37+07:00",
+        "finished_at": null
+      }
+    },
+    "GET /api/v1/agent/runs/{run_id}/divisions": {
+      "status_code": 200,
+      "example_path": "/api/v1/agent/runs/68fbf3eb-b2ce-42b1-8813-3a5e20cfb544/divisions",
+      "response": {
+        "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+        "divisions": {
+          "inventory": [
+            {
+              "id": "c928c951-3761-44c3-9f83-772c29b5adfc",
+              "product_id": "p-002",
+              "branch_id": "b-D",
+              "findings_json": {
+                "product_id": "p-002",
+                "product_name": "Kopi Sachet",
+                "branch_id": "b-D",
+                "category_id": "cat-beverage",
+                "avg_daily": 11.79,
+                "sigma": 2.7,
+                "service_level": 95,
+                "safety_stock": 6,
+                "rop": 30,
+                "target_max": 112,
+                "forecast": 165,
+                "days_to_stockout": 0.0,
+                "on_hand": 0,
+                "recommended_order_qty": 120
+              },
+              "evidence_json": [
+                {
+                  "tool": "forecast_demand",
+                  "summary": "avg 11.79/hari, ROP 30, on_hand 0"
+                }
+              ]
+            },
+            {
+              "id": "c7a4e440-ffc8-46e5-a308-8d94f3e71263",
+              "product_id": "p-002",
+              "branch_id": "b-C",
+              "findings_json": {
+                "product_id": "p-002",
+                "product_name": "Kopi Sachet",
+                "branch_id": "b-C",
+                "category_id": "cat-beverage",
+                "avg_daily": 12.62,
+                "sigma": 2.54,
+                "service_level": 95,
+                "safety_stock": 6,
+                "rop": 31,
+                "target_max": 120,
+                "forecast": 177,
+                "days_to_stockout": 0.8,
+                "on_hand": 10,
+                "recommended_order_qty": 120
+              },
+              "evidence_json": [
+                {
+                  "tool": "forecast_demand",
+                  "summary": "avg 12.62/hari, ROP 31, on_hand 10"
+                }
+              ]
+            },
+            {
+              "id": "c459076f-d12c-4301-b04a-a60f9989088d",
+              "product_id": "p-001",
+              "branch_id": "b-A",
+              "findings_json": {
+                "product_id": "p-001",
+                "product_name": "Mie Goreng",
+                "branch_id": "b-A",
+                "category_id": "cat-instant",
+                "avg_daily": 9.72,
+                "sigma": 2.45,
+                "service_level": 95,
+                "safety_stock": 7,
+                "rop": 36,
+                "target_max": 104,
+                "forecast": 136,
+                "days_to_stockout": 1.9,
+                "on_hand": 18,
+                "recommended_order_qty": 120
+              },
+              "evidence_json": [
+                {
+                  "tool": "forecast_demand",
+                  "summary": "avg 9.72/hari, ROP 36, on_hand 18"
+                }
+              ]
+            },
+            {
+              "id": "df1f3f95-9e5e-4ff9-900b-d3c800ddf545",
+              "product_id": "p-001",
+              "branch_id": "b-B",
+              "findings_json": {
+                "product_id": "p-001",
+                "product_name": "Mie Goreng",
+                "branch_id": "b-B",
+                "category_id": "cat-instant",
+                "avg_daily": 8.9,
+                "sigma": 1.73,
+                "service_level": 95,
+                "safety_stock": 5,
+                "rop": 32,
+                "target_max": 94,
+                "forecast": 125,
+                "days_to_stockout": 2.5,
+                "on_hand": 22,
+                "recommended_order_qty": 80
+              },
+              "evidence_json": [
+                {
+                  "tool": "forecast_demand",
+                  "summary": "avg 8.9/hari, ROP 32, on_hand 22"
+                }
+              ]
+            }
+          ],
+          "warehouse": [
+            {
+              "id": "aef0ae66-5df0-49db-aa59-261b841fa75e",
+              "product_id": "p-002",
+              "branch_id": "b-D",
+              "findings_json": {
+                "product_id": "p-002",
+                "location_id": "loc-wh",
+                "available": 404
+              },
+              "evidence_json": [
+                {
+                  "tool": "get_warehouse_stock",
+                  "summary": "Stok gudang pusat: 404 unit"
+                }
+              ]
+            },
+            {
+              "id": "d5b137c1-9862-44d1-afea-a6d469051caa",
+              "product_id": "p-001",
+              "branch_id": "b-A",
+              "findings_json": {
+                "product_id": "p-001",
+                "location_id": "loc-wh",
+                "available": 24
+              },
+              "evidence_json": [
+                {
+                  "tool": "get_warehouse_stock",
+                  "summary": "Stok gudang pusat: 24 unit"
+                }
+              ]
+            }
+          ],
+          "procurement": [
+            {
+              "id": "40fb2adc-81fb-4da5-9b35-a3ccb67f35d8",
+              "product_id": "p-002",
+              "branch_id": "b-D",
+              "findings_json": {
+                "best_supplier": {
+                  "supplier_id": "sup-02",
+                  "supplier_name": "CV Mitra Kopi",
+                  "unit_price": 12500,
+                  "lead_time_days": 2,
+                  "moq": 48,
+                  "reliability": 0.85,
+                  "score": 0.97,
+                  "score_breakdown": {
+                    "price_score": 1.0,
+                    "lead_time_score": 1.0,
+                    "reliability_score": 0.85,
+                    "moq_fit_score": 1.0,
+                    "weights": {
+                      "price": 0.4,
+                      "lead_time": 0.3,
+                      "reliability": 0.2,
+                      "moq_fit": 0.1
+                    }
+                  }
+                },
+                "open_orders": {
+                  "product_id": "p-002",
+                  "on_order": 60,
+                  "eta": "2026-12-26T15:13:25+07:00",
+                  "open_po_count": 1
+                }
+              },
+              "evidence_json": [
+                {
+                  "tool": "get_supplier_options",
+                  "summary": "Terbaik: CV Mitra Kopi (skor 0.97)"
+                },
+                {
+                  "tool": "get_open_orders",
+                  "summary": "on_order=60 unit"
+                }
+              ]
+            },
+            {
+              "id": "ca57a436-0cb1-4ac6-9d73-ea8c98f1ca60",
+              "product_id": "p-001",
+              "branch_id": "b-A",
+              "findings_json": {
+                "best_supplier": {
+                  "supplier_id": "sup-01",
+                  "supplier_name": "PT Sumber Pangan",
+                  "unit_price": 2800,
+                  "lead_time_days": 3,
+                  "moq": 80,
+                  "reliability": 0.91,
+                  "score": 0.982,
+                  "score_breakdown": {
+                    "price_score": 1.0,
+                    "lead_time_score": 1.0,
+                    "reliability_score": 0.91,
+                    "moq_fit_score": 1.0,
+                    "weights": {
+                      "price": 0.4,
+                      "lead_time": 0.3,
+                      "reliability": 0.2,
+                      "moq_fit": 0.1
+                    }
+                  }
+                },
+                "open_orders": {
+                  "product_id": "p-001",
+                  "on_order": 0,
+                  "eta": null,
+                  "open_po_count": 0
+                }
+              },
+              "evidence_json": [
+                {
+                  "tool": "get_supplier_options",
+                  "summary": "Terbaik: PT Sumber Pangan (skor 0.982)"
+                },
+                {
+                  "tool": "get_open_orders",
+                  "summary": "on_order=0 unit"
+                }
+              ]
+            }
+          ],
+          "store": [
+            {
+              "id": "9470f763-1856-4cb4-82a1-9fb09c1a0612",
+              "product_id": "p-002",
+              "branch_id": "b-D",
+              "findings_json": {
+                "sales_14d_days": 14,
+                "backroom_on_hand": 48
+              },
+              "evidence_json": [
+                {
+                  "tool": "get_sales_history",
+                  "summary": "14 hari penjualan, backroom=48 unit"
+                }
+              ]
+            },
+            {
+              "id": "61b67289-5fd2-432d-b94f-581b8e20d3ec",
+              "product_id": "p-002",
+              "branch_id": "b-C",
+              "findings_json": {
+                "sales_14d_days": 14,
+                "backroom_on_hand": 0
+              },
+              "evidence_json": [
+                {
+                  "tool": "get_sales_history",
+                  "summary": "14 hari penjualan, backroom=0 unit"
+                }
+              ]
+            },
+            {
+              "id": "181efe5f-da8a-4fc2-b03d-43b4594cdeaf",
+              "product_id": "p-001",
+              "branch_id": "b-A",
+              "findings_json": {
+                "sales_14d_days": 14,
+                "backroom_on_hand": 0
+              },
+              "evidence_json": [
+                {
+                  "tool": "get_sales_history",
+                  "summary": "14 hari penjualan, backroom=0 unit"
+                }
+              ]
+            },
+            {
+              "id": "92034f53-76d2-4e25-a975-434d6c811470",
+              "product_id": "p-001",
+              "branch_id": "b-B",
+              "findings_json": {
+                "sales_14d_days": 14,
+                "backroom_on_hand": 10
+              },
+              "evidence_json": [
+                {
+                  "tool": "get_sales_history",
+                  "summary": "14 hari penjualan, backroom=10 unit"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "GET /api/v1/briefs/{run_id}": {
+      "status_code": 200,
+      "example_path": "/api/v1/briefs/68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+      "response": {
+        "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+        "snapshot_id": "e9098831-5003-4949-8bf1-38951e922b26",
+        "total_items": 4,
+        "conflicts_count": 4,
+        "by_category": {
+          "Minuman": [
+            {
+              "id": "2627328f-a885-4f6e-806a-176f9e122ec9",
+              "product_id": "p-002",
+              "product_name": "Kopi Sachet",
+              "branch_id": "b-D",
+              "branch_name": "Cabang D",
+              "category_id": "cat-beverage",
+              "category_name": "Minuman",
+              "conflict": true,
+              "conflict_note": "Permintaan paralel dari 2 cabang untuk Kopi Sachet.",
+              "plan_json": {
+                "strategy": "fill_shelf",
+                "needed_qty": 120,
+                "product_name": "Kopi Sachet",
+                "branch_name": "Cabang D"
+              },
+              "evidence_json": [
+                {
+                  "tool": "forecast_demand",
+                  "summary": "avg 11.79/hari, ROP 30, on_hand 0"
+                },
+                {
+                  "tool": "get_warehouse_stock",
+                  "summary": "Stok gudang pusat: 404 unit"
+                },
+                {
+                  "tool": "get_supplier_options",
+                  "summary": "Terbaik: CV Mitra Kopi (skor 0.97)"
+                },
+                {
+                  "tool": "get_open_orders",
+                  "summary": "on_order=60 unit"
+                },
+                {
+                  "tool": "get_sales_history",
+                  "summary": "14 hari penjualan, backroom=48 unit"
+                }
+              ]
+            },
+            {
+              "id": "40e76b03-e145-4eeb-a10b-774e8e220d6b",
+              "product_id": "p-002",
+              "product_name": "Kopi Sachet",
+              "branch_id": "b-C",
+              "branch_name": "Cabang C",
+              "category_id": "cat-beverage",
+              "category_name": "Minuman",
+              "conflict": true,
+              "conflict_note": "Permintaan paralel dari 2 cabang untuk Kopi Sachet.",
+              "plan_json": {
+                "strategy": "stock_transfer",
+                "needed_qty": 120,
+                "product_name": "Kopi Sachet",
+                "branch_name": "Cabang C"
+              },
+              "evidence_json": [
+                {
+                  "tool": "forecast_demand",
+                  "summary": "avg 12.62/hari, ROP 31, on_hand 10"
+                },
+                {
+                  "tool": "get_warehouse_stock",
+                  "summary": "Stok gudang pusat: 404 unit"
+                },
+                {
+                  "tool": "get_supplier_options",
+                  "summary": "Terbaik: CV Mitra Kopi (skor 0.97)"
+                },
+                {
+                  "tool": "get_open_orders",
+                  "summary": "on_order=60 unit"
+                },
+                {
+                  "tool": "get_sales_history",
+                  "summary": "14 hari penjualan, backroom=0 unit"
+                }
+              ]
+            }
+          ],
+          "Makanan Instan": [
+            {
+              "id": "67d39ad2-40f8-4e7b-8748-d815bbd9547a",
+              "product_id": "p-001",
+              "product_name": "Mie Goreng",
+              "branch_id": "b-A",
+              "branch_name": "Cabang A",
+              "category_id": "cat-instant",
+              "category_name": "Makanan Instan",
+              "conflict": true,
+              "conflict_note": "Permintaan paralel dari 2 cabang untuk Mie Goreng.",
+              "plan_json": {
+                "strategy": "purchase_order",
+                "needed_qty": 120,
+                "product_name": "Mie Goreng",
+                "branch_name": "Cabang A"
+              },
+              "evidence_json": [
+                {
+                  "tool": "forecast_demand",
+                  "summary": "avg 9.72/hari, ROP 36, on_hand 18"
+                },
+                {
+                  "tool": "get_warehouse_stock",
+                  "summary": "Stok gudang pusat: 24 unit"
+                },
+                {
+                  "tool": "get_supplier_options",
+                  "summary": "Terbaik: PT Sumber Pangan (skor 0.982)"
+                },
+                {
+                  "tool": "get_open_orders",
+                  "summary": "on_order=0 unit"
+                },
+                {
+                  "tool": "get_sales_history",
+                  "summary": "14 hari penjualan, backroom=0 unit"
+                }
+              ]
+            },
+            {
+              "id": "06f82ab5-e3b1-4205-8a07-078435946f15",
+              "product_id": "p-001",
+              "product_name": "Mie Goreng",
+              "branch_id": "b-B",
+              "branch_name": "Cabang B",
+              "category_id": "cat-instant",
+              "category_name": "Makanan Instan",
+              "conflict": true,
+              "conflict_note": "Permintaan paralel dari 2 cabang untuk Mie Goreng.",
+              "plan_json": {
+                "strategy": "fill_shelf",
+                "needed_qty": 80,
+                "product_name": "Mie Goreng",
+                "branch_name": "Cabang B"
+              },
+              "evidence_json": [
+                {
+                  "tool": "forecast_demand",
+                  "summary": "avg 8.9/hari, ROP 32, on_hand 22"
+                },
+                {
+                  "tool": "get_warehouse_stock",
+                  "summary": "Stok gudang pusat: 24 unit"
+                },
+                {
+                  "tool": "get_supplier_options",
+                  "summary": "Terbaik: PT Sumber Pangan (skor 0.982)"
+                },
+                {
+                  "tool": "get_open_orders",
+                  "summary": "on_order=0 unit"
+                },
+                {
+                  "tool": "get_sales_history",
+                  "summary": "14 hari penjualan, backroom=10 unit"
+                }
+              ]
+            }
+          ]
+        },
+        "conflicts": [
+          {
+            "id": "2627328f-a885-4f6e-806a-176f9e122ec9",
+            "product_id": "p-002",
+            "product_name": "Kopi Sachet",
+            "branch_id": "b-D",
+            "branch_name": "Cabang D",
+            "category_id": "cat-beverage",
+            "category_name": "Minuman",
+            "conflict": true,
+            "conflict_note": "Permintaan paralel dari 2 cabang untuk Kopi Sachet.",
+            "plan_json": {
+              "strategy": "fill_shelf",
+              "needed_qty": 120,
+              "product_name": "Kopi Sachet",
+              "branch_name": "Cabang D"
+            },
+            "evidence_json": [
+              {
+                "tool": "forecast_demand",
+                "summary": "avg 11.79/hari, ROP 30, on_hand 0"
+              },
+              {
+                "tool": "get_warehouse_stock",
+                "summary": "Stok gudang pusat: 404 unit"
+              },
+              {
+                "tool": "get_supplier_options",
+                "summary": "Terbaik: CV Mitra Kopi (skor 0.97)"
+              },
+              {
+                "tool": "get_open_orders",
+                "summary": "on_order=60 unit"
+              },
+              {
+                "tool": "get_sales_history",
+                "summary": "14 hari penjualan, backroom=48 unit"
+              }
+            ]
+          },
+          {
+            "id": "40e76b03-e145-4eeb-a10b-774e8e220d6b",
+            "product_id": "p-002",
+            "product_name": "Kopi Sachet",
+            "branch_id": "b-C",
+            "branch_name": "Cabang C",
+            "category_id": "cat-beverage",
+            "category_name": "Minuman",
+            "conflict": true,
+            "conflict_note": "Permintaan paralel dari 2 cabang untuk Kopi Sachet.",
+            "plan_json": {
+              "strategy": "stock_transfer",
+              "needed_qty": 120,
+              "product_name": "Kopi Sachet",
+              "branch_name": "Cabang C"
+            },
+            "evidence_json": [
+              {
+                "tool": "forecast_demand",
+                "summary": "avg 12.62/hari, ROP 31, on_hand 10"
+              },
+              {
+                "tool": "get_warehouse_stock",
+                "summary": "Stok gudang pusat: 404 unit"
+              },
+              {
+                "tool": "get_supplier_options",
+                "summary": "Terbaik: CV Mitra Kopi (skor 0.97)"
+              },
+              {
+                "tool": "get_open_orders",
+                "summary": "on_order=60 unit"
+              },
+              {
+                "tool": "get_sales_history",
+                "summary": "14 hari penjualan, backroom=0 unit"
+              }
+            ]
+          },
+          {
+            "id": "67d39ad2-40f8-4e7b-8748-d815bbd9547a",
+            "product_id": "p-001",
+            "product_name": "Mie Goreng",
+            "branch_id": "b-A",
+            "branch_name": "Cabang A",
+            "category_id": "cat-instant",
+            "category_name": "Makanan Instan",
+            "conflict": true,
+            "conflict_note": "Permintaan paralel dari 2 cabang untuk Mie Goreng.",
+            "plan_json": {
+              "strategy": "purchase_order",
+              "needed_qty": 120,
+              "product_name": "Mie Goreng",
+              "branch_name": "Cabang A"
+            },
+            "evidence_json": [
+              {
+                "tool": "forecast_demand",
+                "summary": "avg 9.72/hari, ROP 36, on_hand 18"
+              },
+              {
+                "tool": "get_warehouse_stock",
+                "summary": "Stok gudang pusat: 24 unit"
+              },
+              {
+                "tool": "get_supplier_options",
+                "summary": "Terbaik: PT Sumber Pangan (skor 0.982)"
+              },
+              {
+                "tool": "get_open_orders",
+                "summary": "on_order=0 unit"
+              },
+              {
+                "tool": "get_sales_history",
+                "summary": "14 hari penjualan, backroom=0 unit"
+              }
+            ]
+          },
+          {
+            "id": "06f82ab5-e3b1-4205-8a07-078435946f15",
+            "product_id": "p-001",
+            "product_name": "Mie Goreng",
+            "branch_id": "b-B",
+            "branch_name": "Cabang B",
+            "category_id": "cat-instant",
+            "category_name": "Makanan Instan",
+            "conflict": true,
+            "conflict_note": "Permintaan paralel dari 2 cabang untuk Mie Goreng.",
+            "plan_json": {
+              "strategy": "fill_shelf",
+              "needed_qty": 80,
+              "product_name": "Mie Goreng",
+              "branch_name": "Cabang B"
+            },
+            "evidence_json": [
+              {
+                "tool": "forecast_demand",
+                "summary": "avg 8.9/hari, ROP 32, on_hand 22"
+              },
+              {
+                "tool": "get_warehouse_stock",
+                "summary": "Stok gudang pusat: 24 unit"
+              },
+              {
+                "tool": "get_supplier_options",
+                "summary": "Terbaik: PT Sumber Pangan (skor 0.982)"
+              },
+              {
+                "tool": "get_open_orders",
+                "summary": "on_order=0 unit"
+              },
+              {
+                "tool": "get_sales_history",
+                "summary": "14 hari penjualan, backroom=10 unit"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "GET /api/v1/briefs/items/{item_id}": {
+      "status_code": 200,
+      "example_path": "/api/v1/briefs/items/2627328f-a885-4f6e-806a-176f9e122ec9",
+      "response": {
+        "id": "2627328f-a885-4f6e-806a-176f9e122ec9",
+        "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+        "product_id": "p-002",
+        "branch_id": "b-D",
+        "category_id": "cat-beverage",
+        "conflict": true,
+        "conflict_note": "Permintaan paralel dari 2 cabang untuk Kopi Sachet.",
+        "plan_json": {
+          "strategy": "fill_shelf",
+          "needed_qty": 120,
+          "product_name": "Kopi Sachet",
+          "branch_name": "Cabang D"
+        },
+        "evidence_json": [
+          {
+            "tool": "forecast_demand",
+            "summary": "avg 11.79/hari, ROP 30, on_hand 0"
+          },
+          {
+            "tool": "get_warehouse_stock",
+            "summary": "Stok gudang pusat: 404 unit"
+          },
+          {
+            "tool": "get_supplier_options",
+            "summary": "Terbaik: CV Mitra Kopi (skor 0.97)"
+          },
+          {
+            "tool": "get_open_orders",
+            "summary": "on_order=60 unit"
+          },
+          {
+            "tool": "get_sales_history",
+            "summary": "14 hari penjualan, backroom=48 unit"
+          }
+        ]
+      }
+    },
+    "POST /api/v1/briefs/{run_id}/telegram": {
+      "status_code": 200,
+      "example_path": "/api/v1/briefs/68fbf3eb-b2ce-42b1-8813-3a5e20cfb544/telegram",
+      "response": {
+        "telegram_log_id": "c31df8ce-1e45-4a9d-9c8b-2534b83fa102",
+        "status": "skipped",
+        "error": "Telegram disabled or token/chat_id not configured"
+      }
+    },
+    "GET /api/v1/approvals": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "1072f32f-e496-4d67-a482-3da210b72bfe",
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "brief_item_id": "67d39ad2-40f8-4e7b-8748-d815bbd9547a",
+            "action_type": "purchase_order",
+            "payload_json": {
+              "pr_id": "a51f63a6-aee5-4008-8488-c21e9d69ec81",
+              "supplier_id": "sup-01",
+              "supplier_name": "PT Sumber Pangan",
+              "delivery_location_id": "loc-wh",
+              "items": [
+                {
+                  "product_id": "p-001",
+                  "product_name": "Mie Goreng",
+                  "qty": 120,
+                  "unit_price": 2800
+                }
+              ],
+              "total": 336000
+            },
+            "risk": "medium",
+            "required_role": "procurement_staff",
+            "status": "pending",
+            "decided_by": null,
+            "decision_note": null,
+            "decided_at": null,
+            "expires_at": "2026-12-26T15:13:37+07:00",
+            "idempotency_key": "run-68fbf3eb-b2ce-42b1-8813-3a5e20cfb544-po-2-p-001-sup-01"
+          },
+          {
+            "id": "018ce81a-3918-4344-ac36-4bf346e20d6f",
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "brief_item_id": "40e76b03-e145-4eeb-a10b-774e8e220d6b",
+            "action_type": "stock_transfer",
+            "payload_json": {
+              "from_location_id": "loc-wh",
+              "to_location_id": "loc-C-shelf",
+              "items": [
+                {
+                  "product_id": "p-002",
+                  "qty": 120
+                }
+              ]
+            },
+            "risk": "medium",
+            "required_role": "procurement_staff",
+            "status": "pending",
+            "decided_by": null,
+            "decision_note": null,
+            "decided_at": null,
+            "expires_at": "2026-12-26T15:13:37+07:00",
+            "idempotency_key": "run-68fbf3eb-b2ce-42b1-8813-3a5e20cfb544-tr-1-p-002-b-C"
+          },
+          {
+            "id": "5ac67146-4fc7-46c5-ab8b-64f1a29df3f3",
+            "run_id": null,
+            "brief_item_id": null,
+            "action_type": "stock_adjustment",
+            "payload_json": {
+              "product_id": "p-001",
+              "location_id": "loc-A-shelf",
+              "delta": -3,
+              "reason": "Selisih stock count (18 sistem vs 15 fisik)"
+            },
+            "risk": "medium",
+            "required_role": "ops_manager",
+            "status": "pending",
+            "decided_by": null,
+            "decision_note": null,
+            "decided_at": null,
+            "expires_at": "2026-12-26T15:13:37+07:00",
+            "idempotency_key": "stock-count-7d02c45e-33a9-47bb-9b38-9d72448b7f26-p-001"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 3
+        }
+      }
+    },
+    "GET /api/v1/approvals/{approval_id}": {
+      "status_code": 200,
+      "example_path": "/api/v1/approvals/1072f32f-e496-4d67-a482-3da210b72bfe",
+      "response": {
+        "id": "1072f32f-e496-4d67-a482-3da210b72bfe",
+        "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+        "brief_item_id": "67d39ad2-40f8-4e7b-8748-d815bbd9547a",
+        "action_type": "purchase_order",
+        "payload_json": {
+          "pr_id": "a51f63a6-aee5-4008-8488-c21e9d69ec81",
+          "supplier_id": "sup-01",
+          "supplier_name": "PT Sumber Pangan",
+          "delivery_location_id": "loc-wh",
+          "items": [
+            {
+              "product_id": "p-001",
+              "product_name": "Mie Goreng",
+              "qty": 120,
+              "unit_price": 2800
+            }
+          ],
+          "total": 336000
+        },
+        "risk": "medium",
+        "required_role": "procurement_staff",
+        "status": "pending",
+        "decided_by": null,
+        "decision_note": null,
+        "decided_at": null,
+        "expires_at": "2026-12-26T15:13:37+07:00",
+        "idempotency_key": "run-68fbf3eb-b2ce-42b1-8813-3a5e20cfb544-po-2-p-001-sup-01"
+      }
+    },
+    "POST /api/v1/approvals/{approval_id}/approve": {
+      "status_code": 200,
+      "example_path": "/api/v1/approvals/pa-doc-app/approve",
+      "request": {
+        "note": "Sesuai bukti"
+      },
+      "response": {
+        "status": "approved",
+        "result": {
+          "movement_id": "0c24bf80-1e4f-4402-8788-54007dfd1957",
+          "new_on_hand": 20,
+          "status": "low"
+        },
+        "approval": {
+          "id": "pa-doc-app",
+          "run_id": null,
+          "brief_item_id": null,
+          "action_type": "stock_adjustment",
+          "payload_json": {
+            "product_id": "p-001",
+            "location_id": "loc-A-shelf",
+            "delta": 2,
+            "reason": "Sample approve"
+          },
+          "risk": "medium",
+          "required_role": "ops_manager",
+          "status": "approved",
+          "decided_by": "u-01",
+          "decision_note": "Sesuai bukti",
+          "decided_at": "2026-12-25T15:13:38+07:00",
+          "expires_at": "2026-12-26T15:13:38+07:00",
+          "idempotency_key": "doc-pa-doc-app"
+        }
+      }
+    },
+    "POST /api/v1/approvals/{approval_id}/modify": {
+      "status_code": 200,
+      "example_path": "/api/v1/approvals/pa-doc-mod/modify",
+      "request": {
+        "payload": {
+          "items": [
+            {
+              "product_id": "p-001",
+              "qty": 80,
+              "unit_price": 2800
+            }
+          ]
+        },
+        "note": "Tambah stok"
+      },
+      "response": {
+        "status": "modified",
+        "result": {
+          "po_id": "3e46dc3c-eeb5-4761-91f3-bf419eba959f",
+          "status": "sent",
+          "total": 224000,
+          "task_id": null
+        },
+        "approval": {
+          "id": "pa-doc-mod",
+          "run_id": null,
+          "brief_item_id": null,
+          "action_type": "purchase_order",
+          "payload_json": {
+            "supplier_id": "sup-01",
+            "delivery_location_id": "loc-wh",
+            "items": [
+              {
+                "product_id": "p-001",
+                "qty": 80,
+                "unit_price": 2800
+              }
+            ],
+            "total": 224000
+          },
+          "risk": "medium",
+          "required_role": "procurement_staff",
+          "status": "modified",
+          "decided_by": "u-04",
+          "decision_note": "Tambah stok",
+          "decided_at": "2026-12-25T15:13:38+07:00",
+          "expires_at": "2026-12-26T15:13:38+07:00",
+          "idempotency_key": "doc-pa-doc-mod"
+        }
+      }
+    },
+    "POST /api/v1/approvals/{approval_id}/reject": {
+      "status_code": 200,
+      "example_path": "/api/v1/approvals/pa-doc-rej/reject",
+      "request": {
+        "reason": "Stok cabang masih mencukupi"
+      },
+      "response": {
+        "status": "rejected",
+        "approval": {
+          "id": "pa-doc-rej",
+          "run_id": null,
+          "brief_item_id": null,
+          "action_type": "stock_transfer",
+          "payload_json": {
+            "from_location_id": "loc-wh",
+            "to_location_id": "loc-A-shelf",
+            "items": [
+              {
+                "product_id": "p-001",
+                "qty": 10
+              }
+            ]
+          },
+          "risk": "medium",
+          "required_role": "procurement_staff",
+          "status": "rejected",
+          "decided_by": "u-04",
+          "decision_note": "Stok cabang masih mencukupi",
+          "decided_at": "2026-12-25T15:13:38+07:00",
+          "expires_at": "2026-12-26T15:13:38+07:00",
+          "idempotency_key": "doc-pa-doc-rej"
+        }
+      }
+    },
+    "POST /api/v1/agent/runs/{run_id}/close": {
+      "status_code": 200,
+      "example_path": "/api/v1/agent/runs/68fbf3eb-b2ce-42b1-8813-3a5e20cfb544/close",
+      "response": {
+        "id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+        "status": "completed",
+        "completion_reason": "closed_by_manager",
+        "expired_tasks": 2,
+        "telegram_status": "skipped"
+      }
+    },
+    "GET /api/v1/agent/runs/{run_id}/stream": {
+      "status_code": 200,
+      "content_type": "text/event-stream",
+      "events": [
+        {
+          "event": "snapshot.created",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "fa33d4de-cb97-4448-bee7-5010ff986c45",
+            "event": "snapshot.created",
+            "division": "manager",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "snapshot_id": "e9098831-5003-4949-8bf1-38951e922b26"
+          }
+        },
+        {
+          "event": "division.started",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "477c7efe-095e-4b83-ba09-244b00bb04b7",
+            "event": "division.started",
+            "division": "inventory",
+            "ts": "2026-12-25T15:13:37+07:00"
+          }
+        },
+        {
+          "event": "division.started",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "3ad9862f-66c4-402c-aa75-6756b443582e",
+            "event": "division.started",
+            "division": "warehouse",
+            "ts": "2026-12-25T15:13:37+07:00"
+          }
+        },
+        {
+          "event": "division.started",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "c32043ac-3130-4adc-8291-a220ec59c9d7",
+            "event": "division.started",
+            "division": "procurement",
+            "ts": "2026-12-25T15:13:37+07:00"
+          }
+        },
+        {
+          "event": "division.started",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "abec039a-6ec1-46d2-b6aa-947c559ab73c",
+            "event": "division.started",
+            "division": "store",
+            "ts": "2026-12-25T15:13:37+07:00"
+          }
+        },
+        {
+          "event": "division.report",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "620e68cd-e36d-4425-953c-32ee4957492e",
+            "event": "division.report",
+            "division": "warehouse",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "findings_count": 2
+          }
+        },
+        {
+          "event": "division.report",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "fdecfe15-9f93-4f0a-92a4-ee95464a6cdd",
+            "event": "division.report",
+            "division": "procurement",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "findings_count": 2
+          }
+        },
+        {
+          "event": "division.report",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "d1e83647-4a0f-4db3-a32f-c0cc15239786",
+            "event": "division.report",
+            "division": "store",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "findings_count": 4
+          }
+        },
+        {
+          "event": "division.report",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "4a843a77-3c21-4738-8013-da89d0278315",
+            "event": "division.report",
+            "division": "inventory",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "findings_count": 4
+          }
+        },
+        {
+          "event": "synthesis.conflict",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "f75fcb54-47f1-4880-bb9e-aea936e60dfe",
+            "event": "synthesis.conflict",
+            "division": "manager",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "product_id": "p-002",
+            "branch_id": "b-D",
+            "note": "Permintaan paralel dari 2 cabang untuk Kopi Sachet."
+          }
+        },
+        {
+          "event": "synthesis.conflict",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "1c780624-7a56-487b-9d7b-55a4dc7b9c36",
+            "event": "synthesis.conflict",
+            "division": "manager",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "product_id": "p-002",
+            "branch_id": "b-C",
+            "note": "Permintaan paralel dari 2 cabang untuk Kopi Sachet."
+          }
+        },
+        {
+          "event": "synthesis.conflict",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "6d3ad64a-5762-4e29-ae50-18e33b237a38",
+            "event": "synthesis.conflict",
+            "division": "manager",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "product_id": "p-001",
+            "branch_id": "b-A",
+            "note": "Permintaan paralel dari 2 cabang untuk Mie Goreng."
+          }
+        },
+        {
+          "event": "synthesis.conflict",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "dd28df8b-40e3-4658-825c-31af917e519e",
+            "event": "synthesis.conflict",
+            "division": "manager",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "product_id": "p-001",
+            "branch_id": "b-B",
+            "note": "Permintaan paralel dari 2 cabang untuk Mie Goreng."
+          }
+        },
+        {
+          "event": "brief.ready",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "0bd0e3e5-a83a-4558-87ba-096a6de29346",
+            "event": "brief.ready",
+            "division": "manager",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "brief_items_count": 4,
+            "approvals_count": 2
+          }
+        },
+        {
+          "event": "approval.required",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "c98d7b64-61c7-44a3-a1d9-a8556b24ac78",
+            "event": "approval.required",
+            "division": "manager",
+            "ts": "2026-12-25T15:13:37+07:00",
+            "approvals_count": 2
+          }
+        },
+        {
+          "event": "telegram.sent",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "847f9f68-2eb1-46d0-a62a-99e6bec683ea",
+            "event": "telegram.sent",
+            "division": "manager",
+            "ts": "2026-12-25T15:13:38+07:00",
+            "status": "skipped",
+            "kind": "brief_summary",
+            "telegram_log_id": "c31df8ce-1e45-4a9d-9c8b-2534b83fa102"
+          }
+        },
+        {
+          "event": "run.completed",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "2466550f-d05f-45c5-9dd2-547757fe5f2a",
+            "event": "run.completed",
+            "division": "manager",
+            "ts": "2026-12-25T15:13:38+07:00",
+            "completion_reason": "closed_by_manager",
+            "expired_tasks": 2,
+            "summary": "Run ditutup manual oleh Sari Kusuma. 2 tugas terbuka diubah ke expired."
+          }
+        },
+        {
+          "event": "telegram.sent",
+          "data": {
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "step_id": "95422c6b-ed15-4496-95ea-19505baf0672",
+            "event": "telegram.sent",
+            "division": "manager",
+            "ts": "2026-12-25T15:13:38+07:00",
+            "status": "skipped",
+            "kind": "final_report",
+            "telegram_log_id": "45c42456-02f3-404a-a3f9-6fd7db32a76e"
+          }
+        }
+      ]
+    },
+    "POST /api/v1/agent/runs/{run_id}/cancel": {
+      "status_code": 200,
+      "example_path": "/api/v1/agent/runs/2b7856b0-01fa-49de-9f6c-fa8e636e9921/cancel",
+      "response": {
+        "status": "cancelled"
+      }
+    },
+    "GET /api/v1/me/tasks": {
+      "status_code": 200,
+      "response": {
+        "data": [],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 0
+        }
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/complete": {
+      "status_code": 200,
+      "example_path": "/api/v1/tasks/TASK_UUID/complete",
+      "response": {
+        "task": {
+          "id": "TASK_UUID",
+          "type": "fill_shelf",
+          "status": "done"
+        },
+        "moved_qty": 24,
+        "run_completed": true
+      }
+    },
+    "GET /api/v1/notifications": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "8c089d76-42f0-4799-9fc2-31446ee9b897",
+            "message": "Perhatian Cabang A: Gula 1 kg habis di rak utama.",
+            "read_at": null,
+            "created_at": "2026-12-25T14:13:25+07:00"
+          }
+        ]
+      }
+    },
+    "POST /api/v1/notifications/{notification_id}/read": {
+      "status_code": 200,
+      "example_path": "/api/v1/notifications/8c089d76-42f0-4799-9fc2-31446ee9b897/read",
+      "response": {
+        "id": "8c089d76-42f0-4799-9fc2-31446ee9b897",
+        "read_at": "2026-12-25T15:13:39+07:00"
+      }
+    },
+    "GET /api/v1/purchase-requisitions": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "a51f63a6-aee5-4008-8488-c21e9d69ec81",
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "status": "open",
+            "reason": "Kekurangan stok Mie Goreng (Cabang A)",
+            "created_at": "2026-12-25T15:13:37+07:00"
+          },
+          {
+            "id": "pr-001",
+            "run_id": null,
+            "status": "converted",
+            "reason": "Restock stok gudang pusat untuk produk fast-moving",
+            "created_at": "2026-12-23T15:13:25+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 2
+        }
+      }
+    },
+    "GET /api/v1/purchase-orders": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "3e46dc3c-eeb5-4761-91f3-bf419eba959f",
+            "pr_id": null,
+            "supplier_id": "sup-01",
+            "supplier_name": "PT Sumber Pangan",
+            "delivery_location_id": "loc-wh",
+            "status": "sent",
+            "total": 224000,
+            "items_count": 1,
+            "eta": "2026-12-28T15:13:38+07:00",
+            "sent_at": "2026-12-25T15:13:38+07:00"
+          },
+          {
+            "id": "po-0411",
+            "pr_id": null,
+            "supplier_id": "sup-02",
+            "supplier_name": "CV Mitra Kopi",
+            "delivery_location_id": "loc-wh",
+            "status": "confirmed",
+            "total": 860000,
+            "items_count": 1,
+            "eta": "2026-12-27T15:13:25+07:00",
+            "sent_at": "2026-12-24T15:13:25+07:00"
+          },
+          {
+            "id": "po-0412",
+            "pr_id": "pr-001",
+            "supplier_id": "sup-01",
+            "supplier_name": "PT Sumber Pangan",
+            "delivery_location_id": "loc-wh",
+            "status": "shipped",
+            "total": 1450000,
+            "items_count": 2,
+            "eta": "2026-12-26T15:13:25+07:00",
+            "sent_at": "2026-12-23T15:13:25+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 3
+        }
+      }
+    },
+    "GET /api/v1/purchase-orders/{po_id}": {
+      "status_code": 200,
+      "example_path": "/api/v1/purchase-orders/po-0411",
+      "response": {
+        "po": {
+          "id": "po-0411",
+          "pr_id": null,
+          "supplier_id": "sup-02",
+          "supplier_name": "CV Mitra Kopi",
+          "delivery_location_id": "loc-wh",
+          "status": "confirmed",
+          "total": 860000,
+          "eta": "2026-12-27T15:13:25+07:00",
+          "sent_at": "2026-12-24T15:13:25+07:00"
+        },
+        "items": [
+          {
+            "product_id": "p-010",
+            "product_sku": "SKU-010",
+            "product_name": "Air Mineral 600 ml",
+            "qty": 390,
+            "unit_price": 2200,
+            "subtotal": 858000
+          }
+        ],
+        "events": [
+          {
+            "id": "f52d6445-d21a-49df-9c36-ed45c3d7caa2",
+            "status": "sent",
+            "actor_type": "user",
+            "note": "Dikirim ke CV Mitra Kopi",
+            "created_at": "2026-12-24T15:13:25+07:00"
+          },
+          {
+            "id": "2ef0715c-7d7e-43ab-9801-1d303119819f",
+            "status": "confirmed",
+            "actor_type": "supplier",
+            "note": "Dikonfirmasi supplier",
+            "created_at": "2026-12-25T07:13:25+07:00"
+          }
+        ]
+      }
+    },
+    "POST /api/v1/webhooks/supplier": {
+      "status_code": 200,
+      "request": {
+        "po_id": "po-0411",
+        "status": "shipped"
+      },
+      "response": {
+        "status": "ok",
+        "po_id": "po-0411",
+        "po_status": "shipped",
+        "eta": "2026-12-27T15:13:25+07:00"
+      }
+    },
+    "POST /api/v1/purchase-orders/{po_id}/goods-receipts": {
+      "status_code": 200,
+      "example_path": "/api/v1/purchase-orders/po-0411/goods-receipts",
+      "request": {
+        "items": [
+          {
+            "product_id": "p-010",
+            "qty_received": 380,
+            "condition": "good"
+          }
+        ],
+        "notes": "Kurang 10"
+      },
+      "response": {
+        "receipt": {
+          "id": "1f6e36fe-c327-4ac0-a9ed-037c879af864",
+          "po_id": "po-0411",
+          "po_status": "partially_received",
+          "discrepancy": true,
+          "created_at": "2026-12-25T15:13:39+07:00"
+        },
+        "discrepancy": {
+          "items": [
+            {
+              "product_id": "p-010",
+              "product_name": "Air Mineral 600 ml",
+              "qty_ordered": 390,
+              "qty_received": 380,
+              "delta": -10,
+              "condition": "good"
+            }
+          ],
+          "approval_id": "b6acd4c4-6981-4b48-a218-33d4c36f54dd"
+        }
+      }
+    },
+    "GET /api/v1/transfers": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "tr-209",
+            "from_location_id": "loc-wh",
+            "from_location_name": "Gudang Pusat",
+            "to_location_id": "loc-B-shelf",
+            "to_location_name": "Cabang B - Rak Utama",
+            "to_branch_id": "b-B",
+            "status": "approved",
+            "action_id": null,
+            "items": [
+              {
+                "product_id": "p-001",
+                "product_name": "Mie Goreng",
+                "qty": 48,
+                "qty_received": 0
+              }
+            ],
+            "created_at": "2026-12-25T11:13:25+07:00"
+          },
+          {
+            "id": "tr-210",
+            "from_location_id": "loc-wh",
+            "from_location_name": "Gudang Pusat",
+            "to_location_id": "loc-D-shelf",
+            "to_location_name": "Cabang D - Rak Utama",
+            "to_branch_id": "b-D",
+            "status": "in_transit",
+            "action_id": null,
+            "items": [
+              {
+                "product_id": "p-003",
+                "product_name": "Susu UHT",
+                "qty": 60,
+                "qty_received": 0
+              }
+            ],
+            "created_at": "2026-12-25T05:13:25+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 20,
+          "total": 2
+        }
+      }
+    },
+    "POST /api/v1/transfers/{transfer_id}/dispatch": {
+      "status_code": 200,
+      "example_path": "/api/v1/transfers/tr-209/dispatch",
+      "response": {
+        "id": "tr-209",
+        "status": "in_transit",
+        "items_count": 1
+      }
+    },
+    "POST /api/v1/transfers/{transfer_id}/receive": {
+      "status_code": 200,
+      "example_path": "/api/v1/transfers/TR_UUID/receive",
+      "request": {
+        "items": []
+      },
+      "response": {
+        "id": "TR_UUID",
+        "status": "received",
+        "items": [
+          {
+            "product_id": "p-001",
+            "qty_received": 48,
+            "new_on_hand": 66
+          }
+        ]
+      }
+    },
+    "GET /api/v1/audit-logs": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "9ee16103-89cf-4743-86c5-3988d9c20ef4",
+            "run_id": null,
+            "snapshot_id": null,
+            "actor_type": "user",
+            "actor_id": "u-03",
+            "actor_role": "warehouse_staff",
+            "action": "dispatch_transfer",
+            "entity": "transfer",
+            "entity_id": "tr-209",
+            "meta_json": {
+              "status": "in_transit",
+              "items_count": 1
+            },
+            "created_at": "2026-12-25T15:13:40+07:00"
+          },
+          {
+            "id": "f91ff35a-5f00-4557-a624-56b8d79ea181",
+            "run_id": null,
+            "snapshot_id": null,
+            "actor_type": "user",
+            "actor_id": "u-03",
+            "actor_role": "warehouse_staff",
+            "action": "create_goods_receipt",
+            "entity": "goods_receipt",
+            "entity_id": "1f6e36fe-c327-4ac0-a9ed-037c879af864",
+            "meta_json": {
+              "po_id": "po-0411",
+              "discrepancy": true,
+              "approval_id": "b6acd4c4-6981-4b48-a218-33d4c36f54dd"
+            },
+            "created_at": "2026-12-25T15:13:39+07:00"
+          },
+          {
+            "id": "a3f14706-b6e8-40fb-9a06-8a85d2eaabf4",
+            "run_id": null,
+            "snapshot_id": null,
+            "actor_type": "supplier",
+            "actor_id": "supplier_webhook",
+            "actor_role": "supplier",
+            "action": "po_shipped",
+            "entity": "purchase_order",
+            "entity_id": "po-0411",
+            "meta_json": {
+              "status": "shipped",
+              "eta": "2026-12-27T15:13:25+07:00"
+            },
+            "created_at": "2026-12-25T15:13:39+07:00"
+          },
+          {
+            "id": "2fab49e6-a34b-4eb2-81f2-f7fb251cfd2a",
+            "run_id": "2b7856b0-01fa-49de-9f6c-fa8e636e9921",
+            "snapshot_id": "62091fbd-8622-4f74-8119-c0380fd1ff89",
+            "actor_type": "user",
+            "actor_id": "u-01",
+            "actor_role": "ops_manager",
+            "action": "start_agent_run",
+            "entity": "agent_run",
+            "entity_id": "2b7856b0-01fa-49de-9f6c-fa8e636e9921",
+            "meta_json": {
+              "snapshot_id": "62091fbd-8622-4f74-8119-c0380fd1ff89",
+              "goal": "Contoh batal"
+            },
+            "created_at": "2026-12-25T15:13:39+07:00"
+          },
+          {
+            "id": "73ad4c3a-9608-4067-b8c6-91ce0b13556b",
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "snapshot_id": null,
+            "actor_type": "user",
+            "actor_id": "u-01",
+            "actor_role": "ops_manager",
+            "action": "close_agent_run",
+            "entity": "agent_run",
+            "entity_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "meta_json": {
+              "expired_tasks": 2,
+              "telegram_status": "skipped"
+            },
+            "created_at": "2026-12-25T15:13:38+07:00"
+          }
+        ],
+        "meta": {
+          "page": 1,
+          "limit": 5,
+          "total": 18
+        }
+      }
+    },
+    "GET /api/v1/telegram/settings": {
+      "status_code": 200,
+      "response": {
+        "chat_id": "",
+        "is_enabled": false,
+        "bot_token_configured": false
+      }
+    },
+    "PUT /api/v1/telegram/settings": {
+      "status_code": 200,
+      "request": {
+        "chat_id": "123456789",
+        "is_enabled": false
+      },
+      "response": {
+        "chat_id": "123456789",
+        "is_enabled": false
+      }
+    },
+    "POST /api/v1/telegram/test": {
+      "status_code": 200,
+      "response": {
+        "id": "e018c05d-e786-470c-bdb8-07b2b67b6ac6",
+        "status": "skipped",
+        "error": "Telegram disabled or token/chat_id not configured"
+      }
+    },
+    "GET /api/v1/telegram/logs": {
+      "status_code": 200,
+      "response": {
+        "data": [
+          {
+            "id": "c31df8ce-1e45-4a9d-9c8b-2534b83fa102",
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "kind": "brief_summary",
+            "message": "[JagaRak Brief Ringkasan]\nRun: 68fbf3eb | Status: waiting_approval\nTotal item brief: 4 | Konflik: 4\nDikirim oleh: Maya Anggraini",
+            "status": "skipped",
+            "attempts": 1,
+            "error": "Telegram disabled or token/chat_id not configured",
+            "sent_at": null
+          },
+          {
+            "id": "45c42456-02f3-404a-a3f9-6fd7db32a76e",
+            "run_id": "68fbf3eb-b2ce-42b1-8813-3a5e20cfb544",
+            "kind": "final_report",
+            "message": "[JagaRak Laporan Akhir]\nRun ID: 68fbf3eb\nStatus: completed (closed_by_manager)\nRingkasan: Run ditutup manual oleh Sari Kusuma. 2 tugas terbuka diubah ke expired.",
+            "status": "skipped",
+            "attempts": 1,
+            "error": "Telegram disabled or token/chat_id not configured",
+            "sent_at": null
+          },
+          {
+            "id": "e018c05d-e786-470c-bdb8-07b2b67b6ac6",
+            "run_id": null,
+            "kind": "task_notice",
+            "message": "[JagaRak Uji Koneksi] Pesan uji dikirim oleh Sari Kusuma.",
+            "status": "skipped",
+            "attempts": 1,
+            "error": "Telegram disabled or token/chat_id not configured",
+            "sent_at": null
+          }
+        ]
+      }
+    },
+    "POST /api/v1/telegram/logs/{log_id}/resend": {
+      "status_code": 200,
+      "example_path": "/api/v1/telegram/logs/e018c05d-e786-470c-bdb8-07b2b67b6ac6/resend",
+      "response": {
+        "id": "e018c05d-e786-470c-bdb8-07b2b67b6ac6",
+        "status": "skipped",
+        "attempts": 2,
+        "error": "TELEGRAM_BOT_TOKEN atau chat_id belum diisi"
+      }
+    },
+    "POST /api/v1/dev/fast-forward": {
+      "status_code": 200,
+      "response": {
+        "po_shipped": 1,
+        "transfers_in_transit": 0
+      }
+    },
+    "POST /api/v1/dev/simulate": {
+      "status_code": 200,
+      "request": {
+        "scenario": "demand_spike"
+      },
+      "response": {
+        "scenario": "demand_spike",
+        "affected": [
+          {
+            "product_id": "p-001",
+            "location_id": "loc-B-shelf",
+            "new_on_hand": 0
+          },
+          {
+            "product_id": "p-003",
+            "location_id": "loc-D-shelf",
+            "new_on_hand": 6
+          }
+        ]
+      }
+    },
+    "POST /api/v1/dev/simulate/reset": {
+      "status_code": 200,
+      "response": {
+        "reset": true,
+        "seeded": true,
+        "users": 5,
+        "branches": 4,
+        "locations": 9,
+        "sectors": 2,
+        "categories": 6,
+        "products": 40,
+        "suppliers": 4,
+        "sales_daily_rows": 14400,
+        "inventory_rows": 360
+      }
+    }
+  },
+  "errors": {
+    "401_unauthorized": {
+      "status_code": 401,
+      "response": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "Missing Bearer access token"
+        }
+      }
+    },
+    "403_forbidden": {
+      "status_code": 403,
+      "response": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Peran tidak berwenang"
+        }
+      }
+    },
+    "422_validation_error": {
+      "status_code": 422,
+      "response": {
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Request validation failed",
+          "details": {
+            "errors": [
+              {
+                "type": "string_too_short",
+                "loc": [
+                  "body",
+                  "email"
+                ],
+                "msg": "String should have at least 3 characters",
+                "input": "x",
+                "ctx": {
+                  "min_length": 3
+                }
+              },
+              {
+                "type": "missing",
+                "loc": [
+                  "body",
+                  "password"
+                ],
+                "msg": "Field required",
+                "input": {
+                  "email": "x"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

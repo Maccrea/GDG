@@ -8,15 +8,29 @@ def new_uuid() -> str:
     return str(uuid.uuid4())
 
 
+def now_utc() -> datetime:
+    """UTC timestamp stored in database (Specification v2 section 1)."""
+    return datetime.now(timezone.utc)
+
+
 def now_wib() -> datetime:
     return datetime.now(WIB)
+
+
+def ensure_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def ensure_wib(dt: datetime | None) -> datetime | None:
     if dt is None:
         return None
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=WIB)
+        # DB stores UTC naive datetimes on SQLite/MySQL
+        return dt.replace(tzinfo=timezone.utc).astimezone(WIB)
     return dt.astimezone(WIB)
 
 

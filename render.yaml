@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: jagarak-api
+    runtime: python
+    branch: backend
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTO_INIT_DB
+        value: "true"
+      - key: DEMO_MODE
+        value: "true"
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: APPROVAL_PO_THRESHOLD
+        value: "5000000"
+      - key: ENABLE_SUPPLIER_SIMULATOR
+        value: "true"
+      - key: SUPPLIER_SIM_DELAY_SECONDS
+        value: "2.0"
+      - key: DATABASE_URL
+        value: sqlite:///./jagarak_dev.db
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: TELEGRAM_BOT_TOKEN
+        value: ""
+      - key: TELEGRAM_CHAT_ID
+        value: ""

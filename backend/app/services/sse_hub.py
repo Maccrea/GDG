@@ -3,7 +3,7 @@ import json
 from typing import Any
 from sqlalchemy.orm import Session
 from app.models.agent import AgentStep
-from app.utils import new_uuid, now_wib, to_iso_wib
+from app.utils import new_uuid, now_utc, to_iso_wib
 
 TERMINAL_EVENTS = {"run.completed", "run.failed", "run.cancelled"}
 
@@ -35,32 +35,45 @@ class SSEHub:
 sse_hub = SSEHub()
 
 
-def record_and_emit_step(
+def record_and_emit_event(
     db: Session,
     run_id: str,
-    step_index: int,
-    event_type: str,
+    event_name: str,
     data: dict[str, Any],
+    *,
+    division: str = "manager",
+    tool: str | None = None,
+    args_json: dict[str, Any] | None = None,
+    result_summary: str = "",
+    ok: bool = True,
+    duration_ms: int = 0,
 ) -> AgentStep:
+    """Persist structured event into v2 `agent_steps` and broadcast over SSE."""
     step_id = new_uuid()
-    ts = to_iso_wib(now_wib()) or ""
+    now = now_utc()
+    ts = to_iso_wib(now) or ""
     envelope = {
         "run_id": run_id,
         "step_id": step_id,
+        "event": event_name,
+        "division": division,
         "ts": ts,
         **data,
     }
     step = AgentStep(
         id=step_id,
         run_id=run_id,
-        step_index=step_index,
-        event_type=event_type,
-        payload=envelope,
-        created_at=now_wib(),
+        division=division,
+        tool=tool or event_name,
+        args_json=args_json if args_json is not None else envelope,
+        result_summary=result_summary or json.dumps(data, ensure_ascii=False)[:500],
+        ok=ok,
+        duration_ms=duration_ms,
+        created_at=now,
     )
     db.add(step)
     db.flush()
-    sse_hub.publish(run_id, event_type, envelope)
+    sse_hub.publish(run_id, event_name, envelope)
     return step
 
 

@@ -1,0 +1,436 @@
+// JagaRak v2 — ERD (DBML untuk https://dbdiagram.io/d)
+// 33 Tabel | Geser kotak TableGroup sesuai layout JagaRak_ERD.png:
+//   Kiri: agent_ai_decisions (Ungu) + audit_notif_telegram (Teal)
+//   Tengah: master_data_hub (Biru)
+//   Kanan: inventory_stock_count (Hijau) + procurement_transfers (Oranye)
+
+Project JagaRak_v2 { database_type: 'MySQL' }
+
+// === AGENT AI & KEPUTUSAN ===
+Table snapshots [headercolor: #6D28D9] {
+  id varchar(36) [pk]
+  taken_at datetime [not null]
+  scope_json json
+  checksum varchar(64) [not null]
+}
+
+Table snapshot_inventory [headercolor: #6D28D9] {
+  snapshot_id varchar(36) [pk]
+  product_id varchar(36) [pk]
+  location_id varchar(36) [pk]
+  on_hand int [not null]
+  on_order int [not null]
+  Note: 'M:N Junction (snapshots <-> products <-> locations)'
+}
+
+Table agent_runs [headercolor: #6D28D9] {
+  id varchar(36) [pk]
+  snapshot_id varchar(36) [not null]
+  goal text [not null]
+  trigger varchar(50) [not null]
+  status varchar(32) [not null]
+  completion_reason varchar(32)
+  started_by varchar(36) [not null]
+  summary text
+  created_at datetime [not null]
+  finished_at datetime
+}
+
+Table agent_steps [headercolor: #6D28D9] {
+  id varchar(36) [pk]
+  run_id varchar(36) [not null]
+  division varchar(24) [not null]
+  tool varchar(100) [not null]
+  args_json json [not null]
+  result_summary text [not null]
+  ok bool [not null]
+  duration_ms int [not null]
+  created_at datetime [not null]
+}
+
+Table division_reports [headercolor: #6D28D9] {
+  id varchar(36) [pk]
+  run_id varchar(36) [not null]
+  snapshot_id varchar(36) [not null]
+  division varchar(50) [not null]
+  product_id varchar(36)
+  branch_id varchar(36)
+  findings_json json [not null]
+  evidence_json json [not null]
+}
+
+Table brief_items [headercolor: #6D28D9] {
+  id varchar(36) [pk]
+  run_id varchar(36) [not null]
+  product_id varchar(36) [not null]
+  branch_id varchar(36) [not null]
+  category_id varchar(36) [not null]
+  conflict bool [not null]
+  conflict_note text
+  plan_json json [not null]
+  evidence_json json [not null]
+}
+
+Table pending_actions [headercolor: #6D28D9] {
+  id varchar(36) [pk]
+  run_id varchar(36)
+  brief_item_id varchar(36)
+  action_type varchar(50) [not null]
+  payload_json json [not null]
+  risk varchar(50) [not null]
+  required_role varchar(50) [not null]
+  status varchar(50) [not null]
+  decided_by varchar(36)
+  decision_note text
+  decided_at datetime
+  expires_at datetime [not null]
+  idempotency_key varchar(100) [not null, unique]
+}
+
+Table field_tasks [headercolor: #6D28D9] {
+  id varchar(36) [pk]
+  run_id varchar(36) [not null]
+  action_id varchar(36)
+  assignee_role varchar(50) [not null]
+  branch_id varchar(36)
+  type varchar(32) [not null]
+  ref_type varchar(50) [not null]
+  ref_id varchar(36)
+  status varchar(24) [not null]
+  due_at datetime
+  done_by varchar(36)
+  done_at datetime
+}
+
+TableGroup agent_ai_decisions [color: #6D28D9] {
+  snapshots
+  snapshot_inventory
+  agent_runs
+  agent_steps
+  division_reports
+  brief_items
+  pending_actions
+  field_tasks
+}
+
+// === AUDIT, NOTIF & TELEGRAM ===
+Table audit_logs [headercolor: #0F766E] {
+  id varchar(36) [pk]
+  run_id varchar(36)
+  snapshot_id varchar(36)
+  actor_type varchar(24) [not null]
+  actor_id varchar(50) [not null]
+  actor_role varchar(50) [not null]
+  action varchar(100) [not null]
+  entity varchar(100) [not null]
+  entity_id varchar(36) [not null]
+  meta_json json [not null]
+  created_at datetime [not null]
+}
+
+Table notifications [headercolor: #0F766E] {
+  id varchar(36) [pk]
+  user_id varchar(36) [not null]
+  message text [not null]
+  read_at datetime
+  created_at datetime [not null]
+}
+
+Table telegram_settings [headercolor: #0F766E] {
+  id varchar(36) [pk]
+  chat_id varchar(100) [not null]
+  is_enabled bool [not null]
+  updated_by varchar(36)
+}
+
+Table telegram_logs [headercolor: #0F766E] {
+  id varchar(36) [pk]
+  run_id varchar(36)
+  kind varchar(32) [not null]
+  message text [not null]
+  status varchar(24) [not null]
+  attempts int [not null]
+  error text
+  sent_at datetime
+}
+
+TableGroup audit_notif_telegram [color: #0F766E] {
+  audit_logs
+  notifications
+  telegram_settings
+  telegram_logs
+}
+
+// === MASTER DATA (HUB) ===
+Table sectors [headercolor: #1A73E8] {
+  id varchar(36) [pk]
+  name varchar(255) [not null]
+}
+
+Table categories [headercolor: #1A73E8] {
+  id varchar(36) [pk]
+  sector_id varchar(36) [not null]
+  name varchar(255) [not null]
+  stock_method varchar(50) [not null]
+  service_level int [not null]
+  default_lead_time_days int [not null]
+  pack_size int [not null]
+  moq int [not null]
+  po_threshold bigint [not null]
+}
+
+Table branches [headercolor: #1A73E8] {
+  id varchar(36) [pk]
+  code varchar(50) [not null, unique]
+  name varchar(255) [not null]
+}
+
+Table locations [headercolor: #1A73E8] {
+  id varchar(36) [pk]
+  branch_id varchar(36)
+  type varchar(24) [not null]
+  name varchar(255) [not null]
+}
+
+Table products [headercolor: #1A73E8] {
+  id varchar(36) [pk]
+  sku varchar(100) [not null, unique]
+  name varchar(255) [not null]
+  category_id varchar(36) [not null]
+  unit varchar(50) [not null]
+  cost_price bigint [not null]
+  sell_price bigint [not null]
+}
+
+Table suppliers [headercolor: #1A73E8] {
+  id varchar(36) [pk]
+  name varchar(255) [not null]
+  reliability_score numeric(5, 2) [not null]
+}
+
+Table supplier_products [headercolor: #1A73E8] {
+  supplier_id varchar(36) [pk]
+  product_id varchar(36) [pk]
+  unit_price bigint [not null]
+  lead_time_days int [not null]
+  moq int [not null]
+  reliability numeric(5, 2) [not null]
+  Note: 'M:N Junction (suppliers <-> products)'
+}
+
+Table users [headercolor: #1A73E8] {
+  id varchar(36) [pk]
+  name varchar(255) [not null]
+  email varchar(255) [not null, unique]
+  password_hash varchar(255) [not null]
+  role varchar(32) [not null]
+  branch_id varchar(36)
+  is_active bool [not null]
+}
+
+TableGroup master_data_hub [color: #1A73E8] {
+  sectors
+  categories
+  branches
+  locations
+  products
+  suppliers
+  supplier_products
+  users
+}
+
+// === INVENTORY & STOCK COUNT ===
+Table inventory [headercolor: #15803D] {
+  product_id varchar(36) [pk]
+  location_id varchar(36) [pk]
+  on_hand int [not null]
+  on_order int [not null]
+  min_level int [not null]
+  max_level int [not null]
+  safety_stock int [not null]
+  rop int [not null]
+  status varchar(50) [not null]
+  Note: 'M:N Junction (products <-> locations)'
+}
+
+Table stock_movements [headercolor: #15803D] {
+  id varchar(36) [pk]
+  product_id varchar(36) [not null]
+  location_id varchar(36) [not null]
+  type varchar(32) [not null]
+  qty int [not null]
+  ref_type varchar(100)
+  ref_id varchar(36)
+  actor_type varchar(24) [not null]
+  actor_id varchar(36)
+  created_at datetime [not null]
+}
+
+Table sales_daily [headercolor: #15803D] {
+  product_id varchar(36) [pk]
+  branch_id varchar(36) [pk]
+  date date [pk]
+  qty int [not null]
+}
+
+Table stock_counts [headercolor: #15803D] {
+  id varchar(36) [pk]
+  location_id varchar(36) [not null]
+  counted_by varchar(36) [not null]
+  status varchar(24) [not null]
+  created_at datetime [not null]
+}
+
+Table stock_count_items [headercolor: #15803D] {
+  count_id varchar(36) [pk]
+  product_id varchar(36) [pk]
+  system_qty int [not null]
+  counted_qty int [not null]
+  variance int [not null]
+  Note: 'M:N Junction (stock_counts <-> products)'
+}
+
+TableGroup inventory_stock_count [color: #15803D] {
+  inventory
+  stock_movements
+  sales_daily
+  stock_counts
+  stock_count_items
+}
+
+// === PROCUREMENT & TRANSFERS ===
+Table purchase_requisitions [headercolor: #C2410C] {
+  id varchar(36) [pk]
+  run_id varchar(36)
+  status varchar(50) [not null]
+  reason text [not null]
+  created_at datetime [not null]
+}
+
+Table purchase_orders [headercolor: #C2410C] {
+  id varchar(36) [pk]
+  pr_id varchar(36)
+  supplier_id varchar(36) [not null]
+  delivery_location_id varchar(36) [not null]
+  status varchar(50) [not null]
+  total bigint [not null]
+  eta datetime
+  sent_at datetime
+}
+
+Table purchase_order_items [headercolor: #C2410C] {
+  po_id varchar(36) [pk]
+  product_id varchar(36) [pk]
+  qty int [not null]
+  unit_price bigint [not null]
+  Note: 'M:N Junction (purchase_orders <-> products)'
+}
+
+Table purchase_order_events [headercolor: #C2410C] {
+  id varchar(36) [pk]
+  po_id varchar(36) [not null]
+  status varchar(50) [not null]
+  actor_type varchar(50) [not null]
+  note text [not null]
+  created_at datetime [not null]
+}
+
+Table goods_receipts [headercolor: #C2410C] {
+  id varchar(36) [pk]
+  po_id varchar(36) [not null]
+  received_by varchar(36) [not null]
+  discrepancy bool [not null]
+  created_at datetime [not null]
+}
+
+Table goods_receipt_items [headercolor: #C2410C] {
+  receipt_id varchar(36) [pk]
+  product_id varchar(36) [pk]
+  qty_ordered int [not null]
+  qty_received int [not null]
+  condition varchar(100) [not null]
+  Note: 'M:N Junction (goods_receipts <-> products)'
+}
+
+Table transfers [headercolor: #C2410C] {
+  id varchar(36) [pk]
+  from_location_id varchar(36) [not null]
+  to_location_id varchar(36) [not null]
+  status varchar(50) [not null]
+  action_id varchar(36)
+  created_at datetime [not null]
+}
+
+Table transfer_items [headercolor: #C2410C] {
+  transfer_id varchar(36) [pk]
+  product_id varchar(36) [pk]
+  qty int [not null]
+  qty_received int [not null]
+  Note: 'M:N Junction (transfers <-> products)'
+}
+
+TableGroup procurement_transfers [color: #C2410C] {
+  purchase_requisitions
+  purchase_orders
+  purchase_order_items
+  purchase_order_events
+  goods_receipts
+  goods_receipt_items
+  transfers
+  transfer_items
+}
+
+// === FOREIGN KEY RELATIONSHIPS ===
+Ref: snapshot_inventory.snapshot_id > snapshots.id // 1 : N
+Ref: snapshot_inventory.product_id > products.id // 1 : N
+Ref: snapshot_inventory.location_id > locations.id // 1 : N
+Ref: agent_runs.snapshot_id > snapshots.id // 1 : N
+Ref: agent_runs.started_by > users.id // 1 : N
+Ref: agent_steps.run_id > agent_runs.id // 1 : N
+Ref: division_reports.run_id > agent_runs.id // 1 : N
+Ref: division_reports.snapshot_id > snapshots.id // 1 : N
+Ref: brief_items.run_id > agent_runs.id // 1 : N
+Ref: brief_items.product_id > products.id // 1 : N
+Ref: brief_items.branch_id > branches.id // 1 : N
+Ref: brief_items.category_id > categories.id // 1 : N
+Ref: pending_actions.run_id > agent_runs.id // 0..1 : N
+Ref: pending_actions.brief_item_id > brief_items.id // 0..1 : N
+Ref: pending_actions.decided_by > users.id // 0..1 : N
+Ref: field_tasks.run_id > agent_runs.id // 1 : N
+Ref: field_tasks.action_id > pending_actions.id // 0..1 : N
+Ref: field_tasks.branch_id > branches.id // 0..1 : N
+Ref: field_tasks.done_by > users.id // 0..1 : N
+Ref: inventory.product_id > products.id // 1 : N
+Ref: inventory.location_id > locations.id // 1 : N
+Ref: stock_movements.product_id > products.id // 1 : N
+Ref: stock_movements.location_id > locations.id // 1 : N
+Ref: sales_daily.product_id > products.id // 1 : N
+Ref: sales_daily.branch_id > branches.id // 1 : N
+Ref: stock_counts.location_id > locations.id // 1 : N
+Ref: stock_counts.counted_by > users.id // 1 : N
+Ref: stock_count_items.count_id > stock_counts.id // 1 : N
+Ref: stock_count_items.product_id > products.id // 1 : N
+Ref: users.branch_id > branches.id // 0..1 : N
+Ref: locations.branch_id > branches.id // 0..1 : N
+Ref: categories.sector_id > sectors.id // 1 : N
+Ref: products.category_id > categories.id // 1 : N
+Ref: supplier_products.supplier_id > suppliers.id // 1 : N
+Ref: supplier_products.product_id > products.id // 1 : N
+Ref: audit_logs.run_id > agent_runs.id // 0..1 : N
+Ref: notifications.user_id > users.id // 1 : N
+Ref: telegram_settings.updated_by > users.id // 0..1 : N
+Ref: telegram_logs.run_id > agent_runs.id // 0..1 : N
+Ref: purchase_orders.pr_id > purchase_requisitions.id // 0..1 : N
+Ref: purchase_orders.supplier_id > suppliers.id // 1 : N
+Ref: purchase_orders.delivery_location_id > locations.id // 1 : N
+Ref: purchase_order_items.po_id > purchase_orders.id // 1 : N
+Ref: purchase_order_items.product_id > products.id // 1 : N
+Ref: purchase_order_events.po_id > purchase_orders.id // 1 : N
+Ref: goods_receipts.po_id > purchase_orders.id // 1 : N
+Ref: goods_receipts.received_by > users.id // 1 : N
+Ref: goods_receipt_items.receipt_id > goods_receipts.id // 1 : N
+Ref: goods_receipt_items.product_id > products.id // 1 : N
+Ref: transfers.from_location_id > locations.id // 1 : N
+Ref: transfers.to_location_id > locations.id // 1 : N
+Ref: transfer_items.transfer_id > transfers.id // 1 : N
+Ref: transfer_items.product_id > products.id // 1 : N

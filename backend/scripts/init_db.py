@@ -42,7 +42,17 @@ def main() -> None:
     ensure_mysql_database_exists(settings.database_url)
 
     if args.reset:
-        Base.metadata.drop_all(bind=engine)
+        if settings.database_url.startswith("sqlite"):
+            engine.dispose()
+            db_path = make_url(settings.database_url).database
+            if db_path and os.path.exists(db_path):
+                os.remove(db_path)
+        else:
+            with engine.connect() as conn:
+                conn.execute(text("SET FOREIGN_KEY_CHECKS=0"))
+                Base.metadata.drop_all(bind=conn)
+                conn.execute(text("SET FOREIGN_KEY_CHECKS=1"))
+                conn.commit()
     Base.metadata.create_all(bind=engine)
 
     with SessionLocal() as db:
