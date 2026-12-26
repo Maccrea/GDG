@@ -1,10 +1,13 @@
-import type { ActionType, ApprovalStatus, MovementType, StockStatus, TransferStatus, UserRole } from './enums'
+import type { ActionType, ApprovalStatus, MovementType, StockStatus, TransferStatus } from './enums'
+import type { Role } from './roles'
 
 export type UserProfile = {
   id: string
   name: string
   username: string
-  role: UserRole
+  role: Role
+  /** Wajib terisi untuk store_staff; dipakai backend untuk memfilter /inventory, /transfers, /me/tasks. */
+  branchId?: string | null
 }
 
 export type Branch = { id: string; code?: string; name: string; city: string }
@@ -17,6 +20,8 @@ export type InventoryItem = {
   sku: string
   product: string
   branch: string
+  /** Kategori retail produk (mis. Makanan Instan, Minuman, Bahan Pokok, Perawatan Rumah). */
+  category?: string
   onHand: number
   onOrder: number
   safetyStock: number
@@ -36,6 +41,9 @@ export type Approval = {
   itemName?: string
   riskLevel?: 'high' | 'medium' | 'low'
   payload?: Record<string, unknown>
+  runId?: string
+  evidence?: string[]
+  requiredRole?: string
 }
 export type SalesPoint = { date: string; quantity: number }
 export type StockMovement = {

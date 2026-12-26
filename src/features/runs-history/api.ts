@@ -1,7 +1,18 @@
-import { apiRequest } from '../../lib/api-client'
-import type { ListResponse } from '../../types/api'
-import type { AgentRun, AgentRunStatus, RunStep } from '../../types/agent'
+import { agentService, auditService, type AgentRunOut } from '../../services/jagarak'
+import type {
+  AgentEvent,
+  AgentRun,
+  AgentRunStatus,
+  ConflictItem,
+  DivisionKey,
+  DivisionReport,
+  FieldTask,
+  RunBrief,
+  RunStep,
+  TelegramDelivery,
+} from '../../types/agent'
 import type { AuditLog } from '../../types/models'
+import { parseAgentEvent } from '../../lib/sse-client'
 
 type RecordValue = Record<string, unknown>
 
@@ -11,33 +22,113 @@ function isRecord(value: unknown): value is RecordValue {
 
 function mapStatus(status: string): AgentRunStatus {
   if (status === 'waiting_approval') return 'awaiting_approval'
-  if (status === 'queued' || status === 'running' || status === 'awaiting_approval' ||
-      status === 'completed' || status === 'failed' || status === 'cancelled') {
+  if (
+    status === 'queued' ||
+    status === 'planning' ||
+    status === 'running' ||
+    status === 'synthesizing' ||
+    status === 'awaiting_approval' ||
+    status === 'executing' ||
+    status === 'completed' ||
+    status === 'failed' ||
+    status === 'cancelled'
+  ) {
     return status
   }
   throw new Error(`Status run dari backend tidak dikenal: ${status}`)
 }
 
-function mapRun(value: unknown): AgentRun {
-  if (!isRecord(value)) throw new Error('Format data riwayat run dari backend tidak valid.')
-  if (typeof value.startedAt === 'string' && Array.isArray(value.steps)) return value as AgentRun
+function mapRun(value: AgentRunOut): AgentRun {
+  const raw = value as RecordValue
+  if (typeof raw.startedAt === 'string' && Array.isArray(raw.steps)) {
+    const fast = raw as unknown as AgentRun & RecordValue
+    return {
+      ...fast,
+      snapshotId: fast.snapshotId ?? (typeof fast.snapshot_id === 'string' ? fast.snapshot_id : undefined),
+      divisions: Array.isArray(fast.divisions) ? fast.divisions : undefined,
+      brief: isRecord(fast.brief) ? (fast.brief as unknown as RunBrief) : undefined,
+      fieldTasks: Array.isArray(fast.fieldTasks) ? fast.fieldTasks : undefined,
+      auditClosedAt: fast.auditClosedAt ?? (typeof fast.audit_closed_at === 'string' ? fast.audit_closed_at : undefined),
+      telegram: isRecord(fast.telegram) ? (fast.telegram as unknown as TelegramDelivery) : undefined,
+    }
+  }
 
-  const rawSteps = Array.isArray(value.steps) ? value.steps : []
+  const rawSteps = Array.isArray(raw.steps) ? raw.steps : []
   const steps: RunStep[] = []
+  let snapshotId = typeof raw.snapshot_id === 'string' ? raw.snapshot_id : undefined
+  const divisions = new Map<DivisionKey, DivisionReport>()
+  let brief: RunBrief | undefined
+  let fieldTasks: FieldTask[] | undefined
+  let auditClosedAt: string | undefined
+  let telegram: TelegramDelivery | undefined
+
   rawSteps.filter(isRecord).forEach((step) => {
     const payload = isRecord(step.payload) ? step.payload : {}
+    const eventType = String(step.event_type ?? '')
 
-    if (step.event_type === 'step.started') {
-      steps.push({
-        tool: String(payload.title ?? `Langkah ${steps.length + 1}`),
-        detail: '',
-        duration: '—',
-        done: false,
-      })
-      return
+    if (eventType === 'snapshot.frozen' && typeof payload.snapshot_id === 'string') {
+      snapshotId = payload.snapshot_id
+    }
+    if (eventType === 'division.reported' || eventType === 'division.started') {
+      try {
+        const parsed = parseAgentEvent(eventType, payload)
+        if (parsed && parsed.type === 'division.reported') {
+          const existing = divisions.get(parsed.division)
+          divisions.set(parsed.division, {
+            division: parsed.division,
+            label: existing?.label ?? parsed.division,
+            agent: existing?.agent ?? '',
+            status: parsed.status ?? 'done',
+            summary: parsed.summary ?? existing?.summary ?? '',
+            finishedAt: parsed.finishedAt,
+          })
+        } else if (parsed && parsed.type === 'division.started') {
+          const existing = divisions.get(parsed.division)
+          divisions.set(parsed.division, {
+            division: parsed.division,
+            label: parsed.label ?? existing?.label ?? parsed.division,
+            agent: parsed.agent ?? existing?.agent ?? '',
+            status: existing?.status ?? 'running',
+            summary: existing?.summary ?? '',
+          })
+        }
+      } catch {
+        // abaikan event yang tidak bisa diparse
+      }
+    }
+    if (eventType === 'brief.created') {
+      try {
+        const parsed = parseAgentEvent(eventType, payload)
+        if (parsed && parsed.type === 'brief.created') brief = parsed.brief
+      } catch {
+        // abaikan
+      }
+    }
+    if (eventType === 'field_tasks.created') {
+      try {
+        const parsed = parseAgentEvent(eventType, payload)
+        if (parsed && parsed.type === 'field_tasks.created') fieldTasks = parsed.tasks
+      } catch {
+        // abaikan
+      }
+    }
+    if (eventType === 'audit.closed' && typeof payload.closed_at === 'string') {
+      auditClosedAt = payload.closed_at
+    }
+    if (eventType === 'telegram.sent') {
+      try {
+        const parsed = parseAgentEvent(eventType, payload)
+        if (parsed && parsed.type === 'telegram.sent') telegram = parsed.delivery
+      } catch {
+        // abaikan
+      }
     }
 
-    if (step.event_type === 'tool.result') {
+    if (eventType === 'step.started') {
+      steps.push({ tool: String(payload.title ?? `Langkah ${steps.length + 1}`), detail: '', duration: '—', done: false })
+      return
+    }
+    if (eventType === 'tool.result') {
       const summary = typeof payload.summary === 'string' ? payload.summary : ''
       const current = steps[steps.length - 1]
       if (current) {
@@ -52,8 +143,7 @@ function mapRun(value: unknown): AgentRun {
       }
       return
     }
-
-    if (step.event_type === 'approval.required') {
+    if (eventType === 'approval.required') {
       const current = steps[steps.length - 1]
       const title = typeof payload.title === 'string' ? payload.title : ''
       if (current && title) {
@@ -61,54 +151,68 @@ function mapRun(value: unknown): AgentRun {
       }
     }
   })
+
+  const conflicts: ConflictItem[] = Array.isArray(raw.conflicts) ? (raw.conflicts as ConflictItem[]) : brief?.conflicts ?? []
+
   return {
-    id: String(value.id ?? ''),
-    goal: String(value.goal ?? ''),
-    trigger: value.trigger === 'scheduled' || value.trigger === 'simulation' ? value.trigger : 'manual',
-    status: mapStatus(String(value.status ?? '')),
-    startedAt: String(value.created_at ?? ''),
-    finishedAt: typeof value.completed_at === 'string' ? value.completed_at : undefined,
+    id: String(raw.id ?? ''),
+    goal: String(raw.goal ?? ''),
+    trigger: raw.trigger === 'scheduled' ? 'scheduled' : raw.trigger === 'simulation' ? 'simulation' : 'manual',
+    status: mapStatus(String(raw.status ?? '')),
+    startedAt: String(raw.created_at ?? raw.startedAt ?? ''),
+    finishedAt: typeof raw.completed_at === 'string' ? raw.completed_at : undefined,
     steps,
+    snapshotId,
+    divisions: divisions.size ? Array.from(divisions.values()) : undefined,
+    brief: brief ? { ...brief, conflicts: brief.conflicts?.length ? brief.conflicts : conflicts } : undefined,
+    fieldTasks,
+    auditClosedAt: auditClosedAt ?? (typeof raw.audit_closed_at === 'string' ? raw.audit_closed_at : undefined),
+    telegram,
+    summary: typeof raw.summary === 'string' ? raw.summary : undefined,
   }
 }
 
 export async function getRuns(filters: { page?: number; limit?: number } = {}) {
-  const query = new URLSearchParams({ limit: String(filters.limit ?? 100) })
-  if (filters.page) query.set('page', String(filters.page))
-  const response = await apiRequest<ListResponse<unknown>>(`/agent/runs?${query}`)
+  const response = await agentService.listAgentRuns(filters)
   return response.data.map(mapRun)
 }
 
 export async function getRun(id: string) {
-  const response = await apiRequest<unknown>(`/agent/runs/${encodeURIComponent(id)}`)
-  const value = isRecord(response) && 'data' in response ? response.data : response
-  return { data: mapRun(value) }
+  const response = await agentService.getAgentRun(id)
+  return { data: mapRun(response) }
 }
 
 export async function getAuditLogs(filters: {
   actor?: string
   entity?: string
+  runId?: string
   from?: string
   to?: string
   page?: number
   limit?: number
 } = {}) {
-  const query = new URLSearchParams({ limit: String(filters.limit ?? 100) })
-  Object.entries(filters).forEach(([key, value]) => {
-    if (value !== undefined && value !== '') query.set(key, String(value))
+  const response = await auditService.listAuditLogs({
+    actor: filters.actor,
+    entity: filters.entity,
+    run_id: filters.runId,
+    from: filters.from,
+    to: filters.to,
+    page: filters.page,
+    limit: filters.limit ?? 100,
   })
-  const response = await apiRequest<ListResponse<unknown>>(`/audit-logs?${query}`)
   return response.data.map((value): AuditLog => {
     if (!isRecord(value)) throw new Error('Format audit log dari backend tidak valid.')
-    if ('timestamp' in value) return value as AuditLog
+    if ('timestamp' in value) return value as unknown as AuditLog
     return {
       id: String(value.id ?? ''),
       actor: String(value.actor ?? '—'),
       action: String(value.action ?? ''),
-      entity: String(value.entity_type ?? ''),
+      entity: String(value.entity ?? value.entity_type ?? ''),
       entityId: String(value.entity_id ?? ''),
       timestamp: String(value.created_at ?? ''),
-      detail: isRecord(value.details) ? JSON.stringify(value.details) : String(value.details ?? ''),
+      detail: isRecord(value.details) ? JSON.stringify(value.details) : isRecord(value.meta_json) ? JSON.stringify(value.meta_json) : String(value.details ?? ''),
     }
   })
 }
+
+export type { AgentEvent }

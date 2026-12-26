@@ -23,49 +23,56 @@ export const TRANSFER_STATUS_ORDER: TransferStatusKey[] = [
 
 export const TRANSFER_STATUS_META: Record<
   TransferStatusKey,
-  { label: string; tone: TransferTone; rank: number; canReceive: boolean }
+  { label: string; tone: TransferTone; rank: number; canReceive: boolean; canDispatch: boolean }
 > = {
   in_transit: {
     label: 'Dalam perjalanan',
     tone: 'blue',
     rank: 0,
     canReceive: true,
+    canDispatch: false,
   },
   packed: {
     label: 'Dikemas',
     tone: 'blue',
     rank: 1,
     canReceive: false,
+    canDispatch: true,
   },
   picking: {
     label: 'Disiapkan',
     tone: 'blue',
     rank: 2,
     canReceive: false,
+    canDispatch: true,
   },
   approved: {
     label: 'Disetujui',
     tone: 'amber',
     rank: 3,
     canReceive: false,
+    canDispatch: true,
   },
   proposed: {
     label: 'Menunggu persetujuan',
     tone: 'neutral',
     rank: 4,
     canReceive: false,
+    canDispatch: false,
   },
   received: {
     label: 'Diterima',
     tone: 'green',
     rank: 5,
     canReceive: false,
+    canDispatch: false,
   },
   cancelled: {
     label: 'Dibatalkan',
     tone: 'red',
     rank: 6,
     canReceive: false,
+    canDispatch: false,
   },
 }
 

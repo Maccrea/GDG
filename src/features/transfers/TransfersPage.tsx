@@ -6,8 +6,10 @@ import { EmptyState } from '../../components/shared/EmptyState'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { formatWibDate } from '../../lib/format'
 import { useUiStore } from '../../stores/ui-store'
+import { useAuthStore } from '../../stores/auth-store'
+import { canDo } from '../../lib/permission'
 import type { StockTransfer } from '../../types/models'
-import { getTransfers, receiveTransfer } from './api'
+import { dispatchTransfer, getTransfers, receiveTransfer } from './api'
 import { ReceiveTransferDialog } from './components/ReceiveTransferDialog'
 import {
   TRANSFER_STATUS_META,
@@ -26,6 +28,9 @@ export function TransfersPage() {
   const queryClient = useQueryClient()
   const storeBranch = useUiStore((state) => state.branch)
   const search = useUiStore((state) => state.search)
+  const role = useAuthStore((state) => state.user?.role)
+  const canReceiveTransfer = canDo(role, 'transfer:receive')
+  const canDispatchTransfer = canDo(role, 'transfer:dispatch')
 
   const [branchFilter, setBranchFilter] = useState(storeBranch)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -51,6 +56,22 @@ export function TransfersPage() {
     },
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : 'Transfer gagal diperbarui.'),
+  })
+
+  const dispatchMutation = useMutation({
+    mutationFn: (id: string) => dispatchTransfer(id),
+    onSuccess: async (_result, id) => {
+      toast.success(`Transfer ${id} dikirim (dalam perjalanan).`)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['transfers'] }),
+        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['audit-logs'] }),
+        queryClient.invalidateQueries({ queryKey: ['me-tasks'] }),
+      ])
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : 'Pengiriman transfer gagal.'),
   })
 
   const allRows = useMemo(() => query.data ?? [], [query.data])
@@ -129,7 +150,7 @@ export function TransfersPage() {
         <div className="trf-head">
           <div>
             <h2>Transfer gudang ke cabang</h2>
-            <p>Konfirmasi barang yang sudah tiba, stok cabang langsung bertambah.</p>
+            <p>Staf Gudang mengirim transfer; Staf Toko mengonfirmasi barang tiba sehingga stok cabang bertambah.</p>
           </div>
           {!query.isLoading && !query.isError && rows.length > 0 && (
             <span className="trf-summary-badge">
@@ -263,9 +284,32 @@ export function TransfersPage() {
                           <button
                             type="button"
                             className="trf-row-btn"
-                            onClick={() => setSelected(transfer)}
+                            disabled={!canReceiveTransfer}
+                            onClick={() => {
+                              if (!canReceiveTransfer) {
+                                toast.info('Konfirmasi penerimaan transfer dilakukan Staf Toko (store_staff).')
+                                return
+                              }
+                              setSelected(transfer)
+                            }}
                           >
                             Konfirmasi diterima
+                          </button>
+                        )}
+                        {meta.canDispatch && (
+                          <button
+                            type="button"
+                            className="trf-row-btn"
+                            disabled={!canDispatchTransfer || dispatchMutation.isPending}
+                            onClick={() => {
+                              if (!canDispatchTransfer) {
+                                toast.info('Pengiriman transfer dilakukan Staf Gudang (warehouse_staff).')
+                                return
+                              }
+                              dispatchMutation.mutate(transfer.id)
+                            }}
+                          >
+                            Kirim transfer
                           </button>
                         )}
                       </td>

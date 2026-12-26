@@ -13,6 +13,7 @@ import {
   RUN_STATUS_META,
   RUN_STATUS_ORDER,
   normalizeRunStatus,
+  summarizeRunFlow,
   type RunStatusKey,
 } from './history-utils'
 import './history.css'
@@ -181,6 +182,7 @@ export function RunsHistoryPage() {
                 {runs.map((run) => {
                   const statusKey = normalizeRunStatus(run.status)
                   const meta = RUN_STATUS_META[statusKey]
+                  const flow = summarizeRunFlow(run)
 
                   return (
                     <tr
@@ -196,6 +198,12 @@ export function RunsHistoryPage() {
                     >
                       <td className="his-cell-main">
                         <b>{run.goal || 'Run tanpa deskripsi'}</b>
+                        <small className="his-cell-meta">
+                          {flow.snapshotId ? `snapshot ${flow.snapshotId}` : 'snapshot belum tersedia'}
+                          {flow.divisionCount ? ` · ${flow.divisionCount} divisi paralel` : ''}
+                          {flow.auditClosed ? ' · audit ditutup' : ''}
+                          {flow.telegramStatus ? ` · Telegram ${flow.telegramStatus}` : ''}
+                        </small>
                       </td>
                       <td className="his-cell-muted">{run.trigger}</td>
                       <td className="his-cell-muted">{formatWibDate(run.startedAt)}</td>

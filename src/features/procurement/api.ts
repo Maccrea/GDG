@@ -1,5 +1,4 @@
-import { apiRequest } from '../../lib/api-client'
-import type { ListResponse } from '../../types/api'
+import { procurementService } from '../../services/jagarak'
 import type { PurchaseOrder, PurchaseRequisition } from '../../types/models'
 
 type BackendPurchaseOrder = {
@@ -88,25 +87,22 @@ function mapPurchaseRequisitionStatus(status: string): PurchaseRequisition['stat
 }
 
 export async function getPurchaseRequisitions(filters: { status?: string; page?: number; limit?: number } = {}) {
-  const query = new URLSearchParams({ limit: String(filters.limit ?? 100) })
-  if (filters.status) query.set('status', filters.status)
-  if (filters.page) query.set('page', String(filters.page))
-  const response = await apiRequest<ListResponse<{
-    id: string
-    pr_number?: string
-    status: string
-    reason?: string
-    created_at?: string
-    supplier?: string
-    supplier_name?: string
-    total?: number
-    total_amount?: number
-    items_count?: number
-  }>>(`/purchase-requisitions?${query}`)
-  return response.data.map((item): PurchaseRequisition => {
-    if (item.pr_number === undefined) return item as PurchaseRequisition
+  const response = await procurementService.listPurchaseRequisitions({ limit: 100, ...filters })
+  return response.data.map((value): PurchaseRequisition => {
+    const item = value as {
+      id: string
+      pr_number?: string
+      status: string
+      reason?: string
+      created_at?: string
+      supplier?: string
+      supplier_name?: string
+      total?: number
+      total_amount?: number
+      items_count?: number
+    }
     return {
-      id: item.pr_number,
+      id: item.pr_number ?? item.id,
       backendId: item.id,
       supplier: item.supplier_name ?? item.supplier,
       reason: item.reason,
@@ -119,27 +115,27 @@ export async function getPurchaseRequisitions(filters: { status?: string; page?:
 }
 
 export async function getPurchaseOrders(filters: { status?: string; supplierId?: string; page?: number; limit?: number } = {}) {
-  const query = new URLSearchParams({ limit: String(filters.limit ?? 100) })
-  if (filters.status) query.set('status', filters.status)
-  if (filters.supplierId) query.set('supplier_id', filters.supplierId)
-  if (filters.page) query.set('page', String(filters.page))
-  const response = await apiRequest<ListResponse<BackendPurchaseOrder & Partial<PurchaseOrder>>>(`/purchase-orders?${query}`)
-  return response.data.map((item) =>
-    'supplier' in item && Array.isArray(item.items) ? item as PurchaseOrder : mapOrder(item),
-  )
+  const response = await procurementService.listPurchaseOrders({
+    status: filters.status,
+    supplier_id: filters.supplierId,
+    page: filters.page,
+    limit: filters.limit ?? 100,
+  })
+  return response.data.map((value) => mapOrder(value as unknown as BackendPurchaseOrder))
 }
 
 export async function getPurchaseOrder(id: string) {
   let backendId = id
   if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)) {
-    const orders = await apiRequest<ListResponse<BackendPurchaseOrder>>('/purchase-orders?limit=100')
-    backendId = orders.data.find((order) => order.po_number === id)?.id ?? id
+    const orders = await procurementService.listPurchaseOrders({ limit: 100 })
+    const match = orders.data.find((order) => order.po_number === id || order.id === id)
+    backendId = String(match?.id ?? id)
   }
-  const response = await apiRequest<{
+  const response = (await procurementService.getPurchaseOrder(backendId)) as unknown as {
     po: BackendPurchaseOrder
     items: BackendPurchaseOrderItem[]
     timeline: Array<{ status: string; at: string; note: string }>
-  }>(`/purchase-orders/${encodeURIComponent(backendId)}`)
+  }
   const order = mapOrder(response.po)
   order.items = response.items.map((item) => ({
     productId: item.product_id,
@@ -150,7 +146,7 @@ export async function getPurchaseOrder(id: string) {
   }))
   return {
     data: order,
-    timeline: response.timeline.map((event) => ({
+    timeline: (response.timeline ?? []).map((event) => ({
       status: event.status,
       date: event.at,
       note: event.note,
@@ -186,19 +182,12 @@ export async function receiveGoods(input: {
       throw new Error(`Jumlah diterima melebihi sisa pesanan untuk ${orderedItem.product}.`)
     }
     receivedProductIds.add(item.productId)
-    return {
-      product_id: item.productId,
-      qty_received: item.quantity,
-      condition: item.condition,
-    }
+    return { product_id: item.productId, qty_received: item.quantity, condition: item.condition }
   })
-  return apiRequest<GoodsReceiptResponse>(
-    `/purchase-orders/${encodeURIComponent(order.data.backendId ?? input.purchaseOrderId)}/goods-receipts`,
-    {
-      method: 'POST',
-      body: { items, notes: input.notes?.trim() || undefined },
-    },
-  )
+  return procurementService.createGoodsReceipt(order.data.backendId ?? input.purchaseOrderId, {
+    items,
+    notes: input.notes?.trim() || undefined,
+  }) as unknown as GoodsReceiptResponse
 }
 
 export async function downloadPurchaseOrder(id: string) {
@@ -210,9 +199,7 @@ export async function downloadPurchaseOrder(id: string) {
     `Status: ${order.status}`,
     `Total: ${order.total}`,
     '',
-    ...order.items.map(
-      (item) => `${item.sku} | ${item.product} | ${item.received}/${item.quantity}`,
-    ),
+    ...order.items.map((item) => `${item.sku} | ${item.product} | ${item.received}/${item.quantity}`),
     '',
     'Timeline:',
     ...timeline.map((event) => `${event.date} | ${event.status} | ${event.note}`),
@@ -225,8 +212,5 @@ export async function simulateSupplierUpdate(id: string, status: 'confirmed' | '
     throw new Error('Simulasi supplier hanya tersedia saat mode mock aktif.')
   }
   const { data: order } = await getPurchaseOrder(id)
-  return apiRequest<unknown>('/webhooks/supplier', {
-    method: 'POST',
-    body: { po_id: order.backendId, status },
-  })
+  return procurementService.supplierWebhook({ po_id: order.backendId ?? id, status })
 }

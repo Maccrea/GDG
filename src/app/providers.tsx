@@ -10,9 +10,9 @@ export function AppProviders({ children }: Props) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+      <ThemeProvider attribute={['class', 'data-theme']} defaultTheme="light" enableSystem={false} storageKey="jagarak-theme">
         {children}
-        <Toaster />
+        <Toaster position="top-right" richColors closeButton />
       </ThemeProvider>
     </QueryClientProvider>
   )

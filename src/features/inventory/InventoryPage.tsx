@@ -25,6 +25,7 @@ export function InventoryPage() {
   const storeBranch = useUiStore((state) => state.branch)
   const search = useUiStore((state) => state.search)
   const [branchFilter, setBranchFilter] = useState(storeBranch)
+  const [categoryFilter, setCategoryFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState<FilterStatus>('all')
   const [selected, setSelected] = useState<InventoryItem | null>(null)
 
@@ -40,16 +41,25 @@ export function InventoryPage() {
     [allItems],
   )
 
+  // Kategori retail (umum retail): Makanan, Minuman, Bahan Pokok, Perawatan Rumah, dll.
+  const categories = useMemo(
+    () => Array.from(new Set(allItems.map((item) => item.category).filter(Boolean) as string[])).sort((a, b) =>
+      a.localeCompare(b, 'id'),
+    ),
+    [allItems],
+  )
+
   const branchAndSearchRows = useMemo(() => {
     const keyword = search.trim().toLowerCase()
     return allItems
       .filter((item) => branchFilter === 'Semua cabang' || item.branch === branchFilter)
+      .filter((item) => categoryFilter === 'all' || item.category === categoryFilter)
       .filter((item) =>
         !keyword
           ? true
-          : `${item.product} ${item.sku} ${item.branch}`.toLowerCase().includes(keyword),
+          : `${item.product} ${item.sku} ${item.branch} ${item.category ?? ''}`.toLowerCase().includes(keyword),
       )
-  }, [allItems, branchFilter, search])
+  }, [allItems, branchFilter, categoryFilter, search])
 
   const counts = useMemo(() => {
     const result: Record<StockStatusKey, number> = {
@@ -152,6 +162,20 @@ export function InventoryPage() {
             </select>
             <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
           </label>
+
+          {categories.length > 0 && (
+            <label className="inv-branch-select inv-category-select" aria-label="Filter kategori produk">
+              <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+                <option value="all">Semua kategori</option>
+                {categories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
+            </label>
+          )}
         </div>
 
         {query.isLoading && <TableSkeleton rows={6} />}
@@ -202,7 +226,10 @@ export function InventoryPage() {
                         }
                       }}
                     >
-                      <td className="inv-product">{item.product}</td>
+                      <td className="inv-product">
+                        <span className="inv-product-name">{item.product}</span>
+                        {item.category && <span className="inv-category-tag">{item.category}</span>}
+                      </td>
                       <td className="inv-branch">{item.branch}</td>
                       <td className="col-level">
                         <div className="inv-level">

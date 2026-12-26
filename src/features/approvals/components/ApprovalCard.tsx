@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ArrowLeftRight, Minus, Plus } from 'lucide-react'
 import type { Approval } from '../../../types/models'
 import { formatRupiah } from '../../../lib/format'
+import { canDecide } from '../../../lib/permission'
+import { useAuthStore } from '../../../stores/auth-store'
 import { ApprovalModifyDialog } from './ApprovalModifyDialog'
 import { ApprovalRejectDialog } from './ApprovalRejectDialog'
 
@@ -92,6 +94,12 @@ export function ApprovalCard({
   onDecision: (id: string, decision: Approval['status'], note?: string, payload?: Record<string, unknown>) => void
   onEvidence: () => void
 }) {
+  const role = useAuthStore((state) => state.user?.role)
+  const allowedToDecide = canDecide(role, {
+    action_type: approval.type,
+    payload: { total: approval.amount },
+  })
+  const decisionDisabled = disabled || !allowedToDecide
   const meta = approval as ApprovalMeta
   const isPo = approval.type === 'purchase_order'
   const typeClass =
@@ -201,7 +209,7 @@ export function ApprovalCard({
           <button
             type="button"
             className="ap-btn ap-btn--primary"
-            disabled={disabled}
+            disabled={decisionDisabled}
             onClick={handlePrimaryClick}
           >
             Setujui
@@ -210,7 +218,7 @@ export function ApprovalCard({
             <button
               type="button"
               className="ap-btn ap-btn--outline"
-              disabled={disabled}
+              disabled={decisionDisabled}
               onClick={() => setModifyOpen(true)}
             >
               Ubah usulan
@@ -219,11 +227,16 @@ export function ApprovalCard({
           <button
             type="button"
             className="ap-btn ap-btn--outline"
-            disabled={disabled}
+            disabled={decisionDisabled}
             onClick={() => setRejectOpen(true)}
           >
             Tolak
           </button>
+          {!allowedToDecide && (
+            <span className="ap-btn-note">
+              PO di atas Rp5.000.000 hanya dapat diputuskan Manajer Operasional.
+            </span>
+          )}
           <button
             type="button"
             className="ap-btn ap-btn--outline ap-btn--end"

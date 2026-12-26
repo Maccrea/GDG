@@ -1,6 +1,5 @@
-import { apiRequest } from '../../lib/api-client'
+import { approvalsService, type ApprovalOut } from '../../services/jagarak'
 import type { Approval } from '../../types/models'
-import type { ListResponse } from '../../types/api'
 
 type RecordValue = Record<string, unknown>
 
@@ -26,26 +25,8 @@ function mapApprovalStatus(status: unknown): Approval['status'] {
   throw new Error(`Status approval dari backend tidak dikenal: ${String(status)}`)
 }
 
-function mapApproval(value: unknown): Approval {
+function mapApproval(value: ApprovalOut): Approval {
   if (!isRecord(value)) throw new Error('Format data persetujuan dari backend tidak valid.')
-  if (typeof value.type === 'string' && typeof value.detail === 'string' &&
-      typeof value.id === 'string' && typeof value.title === 'string') {
-    return {
-      id: value.id,
-      title: value.title,
-      detail: value.detail,
-      amount: typeof value.amount === 'number' ? value.amount : 0,
-      type: value.type === 'stock_transfer' || value.type === 'stock_adjustment' ? value.type : 'purchase_order',
-      status: mapApprovalStatus(value.status),
-      quantity: typeof value.quantity === 'number' ? value.quantity : undefined,
-      unitPrice: typeof value.unitPrice === 'number' ? value.unitPrice : undefined,
-      itemName: typeof value.itemName === 'string' ? value.itemName : undefined,
-      riskLevel: value.riskLevel === 'low' || value.riskLevel === 'medium' || value.riskLevel === 'high'
-        ? value.riskLevel
-        : undefined,
-    }
-  }
-
   const payload = isRecord(value.modified_payload)
     ? value.modified_payload
     : isRecord(value.payload)
@@ -60,17 +41,26 @@ function mapApproval(value: unknown): Approval {
       ? 'stock_adjustment'
       : 'purchase_order'
   const quantity =
-    numberField(firstItem, 'qty') ??
-    numberField(firstItem, 'qty_ordered') ??
-    numberField(payload, 'qty')
+    numberField(firstItem, 'qty') ?? numberField(firstItem, 'qty_ordered') ?? numberField(payload, 'qty')
   const unitPrice = numberField(firstItem, 'unit_price')
   const amount =
     type === 'stock_transfer'
       ? numberField(payload, 'total_amount') ?? 0
       : numberField(payload, 'total') ??
-        numberField(payload, 'total_amount') ??
-        (quantity !== undefined && unitPrice !== undefined ? quantity * unitPrice : 0)
-  const mappedStatus = mapApprovalStatus(value.status)
+      numberField(payload, 'total_amount') ??
+      (quantity !== undefined && unitPrice !== undefined ? quantity * unitPrice : 0)
+
+  const evidence = Array.isArray(value.evidence)
+    ? value.evidence
+      .map((entry) => {
+        if (typeof entry === 'string') return entry
+        if (!isRecord(entry)) return ''
+        const tool = typeof entry.tool === 'string' ? entry.tool : ''
+        const summary = typeof entry.summary === 'string' ? entry.summary : ''
+        return [tool, summary].filter(Boolean).join(': ')
+      })
+      .filter(Boolean)
+    : undefined
 
   return {
     id: String(value.id ?? ''),
@@ -78,7 +68,7 @@ function mapApproval(value: unknown): Approval {
     detail: String(value.reasoning ?? value.detail ?? ''),
     amount,
     type,
-    status: mappedStatus,
+    status: mapApprovalStatus(value.status),
     quantity,
     unitPrice,
     itemName: typeof firstItem.product_name === 'string' ? firstItem.product_name : undefined,
@@ -87,47 +77,38 @@ function mapApproval(value: unknown): Approval {
         ? value.risk
         : undefined,
     payload,
+    runId: typeof value.run_id === 'string' ? value.run_id : undefined,
+    evidence,
+    requiredRole: typeof value.required_role === 'string' ? value.required_role : undefined,
   }
 }
 
-type BackendApproval = RecordValue
-
 export async function getApprovals(runId?: string) {
-  const query = new URLSearchParams({ status: 'pending', limit: '100' })
-  if (runId) query.set('run_id', runId)
-  const response = await apiRequest<ListResponse<unknown>>(`/approvals?${query}`)
+  const response = await approvalsService.listApprovals({ status: 'pending', limit: 100, run_id: runId })
   return response.data.map(mapApproval)
 }
 
-export async function approve(id: string) {
-  return apiRequest<unknown>(`/approvals/${encodeURIComponent(id)}/approve`, { method: 'POST' })
+export function approve(id: string, note?: string) {
+  return approvalsService.approveApproval(id, note)
 }
 
 export async function modifyApproval(id: string, note: string, updatedPayload?: Record<string, unknown>) {
-  if (import.meta.env.VITE_USE_MOCK === 'true') {
-    return apiRequest<unknown>(`/approvals/${encodeURIComponent(id)}/modify`, {
-      method: 'POST',
-      body: { payload: updatedPayload, note },
-    })
-  }
   let payload = updatedPayload
   if (!payload) {
-    const approval = await apiRequest<BackendApproval>(`/approvals/${encodeURIComponent(id)}`)
+    const approval = (await approvalsService.getApproval(id)) as RecordValue
     payload = isRecord(approval.modified_payload)
       ? approval.modified_payload
       : isRecord(approval.payload)
         ? approval.payload
         : {}
   }
-  return apiRequest<unknown>(`/approvals/${encodeURIComponent(id)}/modify`, {
-    method: 'POST',
-    body: { payload, note },
-  })
+  return approvalsService.modifyApproval(id, payload, note)
 }
 
 export function rejectApproval(id: string, reason: string) {
-  return apiRequest<unknown>(`/approvals/${encodeURIComponent(id)}/reject`, {
-    method: 'POST',
-    body: { reason },
-  })
+  return approvalsService.rejectApproval(id, reason)
+}
+
+export function getApprovalDetail(id: string) {
+  return approvalsService.getApproval(id)
 }

@@ -170,17 +170,21 @@ export function OfficePage({
       return
     }
     onStartTeamWork?.()
-    onNotify?.('Tim mulai bekerja')
+    onNotify?.('Manajer memulai analisis: snapshot stok dibekukan, 4 divisi bekerja paralel pada snapshot yang sama')
     setRunMode(1)
     setStage(0)
 
+    // 4 divisi bekerja paralel pada snapshot yang sama, lalu AI Manager menyintesis Brief
     schedule(() => setStage(1), 1100)
     schedule(() => setStage(2), 2300)
-    schedule(() => setStage(3), 3400)
+    schedule(() => {
+      setStage(3)
+      onNotify?.('AI Manager menyintesis laporan, mendeteksi konflik, dan menyusun Brief')
+    }, 3400)
     schedule(() => {
       setStage(4)
       setRunMode(2)
-      onNotify?.('Usulan PO menunggu persetujuanmu')
+      onNotify?.('Usulan masuk antrean persetujuan (Manajer Operasional / Staf Procurement)')
     }, 4400)
   }
 
@@ -196,6 +200,7 @@ export function OfficePage({
                 <b>Alur kerja</b>
                 <small>
                   {stage < 0 ? 'Belum dimulai' : stage === 5 ? 'Selesai' : STAGE_NAMES[stage]}
+                  {runMode === 1 ? ' · 4 divisi paralel' : ''}
                 </small>
               </div>
               <i>

@@ -1,20 +1,24 @@
 import { useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { getApprovals } from '../../features/approvals/api'
 import { getBranches } from '../../features/master-data/api'
+import { getTransfers } from '../../features/transfers/api'
 import { useAuthStore } from '../../stores/auth-store'
 import { useNotificationStore } from '../../stores/notification-store'
 import { useUiStore } from '../../stores/ui-store'
+import { canDo } from '../../lib/permission'
 import { EvidenceDrawer } from '../shared/EvidenceDrawer'
 import { useAgentStream } from '../../features/command-center/hooks/useAgentStream'
 
 const routes: Record<string, string> = {
   Beranda: '/',
   'Kantor AI': '/ai-office',
+  'Brief Manager': '/brief',
   Persetujuan: '/approvals',
   Inventory: '/inventory',
   Pengadaan: '/procurement',
@@ -33,13 +37,37 @@ export function AppShell() {
   const setSearch = useUiStore((state) => state.setSearch)
   const evidenceOpen = useUiStore((state) => state.evidenceOpen)
   const setEvidenceOpen = useUiStore((state) => state.setEvidenceOpen)
+  const user = useAuthStore((state) => state.user)
   const clearSession = useAuthStore((state) => state.clearSession)
   const addNotification = useNotificationStore((state) => state.add)
+  const { resolvedTheme, setTheme } = useTheme()
+  const theme = resolvedTheme === 'dark' ? 'dark' : 'light'
+  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark')
   const agent = useAgentStream()
   const approvalsQuery = useQuery({ queryKey: ['approvals'], queryFn: () => getApprovals() })
   const branchesQuery = useQuery({ queryKey: ['branches'], queryFn: () => getBranches() })
+  const transfersQuery = useQuery({ queryKey: ['transfers'], queryFn: () => getTransfers() })
   const activePage = Object.entries(routes).find(([, path]) => path === pathname)?.[0]
     ?? (pathname.startsWith('/procurement/pos/') ? 'Pengadaan' : pathname === '/audit-logs' ? 'Riwayat dan audit' : 'Beranda')
+
+  const agentStatuses: Record<string, string> = {}
+  for (const report of agent.divisions) {
+    const name = report.agent || { inventory: 'Ino', warehouse: 'Wiro', procurement: 'Prima', store: 'Tari' }[report.division]
+    agentStatuses[name] =
+      report.status === 'running'
+        ? 'Menganalisis'
+        : report.status === 'done'
+          ? 'Selesai'
+          : report.status === 'failed'
+            ? 'Gagal'
+            : agent.running
+              ? 'Menunggu'
+              : 'Standby'
+  }
+  for (const name of ['Ino', 'Wiro', 'Prima', 'Tari']) {
+    if (!agentStatuses[name]) agentStatuses[name] = agent.running ? 'Menganalisis' : 'Standby'
+  }
+
   const notify = (message: string) => {
     addNotification('JagaRak', message)
     toast(message)
@@ -55,9 +83,12 @@ export function AppShell() {
       <Sidebar
         open={menuOpen}
         pendingCount={approvalsQuery.data?.filter((item) => item.status === 'pending').length ?? 0}
+        transferCount={
+          transfersQuery.data?.filter((item) => item.status === 'in_transit' || item.status === 'packed' || item.status === 'picking').length ?? 0
+        }
         activePage={activePage}
         onNavigate={(label) => { setMenuOpen(false); openPage(label) }}
-        agentStatuses={Object.fromEntries(['Ino', 'Wiro', 'Prima', 'Tari'].map((name) => [name, agent.running ? 'Menganalisis' : 'Standby']))}
+        agentStatuses={agentStatuses}
         onLogout={() => { clearSession(); navigate('/login', { replace: true }) }}
         onClose={() => setMenuOpen(false)}
       />
@@ -67,14 +98,26 @@ export function AppShell() {
           search={search}
           activePage={activePage}
           branches={branchesQuery.data ?? []}
+          theme={theme}
+          onToggleTheme={toggleTheme}
           onBranchChange={setBranch}
           onSearchChange={setSearch}
           onMenuOpen={() => setMenuOpen(true)}
           onNotify={notify}
-          onSimulate={() => void agent.startRun('Analisis lonjakan demand dan usulkan pengadaan.', 'simulation')}
+          onSimulate={
+            canDo(user?.role, 'run:start')
+              ? () => {
+                  navigate('/ai-office')
+                  void agent.simulateSpike()
+                }
+              : undefined
+          }
+          simulateDisabled={agent.running}
           showBranchSelect={
             activePage === 'Beranda' || activePage === 'Inventory' || activePage === 'Transfer'
           }
+          userName={user?.name}
+          role={user?.role}
         />
         <main className="page-content"><Outlet context={agent} /></main>
       </div>

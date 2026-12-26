@@ -1,26 +1,29 @@
-import { apiRequest } from '../../lib/api-client'
+import { authService, type BackendUser } from '../../services/jagarak'
 import type { UserProfile } from '../../types/models'
 
 export type LoginPayload = { email: string; password: string }
 export type SessionResponse = { token: string; user: UserProfile }
 
-type BackendUser = Omit<UserProfile, 'username'> & { email: string }
-type BackendSession = { access_token: string; user: BackendUser }
-
-export function checkHealth() {
-  return apiRequest<{ status: string; service: string }>('/health', { root: true, skipAuth: true })
+function mapUser(user: BackendUser): UserProfile {
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.email ? user.email.split('@')[0] : user.id,
+    role: user.role as UserProfile['role'],
+    branchId: user.branch_id ?? null,
+  }
 }
 
-function mapUser(user: BackendUser): UserProfile {
-  return { ...user, username: user.email.split('@')[0] }
+export function checkHealth() {
+  return authService.health()
 }
 
 export async function login(payload: LoginPayload): Promise<SessionResponse> {
-  const response = await apiRequest<BackendSession>('/auth/login', { method: 'POST', body: payload })
+  const response = await authService.login(payload.email, payload.password)
   return { token: response.access_token, user: mapUser(response.user) }
 }
 
 export async function getCurrentUser() {
-  const response = await apiRequest<BackendUser>('/auth/me')
+  const response = await authService.me()
   return mapUser(response)
 }

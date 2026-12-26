@@ -4,6 +4,8 @@ import { ChevronDown } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatRupiah } from '../../lib/format'
 import { useUiStore } from '../../stores/ui-store'
+import { useAuthStore } from '../../stores/auth-store'
+import { canDo } from '../../lib/permission'
 import type { PurchaseOrder } from '../../types/models'
 import { getPurchaseOrder, getPurchaseOrders, getPurchaseRequisitions, receiveGoods } from './api'
 import { GoodsReceiptDialog } from './components/GoodsReceiptDialog'
@@ -24,6 +26,8 @@ type PoFilter = 'all' | PoStatusKey
 export function ProcurementPage() {
   const queryClient = useQueryClient()
   const search = useUiStore((state) => state.search)
+  const role = useAuthStore((state) => state.user?.role)
+  const canReceivePo = canDo(role, 'po:receive')
 
   const [tab, setTab] = useState<ActiveTab>('po')
   const [supplierFilter, setSupplierFilter] = useState('all')
@@ -59,6 +63,10 @@ export function ProcurementPage() {
   })
 
   const openReceiptDialog = async (order: PurchaseOrder) => {
+    if (!canReceivePo) {
+      toast.info('Pencatatan penerimaan barang PO dilakukan Staf Gudang (warehouse_staff).')
+      return
+    }
     try {
       const detail = await queryClient.fetchQuery({
         queryKey: ['purchase-order', order.id],

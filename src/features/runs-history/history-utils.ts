@@ -1,3 +1,5 @@
+import type { AgentRun } from '../../types/agent'
+
 export type ActorKind = 'agent' | 'manager' | 'supplier'
 export type RunStatusKey = 'completed' | 'running' | 'failed' | 'pending'
 
@@ -57,7 +59,18 @@ export function classifyActor(actor: string): ActorKind {
 
 export function normalizeRunStatus(raw: string): RunStatusKey {
   const key = raw.trim().toLowerCase()
-  if (key.includes('run') || key.includes('jalan') || key.includes('progress')) return 'running'
+  if (key.includes('cancel') || key.includes('batal')) return 'failed'
+  if (
+    key.includes('queue') ||
+    key.includes('plan') ||
+    key.includes('run') ||
+    key.includes('synth') ||
+    key.includes('jalan') ||
+    key.includes('progress') ||
+    key.includes('execut')
+  ) {
+    return 'running'
+  }
   if (key.includes('fail') || key.includes('error') || key.includes('gagal')) return 'failed'
   if (key.includes('pend') || key.includes('wait') || key.includes('tunggu')) return 'pending'
   return 'completed'
@@ -80,4 +93,21 @@ export function formatActionText(action: string, entity?: string, entityId?: str
     return entity ? `${base} · ${entity} ${entityId}` : `${base} · ${entityId}`
   }
   return base
+}
+
+export type RunFlowSummary = {
+  snapshotId?: string
+  divisionCount: number
+  auditClosed: boolean
+  telegramStatus?: string
+}
+
+/** Ringkasan 10 langkah flow untuk baris tabel Riwayat run. */
+export function summarizeRunFlow(run: AgentRun): RunFlowSummary {
+  return {
+    snapshotId: run.snapshotId,
+    divisionCount: run.divisions?.length ?? 0,
+    auditClosed: Boolean(run.auditClosedAt),
+    telegramStatus: run.telegram?.status,
+  }
 }

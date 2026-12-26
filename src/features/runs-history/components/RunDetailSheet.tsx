@@ -66,7 +66,73 @@ export function RunDetailSheet({
                 <small>Langkah</small>
                 <b>{detailQuery.isLoading ? 'Memuat…' : `${currentRun.steps.length} tahap`}</b>
               </div>
+              {currentRun.snapshotId && (
+                <div>
+                  <small>Snapshot</small>
+                  <b><code>{currentRun.snapshotId}</code></b>
+                </div>
+              )}
             </div>
+
+            {currentRun.divisions && currentRun.divisions.length > 0 && (
+              <div className="his-sheet-section">
+                <span className="his-section-label">4 divisi paralel (snapshot sama)</span>
+                <ul className="his-division-list">
+                  {currentRun.divisions.map((division) => (
+                    <li key={division.division}>
+                      <b>{division.label}</b> <small>({division.agent} · {division.status})</small>
+                      <p>{division.summary}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {currentRun.brief && (
+              <div className="his-sheet-section">
+                <span className="his-section-label">Brief & konflik</span>
+                <div className="his-brief">
+                  <b>{currentRun.brief.title}</b>
+                  <p>{currentRun.brief.summary}</p>
+                  {currentRun.brief.conflicts.length > 0 && (
+                    <ul>
+                      {currentRun.brief.conflicts.map((conflict) => (
+                        <li key={conflict.id}>
+                          <b>{conflict.title}</b> — {conflict.detail}
+                          {conflict.resolution && <em> Resolusi: {conflict.resolution}</em>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {currentRun.fieldTasks && currentRun.fieldTasks.length > 0 && (
+              <div className="his-sheet-section">
+                <span className="his-section-label">Tugas lapangan</span>
+                <ul className="his-field-task-list">
+                  {currentRun.fieldTasks.map((task) => (
+                    <li key={task.id}>
+                      <b>{task.label}</b> <small>({task.role === 'warehouse_staff' ? 'Staf Gudang' : 'Staf Toko'} · {task.status})</small>
+                      <p>{task.detail}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {(currentRun.auditClosedAt || currentRun.telegram) && (
+              <div className="his-sheet-section">
+                <span className="his-section-label">Penutupan & laporan akhir</span>
+                <ul className="his-closure-list">
+                  <li>Audit ditutup: {currentRun.auditClosedAt ? formatWibDate(currentRun.auditClosedAt) : 'belum'}</li>
+                  <li>
+                    Telegram: {currentRun.telegram ? `${currentRun.telegram.status}${currentRun.telegram.chat ? ` · ${currentRun.telegram.chat}` : ''}` : 'belum dikirim'}
+                  </li>
+                </ul>
+              </div>
+            )}
 
             <div className="his-sheet-section">
               <span className="his-section-label">Jejak eksekusi agen</span>

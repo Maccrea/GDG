@@ -1,4 +1,4 @@
-/* ===== Topbar — Gaya Pill Terang Bersih Sesuai Gambar ===== */
+/* ===== Topbar — Gaya Pill Terang Bersih ===== */
 .topbar {
   --tb-bg: #f3f5f8;
   --tb-surface: #ffffff;
@@ -13,14 +13,14 @@
 
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 74px;
+  min-height: 76px;
   padding: 14px 28px;
-  background: var(--tb-bg);
+  background: color-mix(in srgb, var(--tb-bg) 92%, transparent);
 }
 
 :root[data-theme='dark'] .topbar,
@@ -40,8 +40,9 @@
 .topbar-start {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
+  flex: 1;
 }
 
 .mobile-menu {
@@ -57,14 +58,24 @@
   cursor: pointer;
 }
 
-.breadcrumb {
+.topbar .breadcrumb {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
   min-width: 0;
+  gap: 2px;
 }
 
-.breadcrumb b {
+.topbar .breadcrumb b {
+  display: block;
+  align-self: flex-start;
+  margin: 0;
+  padding: 0;
+  text-align: left;
   color: var(--tb-ink);
+  font-family: 'Geist Variable', sans-serif;
   font-size: 26px;
   font-weight: 800;
   letter-spacing: -0.025em;
@@ -74,10 +85,27 @@
   text-overflow: ellipsis;
 }
 
+.topbar .breadcrumb .topbar-greeting {
+  display: block;
+  align-self: flex-start;
+  max-width: min(58vw, 460px);
+  margin: 0;
+  text-align: left;
+  color: var(--tb-muted);
+  font-family: 'Geist Variable', sans-serif;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
@@ -86,19 +114,25 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  width: 244px;
+  width: 262px;
   height: 42px;
-  padding: 0 14px 0 16px;
+  padding: 0 14px 0 15px;
   border: 1px solid var(--tb-border);
   border-radius: 999px;
-  background: var(--tb-search-bg);
+  background: var(--tb-surface);
   color: var(--tb-muted);
-  transition: background 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: background 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
 .top-search:focus-within {
-  background: var(--tb-surface);
+  border-color: rgba(37, 99, 235, 0.45);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.top-search > svg {
+  flex: 0 0 auto;
+  color: var(--tb-muted);
 }
 
 .top-search input {
@@ -109,12 +143,20 @@
   outline: 0;
   background: transparent;
   color: var(--tb-ink);
-  font: inherit;
-  font-size: 14px;
+  font-family: 'Geist Variable', sans-serif;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1.4;
 }
 
 .top-search input::placeholder {
   color: var(--tb-muted);
+  font-family: 'Geist Variable', sans-serif;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  opacity: 1;
 }
 
 .top-search input::-webkit-search-cancel-button {
@@ -139,43 +181,6 @@
   color: var(--tb-ink);
 }
 
-/* Branch Select Pill */
-.branch-select {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 42px;
-  padding: 0 30px 0 14px;
-  border: 1px solid var(--tb-border);
-  border-radius: 999px;
-  background: var(--tb-surface);
-  color: var(--tb-ink);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.branch-select select {
-  max-width: 140px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--tb-ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  appearance: none;
-  cursor: pointer;
-}
-
-.branch-select > svg:last-child {
-  position: absolute;
-  right: 11px;
-  pointer-events: none;
-  color: var(--tb-muted);
-}
-
 /* Tombol Simulasi Lonjakan */
 .simulate-topbar {
   display: inline-flex;
@@ -192,11 +197,22 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.simulate-topbar > svg {
+  color: #d97706;
 }
 
 .simulate-topbar:hover {
   background: var(--tb-soft);
+}
+
+.simulate-topbar:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .simulate-topbar:active {
@@ -343,8 +359,12 @@
   .mobile-menu {
     display: grid;
   }
-  .breadcrumb b {
+  .topbar .breadcrumb b {
     font-size: 22px;
+  }
+  .topbar .breadcrumb .topbar-greeting {
+    font-size: 11.5px;
+    max-width: min(48vw, 320px);
   }
   .top-search {
     width: 184px;

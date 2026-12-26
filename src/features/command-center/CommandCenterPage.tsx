@@ -5,8 +5,11 @@ import { Check, CircleCheck, Clock, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { getDashboardSummary } from './api'
 import { getInventory } from '../inventory/api'
+import { useAuthStore } from '../../stores/auth-store'
 import { useUiStore } from '../../stores/ui-store'
+import { canDo, DIVISION_OWNER, ROLE_LABEL } from '../../lib/permission'
 import type { AgentController } from './hooks/useAgentStream'
+import type { DivisionKey, FieldTask } from '../../types/agent'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { TeamAvatars } from './components/TeamAvatars'
@@ -17,8 +20,24 @@ type Rec = Record<string, unknown>
 type StockCell = { key: string; branch: string; branchIndex: number; skuShort: string; skuFull: string; skuIndex: number; qty: number; rop: number; daysLeft: number; status: StockStatus }
 type ActivityEntry = { id: string; title: string; detail: string; durationMs?: number; tone: ActivityTone }
 
-const STAGES = ['Memindai stok', 'Menghitung kebutuhan', 'Memilih supplier', 'Menyusun PO', 'Persetujuan']
+/** Tahapan alur 10 langkah (diringkas untuk stepper). */
+const STAGES = [
+  'Snapshot dibekukan',
+  'Bagi tugas 4 divisi',
+  '4 divisi paralel',
+  'Sintesis & Brief',
+  'Persetujuan',
+  'Eksekusi & tugas lapangan',
+  'Tugas lapangan selesai',
+  'Audit ditutup',
+  'Laporan Telegram',
+]
+
 const ACTIVITY_LABELS: Record<string, string> = {
+  freeze_snapshot: 'Membekukan snapshot stok',
+  delegate_divisions: 'Membagi tugas ke 4 divisi',
+  'divisions.parallel': '4 divisi bekerja paralel',
+  synthesize_brief: 'Menyintesis laporan & brief',
   get_inventory_snapshot: 'Memindai stok cabang',
   forecast_demand: 'Menghitung kebutuhan',
   get_warehouse_stock: 'Mengecek stok gudang',
@@ -26,20 +45,25 @@ const ACTIVITY_LABELS: Record<string, string> = {
   create_purchase_requisition: 'Membuat requisition',
   draft_purchase_order: 'Membuat draft PO',
   approval: 'Menunggu persetujuan',
+  'approval.required': 'Menunggu persetujuan',
+  execute_field_tasks: 'Eksekusi & membuat tugas lapangan',
+  'field_tasks.complete': 'Tugas lapangan selesai',
+  'audit.closed': 'Audit ditutup',
+  'telegram.report': 'Laporan akhir ke Telegram',
 }
+
 const BRANCH_LIST = ['Cabang A', 'Cabang B', 'Cabang C', 'Cabang D']
-// [short, full, avgDaily, sigmaDaily, leadTime]
+// [short, full, avgDaily, sigmaDaily, leadTime, category]
 const SKUS = [
-  ['Mie', 'Mie Goreng', 9, 4.9, 3], ['Kopi', 'Kopi Sachet', 14, 5, 2], ['Susu', 'Susu UHT', 11, 4, 3],
-  ['Teh', 'Teh Botol', 10, 3, 2], ['Gula', 'Gula 1 kg', 8, 3, 4], ['Sabun', 'Sabun Cair', 6, 2, 3], ['Minyak', 'Minyak Goreng', 7, 3, 3],
+  ['Mie', 'Mie Goreng', 9, 4.9, 3, 'Makanan Instan'], ['Kopi', 'Kopi Sachet', 14, 5, 2, 'Minuman'], ['Susu', 'Susu UHT', 11, 4, 3, 'Minuman'],
+  ['Teh', 'Teh Botol', 10, 3, 2, 'Minuman'], ['Gula', 'Gula 1 kg', 8, 3, 4, 'Bahan Pokok'], ['Sabun', 'Sabun Cair', 6, 2, 3, 'Perawatan Rumah'], ['Minyak', 'Minyak Goreng', 7, 3, 3, 'Bahan Pokok'],
 ] as const
 const FALLBACK_OH = [[18, 120, 40, 200, 0, 55, 70], [0, 30, 15, 90, 100, 10, 25], [45, 70, 60, 30, 150, 40, 200], [30, 0, 6, 40, 60, 100, 35]]
 const FALLBACK_ACTIVITY: ActivityEntry[] = [
-  { id: 'wait-approval', title: 'Menunggu persetujuanmu', detail: 'Tim AI berhenti di sini sampai kamu memutuskan.', tone: 'waiting' },
-  { id: 'draft-po', title: 'Menyusun PO', detail: 'Draft PO siap, total Rp1.968.000.', durationMs: 64, tone: 'done' },
-  { id: 'supplier', title: 'Memilih supplier', detail: 'PT Sumber Pangan terpilih dengan skor 0,87.', durationMs: 96, tone: 'done' },
-  { id: 'forecast', title: 'Menghitung kebutuhan', detail: 'Mie Goreng Cabang A: rata-rata 9/hari, ROP 41, stok tinggal 18.', durationMs: 218, tone: 'done' },
-  { id: 'scan', title: 'Memindai stok', detail: '2 produk habis dan 3 hampir habis ditemukan.', durationMs: 142, tone: 'done' },
+  { id: 'wait-approval', title: 'Menunggu persetujuan', detail: 'Manajer Operasional / Staf Procurement memutuskan Setuju, Ubah, atau Tolak.', tone: 'waiting' },
+  { id: 'synthesis', title: 'Menyintesis laporan & brief', detail: 'AI Manager mendeteksi konflik antar divisi dan menyusun Brief.', tone: 'done' },
+  { id: 'parallel', title: '4 divisi bekerja paralel', detail: 'Ino, Wiro, Prima, Tari membaca snapshot yang sama.', tone: 'done' },
+  { id: 'snapshot', title: 'Snapshot dibekukan', detail: 'Manajer menekan Mulai analisis; snapshot_id dibekukan.', tone: 'done' },
 ]
 const STATUS_LABEL: Record<StockStatus, string> = { stockout: 'Habis', critical: 'Hampir habis', low: 'Mulai menipis', ok: 'Aman', overstock: 'Berlebih' }
 const SEVERITY_RANK: Record<StockStatus, number> = { stockout: 0, critical: 1, low: 2, ok: 3, overstock: 4 }
@@ -125,7 +149,7 @@ function normalizeActivities(rawSteps: unknown): ActivityEntry[] {
     acc.push({ id: pickStr(rec, ['id']) ?? `step-${idx}`, title, detail: isPlannedStage ? '' : detail ?? '', durationMs: pickNum(rec, ['durationMs', 'duration_ms', 'latencyMs', 'duration']), tone })
     return acc
   }, [])
-  return parsed.length > 0 ? parsed.reverse() : FALLBACK_ACTIVITY
+  return parsed.length > 0 ? parsed : FALLBACK_ACTIVITY
 }
 
 function resolveStage(activeStep: unknown, running: boolean) {
@@ -136,19 +160,15 @@ function resolveStage(activeStep: unknown, running: boolean) {
     typeof activeStep === 'string'
       ? STAGES.findIndex((s) => activeStep.toLowerCase().includes(s.toLowerCase()))
       : -1
-  return idx >= 0 ? idx : running ? 0 : 4
+  return idx >= 0 ? idx : running ? 0 : STAGES.length - 1
 }
 
-// Satu tahap tampil ±4,4 dtk: cukup untuk 2 balon dialog (kerja -> hasil) yang terbaca santai.
-// TeamAvatars memakai angka yang sama lewat prop stageMs, jadi dialog & stepper selalu sejalan.
 const STAGE_STEP_MS = 4400
 
-// Backend/mock bisa mengirim semua tahap dalam sekejap; tampilkan satu tahap per STAGE_STEP_MS supaya terasa "bekerja".
 function usePacedStage(target: number, active: boolean) {
   const [shown, setShown] = useState(target)
   const stageStartRef = useRef(0)
 
-  // Reset langsung di render (tanpa kedip satu frame) saat run baru dimulai / berhenti.
   if ((!active || target < shown) && shown !== target) setShown(target)
 
   useEffect(() => {
@@ -157,7 +177,6 @@ function usePacedStage(target: number, active: boolean) {
 
   useEffect(() => {
     if (!active || shown >= target) return
-    // Hitung sisa waktu supaya perubahan target di tengah tahap tidak memperpanjang tahap itu.
     const wait = Math.max(0, STAGE_STEP_MS - (performance.now() - stageStartRef.current))
     const id = window.setTimeout(() => setShown((s) => Math.min(target, s + 1)), wait)
     return () => window.clearTimeout(id)
@@ -166,10 +185,30 @@ function usePacedStage(target: number, active: boolean) {
   return shown
 }
 
+const DIVISION_BADGE: Record<DivisionKey, string> = {
+  inventory: 'Inventory',
+  warehouse: 'Gudang',
+  procurement: 'Procurement',
+  store: 'Toko',
+}
+
+const TASK_KIND_LABEL: Record<FieldTask['kind'], string> = {
+  ship_transfer: 'Kirim transfer',
+  receive_transfer: 'Terima transfer',
+  fill_shelf: 'Isi rak',
+  receive_po: 'Terima barang PO',
+  transfer_dispatch: 'Kirim transfer',
+  transfer_receive: 'Terima transfer',
+  shelf_fill: 'Isi rak',
+  po_receive: 'Terima barang PO',
+  stock_count: 'Hitung stok',
+}
+
 export function CommandCenterPage() {
   const navigate = useNavigate()
   const branch = useUiStore((s) => s.branch)
   const search = useUiStore((s) => s.search)
+  const user = useAuthStore((s) => s.user)
   const agent = useOutletContext<AgentController>()
   const [goal, setGoal] = useState(DEFAULT_GOAL)
   const summaryQuery = useQuery({ queryKey: ['dashboard'], queryFn: getDashboardSummary })
@@ -191,61 +230,117 @@ export function CommandCenterPage() {
     .slice(0, 4), [stockCells, branch, searchLower])
 
   const activities = useMemo(() => normalizeActivities(agent.steps), [agent.steps])
-  // Run masih "hidup" di backend saat menunggu persetujuan, tapi tim AI sebenarnya sudah selesai bekerja.
   const lastStage = STAGES.length - 1
   const rawWaiting = agent.awaitingApproval
-  const currentStage = usePacedStage(rawWaiting ? lastStage : resolveStage(agent.activeStep, agent.running), agent.running)
-  const busy = agent.running && (!rawWaiting || currentStage < lastStage)
-  const waiting = rawWaiting && !busy
+  const stageTarget = useMemo(() => {
+    if (rawWaiting) return 4
+    if (agent.executing) {
+      const tasks = agent.fieldTasks
+      if (tasks.length === 0) return agent.auditClosedAt ? (agent.telegram ? lastStage : 7) : 5
+      const allDone = tasks.every((task) => task.status === 'done')
+      if (!allDone) return 6
+      if (agent.auditClosedAt) return agent.telegram ? lastStage : 8
+      return 6
+    }
+    if (agent.auditClosedAt) return agent.telegram ? lastStage : 8
+    if (agent.brief) return 3
+    if (agent.running) return Math.min(resolveStage(agent.activeStep, true), 3)
+    return lastStage
+  }, [rawWaiting, agent.executing, agent.fieldTasks, agent.auditClosedAt, agent.telegram, agent.brief, agent.running, agent.activeStep, lastStage])
+  const currentStage = usePacedStage(stageTarget, agent.running)
+  const busy = agent.running && !rawWaiting && !agent.executing
+  const waiting = rawWaiting
+  const executing = agent.executing
   const hasProposal = pendingCount > 0 || waiting
+  const canStartRun = canDo(user?.role, 'run:start')
+  const canCloseRun = canDo(user?.role, 'run:close')
+  const canDecide = canDo(user?.role, 'approval:decide')
+  const canCompleteTask = canDo(user?.role, 'field_task:complete')
+  const roleLabel = user?.role ? ROLE_LABEL[user.role] : ''
   const handleAnalyze = () => void agent.startRun(goal.trim() || DEFAULT_GOAL, 'simulation')
   const handleCellClick = (c: StockCell) => toast.info(`${c.skuFull} · ${c.branch}: stok ${c.qty} (ROP ${c.rop}, cukup ±${c.daysLeft} hari) — ${STATUS_LABEL[c.status]}.`)
+
+  const handleStartClick = () => {
+    if (!canStartRun) {
+      toast.info('Hanya Manajer Operasional yang dapat memulai analisis.')
+      return
+    }
+    handleAnalyze()
+  }
 
   return (
     <div className="cc-page">
       <section className="cc-hero">
         <div className="cc-hero-top">
           <div className="cc-hero-copy">
-            <span className="cc-greeting">{getGreeting()}, Manajer</span>
-            <h1>{pendingCount > 0 ? `Ada ${pendingCount} usulan yang menunggu keputusanmu` : waiting ? 'Ada usulan yang menunggu keputusanmu' : 'Semua stok cabang siap dipantau'}</h1>
-            <p>{hasProposal ? 'PO sudah disiapkan. Periksa dulu, lalu setujui, ubah, atau tolak.' : 'Jalankan analisis tim AI untuk memindai stok dan menyusun rekomendasi.'}</p>
+<span className="cc-greeting">
+  {roleLabel || 'Ringkasan operasional'}
+</span>            <h1>
+              {executing
+                ? 'Usulan sedang dieksekusi & tugas lapangan dikerjakan'
+                : pendingCount > 0 || waiting
+                  ? `Ada ${Math.max(pendingCount, waiting ? 1 : 0)} usulan yang menunggu keputusan`
+                  : 'Semua stok cabang siap dipantau'}
+            </h1>
+            <p>
+              {executing
+                ? 'Staf Gudang & Staf Toko menyelesaikan tugas lapangan. Setelah semua selesai, audit ditutup dan laporan akhir dikirim ke Telegram.'
+                : hasProposal
+                  ? 'Brief sudah disiapkan AI Manager. Manajer Operasional atau Staf Procurement memutuskan Setuju, Ubah, atau Tolak.'
+                  : agent.running
+                    ? 'Snapshot dibekukan. AI Manager membagi tugas ke 4 divisi yang bekerja paralel pada snapshot yang sama.'
+                    : 'Jalankan analisis tim AI untuk memindai stok dan menyusun rekomendasi.'}
+            </p>
             <div className="cc-hero-controls">
-              <input type="text" className="cc-goal-input" value={goal} aria-label="Instruksi analisis AI" placeholder={DEFAULT_GOAL} onChange={(e) => setGoal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !agent.running) handleAnalyze() }} />
+              <input type="text" className="cc-goal-input" value={goal} aria-label="Instruksi analisis AI" placeholder={DEFAULT_GOAL} disabled={!canStartRun} onChange={(e) => setGoal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !agent.running && canStartRun) handleStartClick() }} />
               <div className="cc-hero-actions">
                 {busy ? (
                   <>
                     <button type="button" className="cc-btn cc-btn-primary" disabled><span className="cc-spinner" aria-hidden="true" />Menganalisis…</button>
-                    <button type="button" className="cc-btn cc-btn-ghost" onClick={() => void agent.cancelRun()}>Batal</button>
+                    {canStartRun && <button type="button" className="cc-btn cc-btn-ghost" onClick={() => void agent.cancelRun()}>Batal</button>}
+                  </>
+                ) : executing ? (
+                  <>
+                    <button type="button" className="cc-btn cc-btn-primary" disabled><span className="cc-spinner" aria-hidden="true" />Mengeksekusi tugas lapangan…</button>
+                    {canCloseRun && (
+                      <button type="button" className="cc-btn cc-btn-ghost" onClick={() => void agent.closeRun()}>
+                        Tutup run
+                      </button>
+                    )}
                   </>
                 ) : (
                   <>
-                    {hasProposal && <button type="button" className="cc-btn cc-btn-primary" onClick={() => navigate('/approvals')}>Tinjau usulan</button>}
-                    <button type="button" className={`cc-btn ${hasProposal ? 'cc-btn-ghost' : 'cc-btn-primary'}`} disabled={waiting} title={waiting ? 'Selesaikan persetujuan dulu' : undefined} onClick={handleAnalyze}>
-                      {waiting ? <><Clock size={14} strokeWidth={2.4} aria-hidden="true" />Menunggu persetujuanmu</> : 'Mulai analisis'}
+                    {hasProposal && canDecide && <button type="button" className="cc-btn cc-btn-primary" onClick={() => navigate('/approvals')}>Tinjau usulan</button>}
+                    {hasProposal && !canDecide && <span className="cc-chip">Menunggu keputusan Manajer/Procurement</span>}
+                    <button type="button" className={`cc-btn ${hasProposal ? 'cc-btn-ghost' : 'cc-btn-primary'}`} disabled={waiting || !canStartRun} title={!canStartRun ? 'Hanya Manajer Operasional' : waiting ? 'Selesaikan persetujuan dulu' : undefined} onClick={handleStartClick}>
+                      {waiting ? <><Clock size={14} strokeWidth={2.4} aria-hidden="true" />Menunggu persetujuan</> : 'Mulai analisis'}
                     </button>
                   </>
                 )}
               </div>
+              {!canStartRun && (
+                <small className="cc-role-hint">Hanya Manajer Operasional (ops_manager) yang dapat menekan Mulai analisis.</small>
+              )}
             </div>
           </div>
           <TeamAvatars
-  running={busy}
-  waitingApproval={waiting}
-  stage={currentStage}
-  pendingCount={pendingCount}
-  stockoutCount={statusCounts.stockout}
-  criticalCount={statusCounts.critical}
-  lowCount={statusCounts.low}
-  stageMs={STAGE_STEP_MS}
-  onReview={() => navigate('/approvals')}
-  onInspectInventory={() => navigate('/inventory')}
-/>
+            running={busy}
+            waitingApproval={waiting}
+            stage={Math.min(currentStage, 4)}
+            pendingCount={pendingCount}
+            stockoutCount={statusCounts.stockout}
+            criticalCount={statusCounts.critical}
+            lowCount={statusCounts.low}
+            stageMs={STAGE_STEP_MS}
+            onReview={() => navigate('/approvals')}
+            onInspectInventory={() => navigate('/inventory')}
+          />
         </div>
         <ol className="cc-stepper" aria-label="Tahap alur kerja AI">
           {STAGES.map((label, idx) => {
-            const isDone = idx < currentStage
+            const isDone = idx < currentStage || (idx === currentStage && (agent.auditClosedAt !== null || (agent.telegram && idx === lastStage)))
             const isWaitingStep = waiting && idx === currentStage
-            const isLoadingStep = busy && idx === currentStage
+            const isLoadingStep = (busy || executing) && idx === currentStage
             return (
               <li className={`cc-step ${isDone ? 'is-done' : isWaitingStep ? 'is-waiting' : idx === currentStage ? 'is-active' : 'is-pending'}`} key={label}>
                 <span className="cc-step-node">{isDone ? <Check size={12} strokeWidth={3} /> : isWaitingStep ? <Clock size={12} strokeWidth={2.6} /> : isLoadingStep ? <Loader2 className="cc-step-spin" size={12} strokeWidth={2.8} /> : idx + 1}</span>
@@ -256,6 +351,128 @@ export function CommandCenterPage() {
           })}
         </ol>
       </section>
+
+      {/* Langkah 1-4: snapshot, divisi paralel, brief, konflik */}
+      {(agent.snapshotId || agent.divisions.some((d) => d.status !== 'pending') || agent.brief) && (
+        <section className="cc-card" aria-label="Snapshot dan 4 divisi">
+          <div className="cc-card-head">
+            <h2>Snapshot & 4 divisi paralel</h2>
+            <p>
+              {agent.snapshotId ? <>snapshot_id: <code>{agent.snapshotId}</code> — dibekukan saat Mulai analisis.</> : 'Menunggu snapshot.'}
+              {!agent.running && (agent.brief || agent.snapshotId) && canDecide && (
+                <button type="button" className="cc-btn cc-btn-ghost cc-brief-link" onClick={() => navigate('/brief')}>
+                  Buka Brief Manager
+                </button>
+              )}
+            </p>
+          </div>
+          <div className="cc-division-grid">
+            {agent.divisions.map((division) => {
+              const owner = DIVISION_OWNER[division.division]
+              return (
+                <div key={division.division} className={`cc-division-card tone-${division.status}`}>
+                  <div className="cc-division-head">
+                    <b>{division.label || owner.label}</b>
+                    <small>{owner.role ? ROLE_LABEL[owner.role] : ''} · {division.agent || owner.agent}</small>
+                  </div>
+                  <span className={`cc-chip`}>{division.status === 'running' ? 'Bekerja' : division.status === 'done' ? 'Selesai' : division.status === 'failed' ? 'Gagal' : 'Menunggu'}</span>
+                  <p>{division.summary || '—'}</p>
+                  {division.findings && division.findings.length > 0 && (
+                    <ul>
+                      {division.findings.map((finding) => <li key={finding}>{finding}</li>)}
+                    </ul>
+                  )}
+                  <small className="cc-division-meta">
+                    {DIVISION_BADGE[division.division]} · snapshot sama
+                  </small>
+                </div>
+              )
+            })}
+          </div>
+          {agent.brief && (
+            <div className="cc-brief">
+              <div>
+                <span className="cc-chip">Brief</span>
+                <b>{agent.brief.title}</b>
+                <p>{agent.brief.summary}</p>
+              </div>
+              {agent.conflicts.length > 0 && (
+                <div className="cc-conflicts">
+                  <b>Konflik terdeteksi ({agent.conflicts.length})</b>
+                  <ul>
+                    {agent.conflicts.map((conflict) => (
+                      <li key={conflict.id}>
+                        <b>{conflict.title}</b> — {conflict.detail}
+                        {conflict.resolution && <em> Resolusi: {conflict.resolution}</em>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Langkah 7-8: tugas lapangan */}
+      {agent.fieldTasks.length > 0 && (
+        <section className="cc-card" aria-label="Tugas lapangan">
+          <div className="cc-card-head">
+            <h2>Tugas lapangan (Staf Gudang & Staf Toko)</h2>
+            <p>Semua tugas harus selesai sebelum audit ditutup dan laporan akhir dikirim ke Telegram.</p>
+          </div>
+          <ul className="cc-field-tasks">
+            {agent.fieldTasks.map((task) => {
+              const done = task.status === 'done'
+              return (
+                <li key={task.id} className={`cc-field-task ${done ? 'is-done' : ''}`}>
+                  <div>
+                    <b>{task.label}</b>
+                    <small>{task.role === 'warehouse_staff' ? 'Staf Gudang' : 'Staf Toko'} · {TASK_KIND_LABEL[task.kind] ?? task.kind}</small>
+                    <p>{task.detail}</p>
+                  </div>
+                  <span className={`cc-chip ${done ? '' : 'tone-low'}`}>{done ? 'Selesai' : 'Menunggu'}</span>
+                  {!done && canCompleteTask && (task.role === 'warehouse_staff' || task.role === 'store_staff') && (
+                    <button type="button" className="cc-btn cc-btn-ghost" onClick={() => agent.reportFieldTask(task.id)}>
+                      Tandai selesai
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {/* Langkah 9-10: audit ditutup + laporan Telegram di akhir */}
+      {(agent.auditClosedAt || agent.telegram) && (
+        <section className="cc-card" aria-label="Penutupan audit dan laporan akhir">
+          <div className="cc-card-head">
+            <h2>Penutupan & laporan akhir</h2>
+          </div>
+          <div className="cc-closure-grid">
+            <div className={`cc-closure-item ${agent.auditClosedAt ? 'is-done' : ''}`}>
+              <CircleCheck size={17} />
+              <div>
+                <b>Audit ditutup</b>
+                <small>{agent.auditClosedAt ? `Ditutup pada ${new Date(agent.auditClosedAt).toLocaleString('id-ID')}` : 'Belum ditutup'}</small>
+              </div>
+            </div>
+            <div className={`cc-closure-item ${agent.telegram?.status === 'sent' ? 'is-done' : ''}`}>
+              <CircleCheck size={17} />
+              <div>
+                <b>Laporan akhir dikirim ke Telegram</b>
+                <small>
+                  {agent.telegram
+                    ? `${agent.telegram.status === 'sent' ? 'Terkirim' : agent.telegram.status}${agent.telegram.chat ? ` · ${agent.telegram.chat}` : ''}${agent.telegram.sentAt ? ` · ${new Date(agent.telegram.sentAt).toLocaleString('id-ID')}` : ''}`
+                    : 'Dikirim di akhir setelah audit ditutup'}
+                </small>
+                {agent.telegram?.preview && <p>{agent.telegram.preview}</p>}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {summaryQuery.isError && <EmptyState title="Ringkasan gagal dimuat" description={summaryQuery.error.message} />}
       {inventoryQuery.isError && <EmptyState title="Heatmap stok gagal dimuat" description={inventoryQuery.error.message} />}

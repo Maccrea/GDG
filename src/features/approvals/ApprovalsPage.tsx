@@ -8,6 +8,8 @@ import { ApprovalCard } from './components/ApprovalCard'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { useUiStore } from '../../stores/ui-store'
+import { useAuthStore } from '../../stores/auth-store'
+import { canDo } from '../../lib/permission'
 import './approvals.css'
 
 type FilterKey = 'all' | 'po' | 'transfer' | 'adjustment'
@@ -31,6 +33,8 @@ export function ApprovalsPage({
     enabled: suppliedApprovals === undefined,
   })
   const evidenceToggle = useUiStore((state) => state.setEvidenceOpen)
+  const role = useAuthStore((state) => state.user?.role)
+  const canDecideApproval = canDo(role, 'approval:decide')
 
   const mutation = useMutation({
     mutationFn: async ({
@@ -73,9 +77,16 @@ export function ApprovalsPage({
 
   const approvals = suppliedApprovals ?? query.data ?? []
   const decide =
-    suppliedDecision ??
-    ((id: string, decision: Approval['status'], note?: string, payload?: Record<string, unknown>) =>
-      mutation.mutate({ id, decision, note, payload }))
+    canDecideApproval
+      ? suppliedDecision ??
+        ((id: string, decision: Approval['status'], note?: string, payload?: Record<string, unknown>) => {
+          if (decision === 'rejected' && !note?.trim()) {
+            toast.error('Alasan penolakan wajib diisi.')
+            return
+          }
+          mutation.mutate({ id, decision, note, payload })
+        })
+      : () => toast.info('Hanya Manajer Operasional atau Staf Procurement yang dapat memutuskan usulan.')
   const showEvidence = onEvidence ?? (() => evidenceToggle(true))
 
   const pending = approvals.filter((item) => item.status === 'pending')
@@ -128,6 +139,12 @@ export function ApprovalsPage({
         </div>
       )}
 
+      {!canDecideApproval && !compact && pending.length > 0 && (
+        <p className="ap-role-note">
+          Hanya Manajer Operasional atau Staf Procurement yang dapat memutuskan Setuju, Ubah, atau Tolak.
+        </p>
+      )}
+
       {query.isLoading && !suppliedApprovals && <TableSkeleton rows={2} />}
 
       {query.isError && !suppliedApprovals && (
@@ -168,7 +185,7 @@ export function ApprovalsPage({
             <ApprovalCard
               key={approval.id}
               approval={approval}
-              disabled={mutation.isPending && mutation.variables?.id === approval.id}
+              disabled={!canDecideApproval || (mutation.isPending && mutation.variables?.id === approval.id)}
               onDecision={decide}
               onEvidence={showEvidence}
             />

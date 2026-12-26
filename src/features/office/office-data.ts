@@ -70,10 +70,10 @@ export const AGENTS: AgentConfig[] = [
     tools: 'get_inventory_snapshot, forecast_demand',
     idleActivities: ['Standby', 'Memantau stok 4 cabang', 'Mengecek tren 28 hari'],
     stageActivities: [
-      'Memindai stok semua cabang',
+      'Memindai stok pada snapshot yang sama',
       'Menghitung forecast dan ROP',
-      'Standby',
-      'Mengecek angka PO',
+      'Menunggu divisi lain (paralel)',
+      'Mengecek angka brief',
       'Standby',
     ],
     activeStages: [0, 1],
@@ -86,12 +86,18 @@ export const AGENTS: AgentConfig[] = [
   {
     id: 1,
     name: 'Wiro',
-    role: 'Warehouse',
+    role: 'Gudang',
     color: '#3B7DDD',
     tools: 'get_warehouse_stock, propose_stock_transfer',
     idleActivities: ['Standby', 'Menghitung pallet di gudang', 'Menyiapkan jadwal transfer'],
-    stageActivities: ['Standby', 'Mengecek stok gudang pusat', 'Standby', 'Standby', 'Standby'],
-    activeStages: [1],
+    stageActivities: [
+      'Memeriksa stok gudang pusat',
+      'Menghitung kapasitas transfer (paralel)',
+      'Menyiapkan rute kirim',
+      'Standby',
+      'Standby',
+    ],
+    activeStages: [0, 1, 2],
     analysisWidgets: ['sug', 'cap'],
     tasks: [
       { label: 'Usulkan transfer antar cabang', widget: 'sug' },
@@ -107,12 +113,12 @@ export const AGENTS: AgentConfig[] = [
     idleActivities: ['Standby', 'Membandingkan harga supplier', 'Memantau PO berjalan'],
     stageActivities: [
       'Menunggu hasil scan',
-      'Menunggu hasil forecast',
-      'Membandingkan 3 supplier',
-      'Menyusun draft PO',
-      'PO siap, menunggu kamu!',
+      'Membandingkan 3 supplier (paralel)',
+      'Menilai konflik transfer vs PO',
+      'Menyusun draft PO dari brief',
+      'PO siap, menunggu keputusan!',
     ],
-    activeStages: [2, 3, 4],
+    activeStages: [0, 1, 2, 3, 4],
     analysisWidgets: ['sup', 'pos'],
     tasks: [
       { label: 'Bandingkan supplier', widget: 'sup' },
@@ -122,12 +128,18 @@ export const AGENTS: AgentConfig[] = [
   {
     id: 3,
     name: 'Tari',
-    role: 'Store Ops',
+    role: 'Toko',
     color: '#8A5CE0',
     tools: 'get_sales_history, propose_shelf_replenishment',
     idleActivities: ['Standby', 'Mencatat penjualan harian', 'Mengisi rak dari backroom'],
-    stageActivities: ['Menarik data penjualan', 'Standby', 'Standby', 'Standby', 'Standby'],
-    activeStages: [0],
+    stageActivities: [
+      'Menarik data penjualan (paralel)',
+      'Memeriksa kondisi rak cabang',
+      'Menyiapkan tugas isi rak',
+      'Standby',
+      'Standby',
+    ],
+    activeStages: [0, 1, 2],
     analysisWidgets: ['sal', 'top'],
     tasks: [
       { label: 'Ringkas penjualan', widget: 'sal' },
@@ -147,7 +159,8 @@ export const QUICK_QUESTIONS = [
   'Siapa kamu?',
   'Stok yang kritis apa?',
   'Jelaskan rumus ROP',
-  'Boleh langsung order?',
+  'Apakah semua divisi pakai snapshot yang sama?',
+  'Siapa yang memutuskan persetujuan?',
 ]
 
 export const calcSafetyStock = (i: number) =>
@@ -262,7 +275,12 @@ export function buildAgentReply(
   }
   if (/order|approve|setuju|po\b|izin|manusia/.test(q)) {
     return {
-      text: 'Nggak boleh, dan itu disengaja. Aku cuma menyusun draft. Keputusan akhir ada di kamu lewat menu Persetujuan.',
+      text: 'Aku nggak boleh memutuskan sendiri. Usulan masuk antrean Persetujuan dan diputuskan Manajer Operasional atau Staf Procurement (tolak wajib pakai alasan).',
+    }
+  }
+  if (/snapshot|paralel|paralell|divisi/.test(q)) {
+    return {
+      text: 'Semua 4 divisi (Ino, Wiro, Prima, Tari) membaca snapshot_id yang sama yang dibekukan saat Manajer menekan Mulai analisis, lalu melapor paralel ke AI Manager untuk disintesis jadi Brief.',
     }
   }
   if (/makasih|thanks|terima kasih|keren|hebat/.test(q)) {

@@ -1,0 +1,260 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Send, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { EmptyState } from '../../components/shared/EmptyState'
+import { TableSkeleton } from '../../components/shared/TableSkeleton'
+import { getRuns } from '../runs-history/api'
+import { getBriefByRun, getBriefItem, sendBriefSummary } from './api'
+import { groupBriefByCategory, readBriefPlan, type BriefPlanView } from './brief-utils'
+import { useAuthStore } from '../../stores/auth-store'
+import { useUiStore } from '../../stores/ui-store'
+import { canDo } from '../../lib/permission'
+import { formatRupiah } from '../../lib/format'
+import type { BriefItem } from '../../types/agent'
+import './brief.css'
+
+const PLAN_TONE: Record<BriefPlanView['kind'], string> = {
+  transfer: 'tone-transfer',
+  purchase_order: 'tone-po',
+  shelf: 'tone-shelf',
+  adjustment: '',
+  unknown: '',
+}
+
+function planSummary(plan: BriefPlanView): string {
+  const parts: string[] = [plan.label]
+  if (plan.qty !== undefined) parts.push(`${plan.qty} unit`)
+  if (plan.kind === 'transfer' && (plan.fromName || plan.toName)) {
+    parts.push(`${plan.fromName ?? '?'} → ${plan.toName ?? '?'}`)
+  }
+  if (plan.kind === 'purchase_order' && plan.supplierName) parts.push(plan.supplierName)
+  if (plan.cost !== undefined && plan.cost > 0) parts.push(formatRupiah(plan.cost))
+  if (plan.leadTimeDays !== undefined) parts.push(`lead time ${plan.leadTimeDays} hari`)
+  return parts.join(' · ')
+}
+
+export function BriefPage() {
+  const queryClient = useQueryClient()
+  const user = useAuthStore((state) => state.user)
+  const activeRunId = useUiStore((state) => state.activeRunId)
+  const canSendTelegram = canDo(user?.role, 'telegram:send')
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(activeRunId)
+  const [openItemId, setOpenItemId] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    if (activeRunId) setSelectedRunId(activeRunId)
+  }, [activeRunId])
+
+  const runsQuery = useQuery({ queryKey: ['runs'], queryFn: () => getRuns({ limit: 30 }) })
+  const runs = useMemo(() => runsQuery.data ?? [], [runsQuery.data])
+  // Run terbaru yang sudah punya brief (atau yang sedang aktif dipilih).
+  const effectiveRunId = useMemo(() => {
+    if (selectedRunId) return selectedRunId
+    return runs.find((run) => run.brief)?.id ?? runs[0]?.id ?? null
+  }, [runs, selectedRunId])
+
+  const briefQuery = useQuery({
+    queryKey: ['brief', effectiveRunId],
+    queryFn: () => getBriefByRun(effectiveRunId as string),
+    enabled: Boolean(effectiveRunId),
+  })
+  const brief = briefQuery.data
+
+  const itemDetailQuery = useQuery({
+    queryKey: ['brief-item', openItemId],
+    queryFn: () => getBriefItem(openItemId as string),
+    enabled: Boolean(openItemId),
+  })
+
+  const briefItems = useMemo(() => brief?.items ?? [], [brief?.items])
+  const grouped = useMemo(() => groupBriefByCategory(briefItems), [briefItems])
+  const conflictCount = briefItems.filter((item) => item.conflict).length
+
+  const handleSendTelegram = async () => {
+    if (!effectiveRunId) return
+    setSending(true)
+    try {
+      const result = await sendBriefSummary(effectiveRunId)
+      if (result.status === 'failed') {
+        toast.error('Ringkasan Brief gagal dikirim ke Telegram. Coba kirim ulang dari Riwayat Telegram.')
+      } else {
+        toast.success('Ringkasan Brief dikirim ke Telegram.')
+      }
+      void queryClient.invalidateQueries({ queryKey: ['telegram-logs'] })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal mengirim Brief ke Telegram.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const renderItemDetail = (item: BriefItem) => {
+    if (openItemId !== item.id) return null
+    const remote = itemDetailQuery.data ?? item
+    const plan = readBriefPlan(remote.plan)
+    const evidence = remote.evidence ?? item.evidence ?? []
+    return (
+      <div className="brief-evidence">
+        <b>Rencana aksi</b>
+        <span>{planSummary(plan)}</span>
+        {remote.conflictNote && (
+          <>
+            <b>Catatan konflik</b>
+            <span>{remote.conflictNote}</span>
+          </>
+        )}
+        <b>Evidence</b>
+        {evidence.length === 0 ? (
+          <span>Belum ada bukti pendukung.</span>
+        ) : (
+          <ul>
+            {evidence.map((entry, index) => (
+              <li key={`${remote.id}-ev-${index}`}>{entry}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <section className="brief-page">
+      <div className="brief-head">
+        <div>
+          <h2>Brief Manager</h2>
+          <p>
+            Ringkasan hasil sintesis AI Manager per kategori produk &amp; cabang: rencana aksi, konflik
+            kebutuhan pasokan, dan evidence pendukung.
+          </p>
+        </div>
+        <div className="brief-actions">
+          <label aria-label="Pilih run">
+            <select
+              className="brief-select"
+              value={effectiveRunId ?? ''}
+              onChange={(event) => {
+                setSelectedRunId(event.target.value || null)
+                setOpenItemId(null)
+              }}
+            >
+              {runs.length === 0 && <option value="">Belum ada run</option>}
+              {runs.map((run) => (
+                <option key={run.id} value={run.id}>
+                  {run.goal.slice(0, 48) || run.id} · {run.status}
+                </option>
+              ))}
+            </select>
+          </label>
+          {canSendTelegram && effectiveRunId && (
+            <button
+              type="button"
+              className="brief-btn is-primary"
+              disabled={sending}
+              onClick={() => void handleSendTelegram()}
+            >
+              {sending ? <Loader2 size={14} className="brief-spin" /> : <Send size={14} />}
+              Kirim ringkasan ke Telegram
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!effectiveRunId && (
+        <div className="brief-card">
+          <EmptyState
+            title="Belum ada Brief"
+            description="Jalankan analisis dari Beranda (Manajer Operasional) agar AI Manager menyusun Brief."
+          />
+        </div>
+      )}
+
+      {effectiveRunId && briefQuery.isLoading && (
+        <div className="brief-card">
+          <TableSkeleton rows={4} />
+        </div>
+      )}
+
+      {effectiveRunId && briefQuery.isError && (
+        <div className="brief-card">
+          <EmptyState title="Brief gagal dimuat" description={briefQuery.error.message} />
+        </div>
+      )}
+
+      {effectiveRunId && brief && !briefQuery.isLoading && (
+        <>
+          <div className="brief-card">
+            <h3>{brief.title || 'Brief analisis'}</h3>
+            <p>
+              {brief.summary ||
+                `${brief.items?.length ?? 0} item rekomendasi dari ${grouped.length} kategori produk.`}
+              {conflictCount > 0 ? ` · ${conflictCount} item memuat konflik.` : ''}
+            </p>
+            {brief.conflicts.length > 0 ? (
+              <ul className="brief-conflict-list">
+                {brief.conflicts.map((conflict) => (
+                  <li key={conflict.id}>
+                    <b>{conflict.title}</b>
+                    {conflict.detail}
+                    {conflict.resolution && <em> Resolusi: {conflict.resolution}</em>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>Tidak ada konflik antar divisi pada run ini.</p>
+            )}
+          </div>
+
+          <div className="brief-card">
+            <h3>Rekomendasi per kategori</h3>
+            <p>
+              Mitigasi hierarkis: isi ulang rak dari backroom → transfer antar cabang/gudang → usul PO
+              supplier.
+            </p>
+            {grouped.length === 0 ? (
+              <EmptyState title="Brief kosong" description="AI Manager belum menghasilkan item untuk run ini." />
+            ) : (
+              grouped.map(({ category, items }) => (
+                <div className="brief-category" key={category}>
+                  <div className="brief-category-head">
+                    <span>{category}</span>
+                    <small>{items.length} item</small>
+                  </div>
+                  <ul className="brief-item-list">
+                    {items.map((item) => {
+                      const plan = readBriefPlan(item.plan)
+                      const open = openItemId === item.id
+                      return (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className="brief-item"
+                            aria-expanded={open}
+                            onClick={() => setOpenItemId(open ? null : item.id)}
+                          >
+                            <span className="brief-item-copy">
+                              <b>{item.productName ?? 'Produk'}</b>
+                              <small>
+                                {item.branchName ?? 'Semua cabang'} · {planSummary(plan)}
+                              </small>
+                            </span>
+                            <span className="brief-item-tags">
+                              <span className={`brief-tag ${PLAN_TONE[plan.kind]}`}>{plan.label}</span>
+                              {item.conflict && <span className="brief-tag tone-conflict">Konflik</span>}
+                            </span>
+                          </button>
+                          {open && renderItemDetail(item)}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  )
+}

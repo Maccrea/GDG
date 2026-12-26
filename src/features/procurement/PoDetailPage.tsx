@@ -7,6 +7,8 @@ import { EmptyState } from '../../components/shared/EmptyState'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { downloadFile } from '../../lib/desktop'
 import { formatDaysUntil, formatRupiah } from '../../lib/format'
+import { canDo } from '../../lib/permission'
+import { useAuthStore } from '../../stores/auth-store'
 import {
   downloadPurchaseOrder,
   getPurchaseOrder,
@@ -23,6 +25,8 @@ export function PoDetailPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const role = useAuthStore((state) => state.user?.role)
+  const canReceivePo = canDo(role, 'po:receive')
   const [receiptOpen, setReceiptOpen] = useState(false)
   const [downloading, setDownloading] = useState(false)
 
@@ -159,7 +163,7 @@ export function PoDetailPage() {
               <Download size={14} /> {downloading ? 'Mengunduh…' : 'Unduh PO'}
             </button>
 
-            {meta.canReceive && order.items.length > 0 && (
+            {meta.canReceive && order.items.length > 0 && canReceivePo && (
               <button
                 type="button"
                 className="proc-btn proc-btn--primary"
@@ -167,6 +171,11 @@ export function PoDetailPage() {
               >
                 <PackageCheck size={15} /> Catat barang tiba
               </button>
+            )}
+            {meta.canReceive && order.items.length > 0 && !canReceivePo && (
+              <span className="proc-cell-muted">
+                Pencatatan barang tiba dilakukan Staf Gudang (warehouse_staff).
+              </span>
             )}
             {meta.canReceive && order.items.length === 0 && (
               <span className="proc-cell-muted">
