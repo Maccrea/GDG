@@ -112,10 +112,46 @@ PRODUCT_DEFS = [
 ]
 
 
+# 3 demo in_transit transfers destined for Cabang A (loc-wh -> loc-A-shelf)
+BRANCH_A_DEMO_TRANSFERS = [
+    ("tr-301", 6, [("p-001", 40)]),
+    ("tr-302", 4, [("p-005", 24)]),
+    ("tr-303", 2, [("p-003", 36), ("p-004", 24)]),
+]
+
+
+def ensure_branch_a_demo_transfers(db: Session, commit: bool = True) -> int:
+    """Idempotently ensure the 3 Cabang A in_transit demo transfers exist."""
+    if not db.get(Location, "loc-wh") or not db.get(Location, "loc-A-shelf"):
+        return 0
+    now = now_utc()
+    added = 0
+    for tr_id, hours_ago, items in BRANCH_A_DEMO_TRANSFERS:
+        if db.get(Transfer, tr_id) is not None:
+            continue
+        db.add(
+            Transfer(
+                id=tr_id,
+                from_location_id="loc-wh",
+                to_location_id="loc-A-shelf",
+                status="in_transit",
+                created_at=now - timedelta(hours=hours_ago),
+            )
+        )
+        db.flush()
+        for pid, qty in items:
+            db.add(TransferItem(transfer_id=tr_id, product_id=pid, qty=qty, qty_received=0))
+        added += 1
+    if added > 0 and commit:
+        db.commit()
+    return added
+
+
 def seed_database(db: Session) -> dict:
     existing_users = db.execute(select(func.count(User.id))).scalar_one()
     if existing_users > 0:
-        return {"seeded": False, "message": "Database already populated"}
+        added = ensure_branch_a_demo_transfers(db, commit=True)
+        return {"seeded": False, "demo_transfers_added": added, "message": "Database already populated"}
 
     rng = random.Random(42)
     now = now_utc()
@@ -366,6 +402,7 @@ def seed_database(db: Session) -> dict:
         TransferItem(transfer_id=tr1.id, product_id="p-003", qty=60, qty_received=0),
         TransferItem(transfer_id=tr2.id, product_id="p-001", qty=48, qty_received=0),
     ])
+    ensure_branch_a_demo_transfers(db, commit=False)
 
     # Update on_order on warehouse inventory for open PO items
     for pid, qty in [("p-002", 60), ("p-004", 200), ("p-010", 390)]:
