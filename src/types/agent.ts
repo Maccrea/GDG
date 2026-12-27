@@ -177,8 +177,10 @@ export type AgentEvent =
   | { type: 'tool.result'; runId: string; tool: string; detail: string; duration: string }
   | { type: 'waiting_approval'; runId: string; approvalId?: string; title?: string; count?: number }
   | { type: 'approval.required'; runId: string; approvalId: string; detail: string }
-  | { type: 'run.resumed'; runId: string; approvalId: string; decision: string }
+  | { type: 'approval.created'; runId: string; approvalId: string; detail: string }
   | { type: 'run.executing'; runId: string; taskCount?: number; tasks?: FieldTask[] }
+  | { type: 'run.closed'; runId: string; completionReason?: RunCompletionReason; summary?: string }
+  | { type: 'run.resumed'; runId: string; approvalId: string; decision: string }
   | { type: 'field_tasks.created'; runId: string; tasks: FieldTask[] }
   | { type: 'field_task.updated'; runId: string; task: FieldTask }
   | { type: 'task.completed'; runId: string; taskId: string; taskKind?: string; task?: FieldTask }

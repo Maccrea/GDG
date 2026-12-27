@@ -1,0 +1,147 @@
+/* ===== Banner status koneksi backend ===== */
+.conn-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 18px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  border-bottom: 1px solid transparent;
+  transition: background .2s ease, color .2s ease;
+}
+
+.conn-banner span {
+  flex: 1;
+  min-width: 0;
+}
+
+.conn-banner b {
+  font-weight: 700;
+}
+
+.conn-banner code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+/* Terhubung — halus & hijau */
+.conn-banner.is-online {
+  color: #116d43;
+  background: #e9f9f0;
+  border-bottom-color: #c5efd9;
+}
+
+.conn-banner.is-online svg {
+  color: #16a34a;
+  flex: none;
+}
+
+/* Memeriksa / menghubungkan — biru netral */
+.conn-banner.is-checking {
+  color: #1d4ed8;
+  background: #eef4ff;
+  border-bottom-color: #cfe0ff;
+}
+
+.conn-banner.is-checking svg {
+  color: #2563eb;
+  flex: none;
+}
+
+/* Offline — merah jelas */
+.conn-banner.is-offline {
+  color: #991b1b;
+  background: #fef1f1;
+  border-bottom-color: #fbcaca;
+}
+
+.conn-banner.is-offline svg {
+  color: #dc2626;
+  flex: none;
+}
+
+.conn-banner.is-offline code {
+  background: rgba(153, 27, 27, 0.1);
+}
+
+.conn-retry,
+.conn-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.conn-retry {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: #fff;
+}
+
+.conn-retry:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.conn-retry:disabled,
+.conn-refresh:disabled {
+  opacity: .65;
+  cursor: progress;
+}
+
+.conn-refresh {
+  padding: 5px;
+  border: 0;
+  opacity: .75;
+}
+
+.conn-refresh:hover:not(:disabled) {
+  opacity: 1;
+}
+
+.conn-spin {
+  animation: conn-spin 1s linear infinite;
+}
+
+@keyframes conn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+:root[data-theme='dark'] .conn-banner.is-online,
+.app-shell[data-theme='dark'] .conn-banner.is-online {
+  color: #86efac;
+  background: rgba(22, 163, 74, 0.12);
+  border-bottom-color: rgba(22, 163, 74, 0.28);
+}
+
+:root[data-theme='dark'] .conn-banner.is-checking,
+.app-shell[data-theme='dark'] .conn-banner.is-checking {
+  color: #93c5fd;
+  background: rgba(37, 99, 235, 0.12);
+  border-bottom-color: rgba(37, 99, 235, 0.28);
+}
+
+:root[data-theme='dark'] .conn-banner.is-offline,
+.app-shell[data-theme='dark'] .conn-banner.is-offline {
+  color: #fca5a5;
+  background: rgba(220, 38, 38, 0.13);
+  border-bottom-color: rgba(220, 38, 38, 0.3);
+}
+
+:root[data-theme='dark'] .conn-banner code,
+.app-shell[data-theme='dark'] .conn-banner code {
+  background: rgba(255, 255, 255, 0.1);
+}

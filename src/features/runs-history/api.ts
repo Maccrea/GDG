@@ -63,8 +63,26 @@ function mapRun(value: AgentRunOut): AgentRun {
   let telegram: TelegramDelivery | undefined
 
   rawSteps.filter(isRecord).forEach((step) => {
-    const payload = isRecord(step.payload) ? step.payload : {}
-    const eventType = String(step.event_type ?? '')
+    // v2: { division, tool, args_json, result_summary, ok, duration_ms, created_at };
+    // fallback lama: { event_type, payload }
+    const args = isRecord(step.args_json) ? step.args_json : undefined
+    const payload = args
+      ? { ...(isRecord(step.payload) ? step.payload : {}), ...args }
+      : isRecord(step.payload)
+        ? step.payload
+        : {}
+    const argsEvent = args && typeof args.event === 'string' ? args.event : undefined
+    const eventType = String(step.event_type ?? argsEvent ?? '')
+
+    if (typeof step.result_summary === 'string' && step.result_summary) {
+      steps.push({
+        tool: String(argsEvent ?? step.tool ?? 'Langkah agen'),
+        detail: step.result_summary,
+        duration: typeof step.duration_ms === 'number' ? `${step.duration_ms} ms` : '—',
+        done: step.ok !== false,
+      })
+      return
+    }
 
     if (eventType === 'snapshot.frozen' && typeof payload.snapshot_id === 'string') {
       snapshotId = payload.snapshot_id
@@ -157,10 +175,15 @@ function mapRun(value: AgentRunOut): AgentRun {
   return {
     id: String(raw.id ?? ''),
     goal: String(raw.goal ?? ''),
-    trigger: raw.trigger === 'scheduled' ? 'scheduled' : raw.trigger === 'simulation' ? 'simulation' : 'manual',
+    trigger: raw.trigger === 'schedule' || raw.trigger === 'scheduled' ? 'scheduled' : raw.trigger === 'simulation' ? 'simulation' : 'manual',
     status: mapStatus(String(raw.status ?? '')),
     startedAt: String(raw.created_at ?? raw.startedAt ?? ''),
-    finishedAt: typeof raw.completed_at === 'string' ? raw.completed_at : undefined,
+    finishedAt:
+      typeof raw.completed_at === 'string'
+        ? raw.completed_at
+        : typeof raw.finished_at === 'string'
+          ? raw.finished_at
+          : undefined,
     steps,
     snapshotId,
     divisions: divisions.size ? Array.from(divisions.values()) : undefined,
@@ -169,6 +192,11 @@ function mapRun(value: AgentRunOut): AgentRun {
     auditClosedAt: auditClosedAt ?? (typeof raw.audit_closed_at === 'string' ? raw.audit_closed_at : undefined),
     telegram,
     summary: typeof raw.summary === 'string' ? raw.summary : undefined,
+    completionReason:
+      raw.completion_reason === 'all_done' || raw.completion_reason === 'expired' || raw.completion_reason === 'closed_by_manager'
+        ? raw.completion_reason
+        : undefined,
+    startedBy: typeof raw.started_by === 'string' ? raw.started_by : undefined,
   }
 }
 
@@ -205,12 +233,16 @@ export async function getAuditLogs(filters: {
     if ('timestamp' in value) return value as unknown as AuditLog
     return {
       id: String(value.id ?? ''),
-      actor: String(value.actor ?? '—'),
+      actor: String(value.actor_name ?? value.actor ?? value.actor_id ?? value.actor_role ?? '—'),
       action: String(value.action ?? ''),
       entity: String(value.entity ?? value.entity_type ?? ''),
       entityId: String(value.entity_id ?? ''),
       timestamp: String(value.created_at ?? ''),
-      detail: isRecord(value.details) ? JSON.stringify(value.details) : isRecord(value.meta_json) ? JSON.stringify(value.meta_json) : String(value.details ?? ''),
+      detail: isRecord(value.details)
+        ? JSON.stringify(value.details)
+        : isRecord(value.meta_json)
+          ? JSON.stringify(value.meta_json)
+          : String(value.details ?? ''),
     }
   })
 }

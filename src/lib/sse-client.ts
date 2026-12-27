@@ -1,4 +1,5 @@
 import { fetchEventSource } from '@microsoft/fetch-event-source'
+import { DEFAULT_API_BASE_URL } from '../services/jagarak/http'
 import { useAuthStore } from '../stores/auth-store'
 import type {
   AgentEvent,
@@ -14,7 +15,7 @@ import type {
   TelegramDelivery,
 } from '../types/agent'
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
 
 const DIVISION_STATUSES: DivisionStatus[] = ['pending', 'running', 'done', 'failed']
 const TASK_STATUSES: FieldTaskStatus[] = ['open', 'done', 'expired', 'cancelled', 'pending', 'in_progress']
@@ -322,7 +323,12 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
               : typeof data.finding_count === 'number'
                 ? data.finding_count
                 : undefined,
-        finishedAt: typeof data.finished_at === 'string' ? data.finished_at : undefined,
+        finishedAt:
+          typeof data.finished_at === 'string'
+            ? data.finished_at
+            : typeof data.ts === 'string'
+              ? data.ts
+              : undefined,
       }
     case 'step.started':
       return {
@@ -377,6 +383,48 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
           : undefined,
       }
     // waiting_approval (status run menunggu keputusan)
+    // v2 lifecycle events
+    case 'run.planning':
+    case 'run.synthesizing':
+      return {
+        type: 'run.started',
+        runId,
+        goal: String(data.goal ?? ''),
+        snapshotId: typeof data.snapshot_id === 'string' ? data.snapshot_id : undefined,
+      }
+    case 'run.waiting_approval':
+      return {
+        type: 'waiting_approval',
+        runId,
+        approvalId: typeof data.approval_id === 'string' ? data.approval_id : undefined,
+        title: typeof data.title === 'string' ? data.title : typeof data.message === 'string' ? data.message : undefined,
+        count:
+          typeof data.count === 'number'
+            ? data.count
+            : typeof data.pending_approvals === 'number'
+              ? data.pending_approvals
+              : undefined,
+      }
+    // v2: approval.created (satu usulan baru menunggu keputusan)
+    case 'approval.created':
+      return {
+        type: 'approval.created',
+        runId,
+        approvalId: String(data.approval_id ?? data.id ?? ''),
+        detail: String(data.title ?? data.action_type ?? data.message ?? 'Usulan menunggu persetujuan'),
+      }
+    // v2: run.resuming (keputusan diproses → run kembali executing)
+    case 'run.resuming':
+    case 'run.resumed':
+      return {
+        type: 'run.resumed',
+        runId,
+        approvalId: String(data.approval_id ?? data.approvalId ?? ''),
+        decision: String(data.decision ?? 'approved'),
+      }
+    // step.created adalah timeline internal (args_json) — tidak mengubah status divisi.
+    case 'step.created':
+      return null
     case 'waiting_approval':
       return {
         type: 'waiting_approval',
@@ -399,7 +447,7 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
         approvalId: String(data.approval_id ?? data.approvalId ?? ''),
         decision: String(data.decision ?? ''),
       }
-    // Event SSE backend (dokumen 5.2): run.executing (jumlah tugas)
+    // v2: run.executing (jumlah tugas lapangan yang dibuat)
     case 'run.executing': {
       const raw = Array.isArray(data.tasks) ? data.tasks : Array.isArray(data.field_tasks) ? data.field_tasks : []
       return {
@@ -425,6 +473,12 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
           .map((item: unknown, index: number) => toFieldTask(item, index))
           .filter((item: FieldTask | null): item is FieldTask => Boolean(item)),
       }
+    }
+    // v2: field_task.created (satu tugas lapangan dibuat)
+    case 'field_task.created': {
+      const task = toFieldTask(data.task ?? data, 0)
+      if (!task) return null
+      return { type: 'field_task.updated', runId, task }
     }
     case 'field_task.updated': {
       const task = toFieldTask(data.task ?? data, 0)
@@ -459,13 +513,16 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
       }
     case 'notification':
       return { type: 'notification', title: String(data.title ?? ''), message: String(data.message ?? '') }
-    case 'run.completed':
-      return {
-        type: 'run.completed',
-        runId,
-        summary: typeof data.summary === 'string' ? data.summary : undefined,
-        completionReason: toCompletionReason(data.completion_reason ?? data.completionReason),
+    // v2: run.completed bisa berarti run selesai normal ATAU ditutup manual oleh manajer
+    // (completion_reason=closed_by_manager, ringkasan "Run ditutup manual oleh …").
+    case 'run.completed': {
+      const completionReason = toCompletionReason(data.completion_reason ?? data.completionReason)
+      const summary = typeof data.summary === 'string' ? data.summary : undefined
+      if (completionReason === 'closed_by_manager') {
+        return { type: 'run.closed', runId, completionReason, summary }
       }
+      return { type: 'run.completed', runId, summary, completionReason }
+    }
     case 'run.failed':
       return { type: 'run.failed', runId, message: String(data.message ?? data.error ?? 'Run agen gagal.') }
     case 'run.cancelled':
@@ -480,26 +537,56 @@ const TERMINAL_EVENTS = new Set(['run.completed', 'run.failed', 'run.cancelled']
 /**
  * Stream SSE /agent/runs/:id/stream.
  * - Menyertakan Bearer JWT.
- * - Reconnect otomatis (backoff) jika koneksi putus sebelum event terminal.
+ * - onConnected dipanggil saat koneksi stream pertama kali terbuka (200 + text/event-stream).
+ * - Reconnect otomatis (backoff) jika koneksi putus sebelum event terminal; setelah 3x gagal
+ *   menyerah dan memanggil onDisconnect dengan pesan "periksa koneksi backend".
  */
 export async function connectAgentStream(
   runId: string,
   onEvent: (event: AgentEvent) => void,
   signal: AbortSignal,
   onDisconnect?: (message: string) => void,
+  onConnected?: () => void,
 ): Promise<void> {
   const headers: Record<string, string> = { Accept: 'text/event-stream' }
   const token = useAuthStore.getState().session?.token
   if (token) headers.Authorization = `Bearer ${token}`
 
   let terminal = false
+  let connected = false
   // Jika server tidak bisa dihubungi (mis. belum deploy), jangan terus reconnect tanpa kabar.
   let failures = 0
-  await fetchEventSource(`${apiBaseUrl.replace(/\/$/, '')}/agent/runs/${encodeURIComponent(runId)}/stream`, {
+  const streamUrl = `${apiBaseUrl.replace(/\/$/, '')}/agent/runs/${encodeURIComponent(runId)}/stream`
+
+  await fetchEventSource(streamUrl, {
     method: 'GET',
     headers,
     signal,
     openWhenHidden: true,
+    async onopen(response) {
+      if (response.ok) {
+        connected = true
+        failures = 0
+        onConnected?.()
+        return
+      }
+      if (response.status === 401) {
+        useAuthStore.getState().clearSession()
+        onDisconnect?.('Sesi berakhir. Silakan masuk kembali.')
+        throw new Error('unauthorized')
+      }
+      let detail = response.statusText
+      try {
+        const body = (await response.clone().json()) as Record<string, unknown>
+        const nested = body?.error as Record<string, unknown> | undefined
+        if (typeof nested?.message === 'string') detail = nested.message
+        else if (typeof body?.detail === 'string') detail = body.detail
+      } catch {
+        // abaikan
+      }
+      onDisconnect?.(`Gagal membuka stream (${response.status}): ${detail || 'cek koneksi backend'}`)
+      throw new Error('stream_rejected')
+    },
     onmessage(message) {
       if (!message.data) return
       const eventType = message.event || 'message'
@@ -516,12 +603,16 @@ export async function connectAgentStream(
     },
     onerror(error) {
       if (signal.aborted) return
+      // Error dari onopen (status ditolak / unauthorized) jangan diretry.
+      if (error instanceof Error && (error.message === 'stream_rejected' || error.message === 'unauthorized')) {
+        throw error
+      }
       failures += 1
       if (failures >= 3) {
         onDisconnect?.(
-          error instanceof Error && error.message
-            ? `Stream SSE terputus: ${error.message}`
-            : 'Stream SSE terputus. Pastikan backend berjalan.',
+          connected
+            ? 'Koneksi stream ke backend terputus. Periksa koneksi lalu muat ulang data.'
+            : 'Tidak dapat terhubung ke backend JagaRak untuk stream agen. Periksa koneksi & pastikan backend berjalan.',
         )
         throw new Error('stream_unreachable')
       }

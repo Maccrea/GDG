@@ -1,4 +1,4 @@
-import { authService, type BackendUser } from '../../services/jagarak'
+import { authService, type BackendUser, type HealthResponse } from '../../services/jagarak'
 import type { UserProfile } from '../../types/models'
 
 export type LoginPayload = { email: string; password: string }
@@ -14,8 +14,12 @@ function mapUser(user: BackendUser): UserProfile {
   }
 }
 
-export function checkHealth() {
-  return authService.health()
+/**
+ * Cek koneksi backend: GET /api/v1/health (fallback GET /health).
+ * Dipakai di halaman login dan status koneksi global.
+ */
+export function checkHealth(): Promise<HealthResponse> {
+  return authService.checkConnection()
 }
 
 export async function login(payload: LoginPayload): Promise<SessionResponse> {

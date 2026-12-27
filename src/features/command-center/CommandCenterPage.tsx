@@ -4,7 +4,7 @@ import { useNavigate, useOutletContext } from 'react-router'
 import { Check, CircleCheck, Clock, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { getDashboardSummary } from './api'
-import { getInventory } from '../inventory/api'
+import { getAllInventory } from '../inventory/api'
 import { useAuthStore } from '../../stores/auth-store'
 import { useUiStore } from '../../stores/ui-store'
 import { canDo, DIVISION_OWNER, ROLE_LABEL } from '../../lib/permission'
@@ -13,6 +13,7 @@ import type { DivisionKey, FieldTask } from '../../types/agent'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { TeamAvatars } from './components/TeamAvatars'
+import { BranchHeatmap } from './components/BranchHeatmap'
 
 type StockStatus = 'stockout' | 'critical' | 'low' | 'ok' | 'overstock'
 type ActivityTone = 'done' | 'waiting' | 'active' | 'pending'
@@ -211,15 +212,20 @@ export function CommandCenterPage() {
   const user = useAuthStore((s) => s.user)
   const agent = useOutletContext<AgentController>()
   const [goal, setGoal] = useState(DEFAULT_GOAL)
+  const setSearch = useUiStore((s) => s.setSearch)
   const summaryQuery = useQuery({ queryKey: ['dashboard'], queryFn: getDashboardSummary })
-  const inventoryQuery = useQuery({ queryKey: ['inventory', branch], queryFn: () => getInventory() })
+  const inventoryQuery = useQuery({ queryKey: ['inventory', branch], queryFn: () => getAllInventory() })
+  const inventoryItems = useMemo(() => inventoryQuery.data?.data ?? [], [inventoryQuery.data?.data])
+  const handleHeatmapJump = (status?: StockStatus | 'all', product?: string) => {
+    if (product) setSearch(product)
+    else if (status && status !== 'all') setSearch(STATUS_LABEL[status])
+    navigate('/inventory')
+  }
 
   const pendingCount = summaryQuery.data?.pendingApprovals ?? 0
   const searchLower = search.trim().toLowerCase()
   const stockCells = useMemo(() => normalizeInventory(inventoryQuery.data?.data), [inventoryQuery.data?.data])
   const branchNames = useMemo(() => Array.from(new Set(stockCells.map((c) => c.branch))), [stockCells])
-  const skuColumns = useMemo(() => Array.from(new Map(stockCells.map((c) => [c.skuShort, c.skuFull] as const)).entries()).map(([short, full]) => ({ short, full })), [stockCells])
-  const cellLookup = useMemo(() => new Map(stockCells.map((c) => [`${c.branch}::${c.skuShort}`, c] as const)), [stockCells])
   const statusCounts = useMemo(() => stockCells.reduce((acc, c) => {
     if (c.status === 'stockout' || c.status === 'critical' || c.status === 'low') acc[c.status] += 1
     return acc
@@ -258,7 +264,6 @@ export function CommandCenterPage() {
   const canCompleteTask = canDo(user?.role, 'field_task:complete')
   const roleLabel = user?.role ? ROLE_LABEL[user.role] : ''
   const handleAnalyze = () => void agent.startRun(goal.trim() || DEFAULT_GOAL, 'simulation')
-  const handleCellClick = (c: StockCell) => toast.info(`${c.skuFull} · ${c.branch}: stok ${c.qty} (ROP ${c.rop}, cukup ±${c.daysLeft} hari) — ${STATUS_LABEL[c.status]}.`)
 
   const handleStartClick = () => {
     if (!canStartRun) {
@@ -481,35 +486,13 @@ export function CommandCenterPage() {
         {inventoryQuery.isLoading ? <><TableSkeleton rows={4} /><TableSkeleton rows={4} /></> : (
           <>
             <section className="cc-card cc-heatmap-card">
-              <div className="cc-card-head">
-                <h2>Peta stok cabang</h2>
-                <p>Tiap kotak adalah jumlah stok satu produk. Klik untuk melihat hitungannya.</p>
-              </div>
-              <div className="cc-summary-pills">
-                <span className="cc-chip tone-stockout">{statusCounts.stockout} habis</span>
-                <span className="cc-chip tone-critical">{statusCounts.critical} hampir habis</span>
-                <span className="cc-chip tone-low">{statusCounts.low} mulai menipis</span>
-              </div>
-              <div className="cc-heatmap-scroll">
-                <div className="cc-heatmap" style={{ gridTemplateColumns: `76px repeat(${skuColumns.length}, minmax(44px, 1fr))` }}>
-                  <span className="cc-heatmap-corner" aria-hidden="true" />
-                  {skuColumns.map((col) => <span className="cc-col-label" key={col.short} title={col.full}>{col.short}</span>)}
-                  {(branchNames.length > 0 ? branchNames : BRANCH_LIST).map((bName) => (
-                    <div className="cc-heatmap-row" key={bName}>
-                      <span className="cc-row-label">{bName}</span>
-                      {skuColumns.map((col) => {
-                        const cell = cellLookup.get(`${bName}::${col.short}`)
-                        if (!cell) return <span className="cc-tile is-empty" key={`${bName}-${col.short}`}>-</span>
-                        return (
-                          <button type="button" key={cell.key} onClick={() => handleCellClick(cell)}
-                            className={`cc-tile tone-${cell.status} ${matchesCell(cell, branch, searchLower) ? '' : 'is-dimmed'}`}
-                            title={`${cell.skuFull} · ${cell.branch} (${STATUS_LABEL[cell.status]})`}>{cell.qty}</button>
-                        )
-                      })}
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <BranchHeatmap
+                branch={branch}
+                items={inventoryItems}
+                branchOrder={[...BRANCH_LIST, ...branchNames]}
+                branchHealth={summaryQuery.data?.branchHealth ?? []}
+                onViewInventory={handleHeatmapJump}
+              />
             </section>
 
             <section className="cc-card cc-action-card">

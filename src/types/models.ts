@@ -116,6 +116,7 @@ export type StockTransfer = {
   backendId?: string
   fromBranch: string
   toBranch: string
+  toBranchId?: string | null
   status: TransferStatus
   items: Array<{
     productId?: string
@@ -125,7 +126,9 @@ export type StockTransfer = {
     received?: number
   }>
   expectedAt?: string
+  createdAt?: string
 }
+
 export type DashboardSummary = {
   stockout: number
   low: number

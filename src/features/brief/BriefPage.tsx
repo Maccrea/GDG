@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Send, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState } from '../../components/shared/EmptyState'
+import { FilterDropdown } from '../../components/shared/FilterDropdown'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { getRuns } from '../runs-history/api'
 import { getBriefByRun, getBriefItem, sendBriefSummary } from './api'
@@ -130,23 +131,23 @@ export function BriefPage() {
           </p>
         </div>
         <div className="brief-actions">
-          <label aria-label="Pilih run">
-            <select
-              className="brief-select"
-              value={effectiveRunId ?? ''}
-              onChange={(event) => {
-                setSelectedRunId(event.target.value || null)
-                setOpenItemId(null)
-              }}
-            >
-              {runs.length === 0 && <option value="">Belum ada run</option>}
-              {runs.map((run) => (
-                <option key={run.id} value={run.id}>
-                  {run.goal.slice(0, 48) || run.id} · {run.status}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FilterDropdown
+            value={effectiveRunId ?? ''}
+            options={
+              runs.length === 0
+                ? [{ value: '', label: 'Belum ada run' }]
+                : runs.map((run) => ({
+                    value: run.id,
+                    label: `${run.goal.slice(0, 48) || run.id} · ${run.status}`,
+                  }))
+            }
+            onChange={(runId) => {
+              setSelectedRunId(runId || null)
+              setOpenItemId(null)
+            }}
+            ariaLabel="Pilih run"
+            variant="brief"
+          />
           {canSendTelegram && effectiveRunId && (
             <button
               type="button"

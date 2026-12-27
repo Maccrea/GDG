@@ -1,5 +1,3 @@
-/* Layout shell. Semua gaya topbar (light + dark, ukuran, spacing) ada di topbar.css
-   supaya satu sumber kebenaran; file ini tidak boleh menimpa .topbar / .top-search / .icon-button. */
 .main-column { flex: 1; min-width: 0; }
 .topbar {
   backdrop-filter: blur(14px);

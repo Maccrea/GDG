@@ -17,7 +17,17 @@ function toNum(value: unknown): number | undefined {
 function toStrArray(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined
   return value
-    .map((entry) => (typeof entry === 'string' ? entry : isRecord(entry) ? JSON.stringify(entry) : ''))
+    .map((entry) => {
+      if (typeof entry === 'string') return entry
+      if (isRecord(entry)) {
+        // v2 evidence_json: { tool, summary }
+        const tool = typeof entry.tool === 'string' ? entry.tool : ''
+        const summary = typeof entry.summary === 'string' ? entry.summary : typeof entry.detail === 'string' ? entry.detail : ''
+        if (tool && summary) return `${tool}: ${summary}`
+        return tool || summary || JSON.stringify(entry)
+      }
+      return ''
+    })
     .filter(Boolean)
 }
 
@@ -37,12 +47,23 @@ export type BriefPlanView = {
 
 export function readBriefPlan(raw: unknown): BriefPlanView {
   const rec = isRecord(raw) ? raw : {}
-  const actionType = (toStr(rec.action_type) ?? toStr(rec.type) ?? toStr(rec.kind) ?? '').toLowerCase()
+  const actionType = (
+    toStr(rec.action_type) ??
+    toStr(rec.type) ??
+    toStr(rec.kind) ??
+    toStr(rec.strategy) ?? // v2 brief plan_json: { strategy: purchase_order|stock_transfer|fill_shelf, needed_qty }
+    ''
+  ).toLowerCase()
   const fromName = toStr(rec.from_location_name) ?? toStr(rec.from_name) ?? toStr(rec.source_location_name)
   const toName =
     toStr(rec.to_location_name) ?? toStr(rec.to_name) ?? toStr(rec.destination_name) ?? toStr(rec.branch_name)
   const supplierName = toStr(rec.supplier_name) ?? toStr(rec.supplier)
-  const qty = toNum(rec.qty) ?? toNum(rec.quantity) ?? toNum(rec.qty_recommended) ?? toNum(rec.recommended_qty)
+  const qty =
+    toNum(rec.qty) ??
+    toNum(rec.quantity) ??
+    toNum(rec.needed_qty) ?? // v2
+    toNum(rec.qty_recommended) ??
+    toNum(rec.recommended_qty)
   const cost = toNum(rec.total) ?? toNum(rec.estimated_cost) ?? toNum(rec.total_amount)
   const leadTimeDays = toNum(rec.lead_time_days)
   const note = toStr(rec.note) ?? toStr(rec.reason)
@@ -70,7 +91,7 @@ export function readBriefPlan(raw: unknown): BriefPlanView {
       raw: rec,
     }
   }
-  if (actionType.includes('shelf') || actionType.includes('replenish')) {
+  if (actionType.includes('shelf') || actionType.includes('replenish') || actionType.includes('fill')) {
     return {
       kind: 'shelf',
       label: 'Isi ulang rak',
@@ -119,14 +140,20 @@ export function mapBriefItem(raw: unknown): BriefItem | null {
   }
 }
 
+function flattenByCategory(byCategory: unknown): unknown[] {
+  if (!isRecord(byCategory)) return []
+  return Object.values(byCategory).flatMap((group) => (Array.isArray(group) ? group : []))
+}
+
 export function mapBriefResponse(value: unknown, runId: string): RunBrief {
   const outer = isRecord(value) ? value : {}
   const data = isRecord(outer.data) ? outer.data : outer
-  const rawItems = Array.isArray(data.items) ? data.items : []
+  // v2: item brief dikelompokkan per kategori di `by_category`; fallback lama: `items`
+  const rawItems = Array.isArray(data.items) ? data.items : flattenByCategory(data.by_category)
   const items = rawItems
     .map(mapBriefItem)
     .filter((item): item is BriefItem => item !== null)
-  const rawConflicts = Array.isArray(data.conflicts) ? data.conflicts : []
+  const rawConflicts = Array.isArray(data.conflicts) ? data.conflicts : items.filter((item) => item.conflict)
   const conflicts: ConflictItem[] = rawConflicts.filter(isRecord).map((entry, index) => ({
     id: String(entry.id ?? `${runId}-conflict-${index}`),
     divisions: [],
@@ -145,7 +172,11 @@ export function mapBriefResponse(value: unknown, runId: string): RunBrief {
     id: toStr(data.id) ?? toStr(data.brief_id) ?? runId,
     runId: toStr(data.run_id) ?? runId,
     title: toStr(data.title) ?? 'Brief Manager',
-    summary: toStr(data.summary) ?? '',
+    summary:
+      toStr(data.summary) ??
+      (toNum(data.total_items) !== undefined
+        ? `${data.total_items} item usulan${toNum(data.conflicts_count) ? ` · ${data.conflicts_count} konflik` : ''}${toStr(data.snapshot_id) ? ` · snapshot ${toStr(data.snapshot_id)}` : ''}`
+        : ''),
     conflicts,
     items,
     recommendations: toStrArray(data.recommendations),

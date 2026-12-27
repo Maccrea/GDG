@@ -5,12 +5,24 @@ import { ApiError, type ApiErrorBody } from '../../types/api'
 /**
  * HTTP client tunggal untuk seluruh service JagaRak.
  * - Mode dummy (VITE_USE_MOCK=true): diteruskan ke mock adapter yang membaca src/mocks/data.json.
- * - Mode nyata: fetch ke VITE_API_BASE_URL (default /api/v1) dengan Bearer JWT.
+ * - Mode nyata: fetch ke VITE_API_BASE_URL dengan Bearer JWT.
  *
- * Saat backend siap, cukup set VITE_USE_MOCK=false — tidak ada perubahan di service/feature.
+ * Default (tanpa env): langsung ke backend produksi JagaRak v2 + mode nyata,
+ * sehingga `npm run dev` selalu terhubung ke API asli tanpa perlu setup env.
  */
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
-const useMock = import.meta.env.VITE_USE_MOCK === 'true'
+export const DEFAULT_API_BASE_URL = 'https://gdg-kappa-nine.vercel.app/api/v1'
+export const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
+export const useMock = import.meta.env.VITE_USE_MOCK === 'true'
+
+/**
+ * Error jaringan (server mati / tidak bisa dihubungi / timeout).
+ * Dibedakan dari ApiError agar UI bisa menampilkan status "Backend tidak terhubung".
+ */
+export class NetworkError extends ApiError {
+  constructor(message = 'Tidak dapat terhubung ke server JagaRak. Periksa koneksi & pastikan backend berjalan.') {
+    super(message, 0, 'network_error')
+  }
+}
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -23,6 +35,8 @@ export type HttpOptions = {
   root?: boolean
   /** true → jangan kirim Bearer JWT (mis. login). */
   skipAuth?: boolean
+  /** timeout request (ms). Default 15 detik; health check lebih cepat. */
+  timeoutMs?: number
 }
 
 export async function http<T>(path: string, options: HttpOptions = {}): Promise<T> {
@@ -39,16 +53,45 @@ export async function http<T>(path: string, options: HttpOptions = {}): Promise<
   Object.entries(options.headers ?? {}).forEach(([key, value]) => headers.set(key, value))
   const rootBaseUrl = apiBaseUrl.replace(/\/api\/v1\/?$/, '')
   const requestBaseUrl = options.root ? rootBaseUrl : apiBaseUrl.replace(/\/$/, '')
-  const response = await fetch(`${requestBaseUrl}${path}`, {
-    method,
-    headers,
-    signal: options.signal,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  })
+  // Timeout agar request tidak menggantung selamanya saat backend mati.
+  const timeoutMs = options.timeoutMs ?? 15_000
+  const controller = new AbortController()
+  const onExternalAbort = () => controller.abort()
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort()
+    else options.signal.addEventListener('abort', onExternalAbort, { once: true })
+  }
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  let response: Response
+  try {
+    response = await fetch(`${requestBaseUrl}${path}`, {
+      method,
+      headers,
+      signal: controller.signal,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError' && options.signal?.aborted) throw error
+    throw new NetworkError()
+  } finally {
+    clearTimeout(timer)
+    options.signal?.removeEventListener('abort', onExternalAbort)
+  }
 
   if (response.status === 401) {
-    useAuthStore.getState().clearSession()
-    throw new ApiError('Sesi berakhir. Silakan masuk kembali.', 401, 'unauthorized')
+    // Login dengan kredensial salah juga 401 — jangan hapus sesi saat skipAuth.
+    if (!options.skipAuth) useAuthStore.getState().clearSession()
+    let loginMessage = 'Sesi berakhir. Silakan masuk kembali.'
+    if (options.skipAuth) {
+      try {
+        const body = JSON.parse(await response.clone().text()) as Record<string, unknown>
+        const detail = body?.detail ?? body?.message
+        if (typeof detail === 'string' && detail) loginMessage = detail
+      } catch {
+        // abaikan
+      }
+    }
+    throw new ApiError(loginMessage, 401, 'unauthorized')
   }
   if (response.status === 403) {
     // Spesifikasi 2.2: penolakan FORBIDDEN ditampilkan sebagai toast error, TIDAK redirect ke login.

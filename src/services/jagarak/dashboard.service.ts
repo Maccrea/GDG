@@ -20,10 +20,11 @@ export type DashboardSummaryOut = {
   ok_count: number
   pending_approvals: number
   open_pos: number
+  branch_filter?: string | null
   branch_health: BranchHealth[]
 }
 
-/** 4.1: GET /dashboard/summary (Semua; store_staff difilter cabang di backend) */
+/** GET /dashboard/summary (Semua; store_staff difilter cabang di backend) */
 export function getDashboardSummary() {
   return http<DashboardSummaryOut>('/dashboard/summary')
 }

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState } from '../../components/shared/EmptyState'
+import { FilterDropdown } from '../../components/shared/FilterDropdown'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { formatWibDate } from '../../lib/format'
-import { useUiStore } from '../../stores/ui-store'
-import { useAuthStore } from '../../stores/auth-store'
 import { canDo } from '../../lib/permission'
+import { useAuthStore } from '../../stores/auth-store'
+import { useUiStore } from '../../stores/ui-store'
 import type { StockTransfer } from '../../types/models'
 import { dispatchTransfer, getTransfers, receiveTransfer } from './api'
 import { ReceiveTransferDialog } from './components/ReceiveTransferDialog'
@@ -24,17 +25,47 @@ import './transfers.css'
 
 type StatusFilter = 'all' | TransferStatusKey
 
+// Aman dipakai sebelum types/models.ts & api.ts menambahkan createdAt / toBranchId
+type StockTransferRow = StockTransfer & {
+  createdAt?: string
+  toBranchId?: string | null
+}
+
+function formatTransferRef(rawId: string): string {
+  if (/^tr-\d+$/i.test(rawId)) return rawId.toUpperCase()
+  const compact = rawId.replace(/-/g, '').slice(0, 6).toUpperCase()
+  return `TR-${compact}`
+}
+
+function getShortBranch(locationName?: string | null): string {
+  if (!locationName) return '—'
+  return locationName.split(' - ')[0].trim()
+}
+
+function matchesBranchFilter(value: string | undefined, selectedBranch: string): boolean {
+  if (selectedBranch === 'Semua cabang') return true
+  if (!value) return false
+  return value === selectedBranch || value.startsWith(`${selectedBranch} - `)
+}
+
 export function TransfersPage() {
   const queryClient = useQueryClient()
   const storeBranch = useUiStore((state) => state.branch)
   const search = useUiStore((state) => state.search)
-  const role = useAuthStore((state) => state.user?.role)
+  const user = useAuthStore((state) => state.user)
+  const role = user?.role
+  const userBranchId =
+    (user as { branchId?: string | null; branch_id?: string | null } | null)?.branchId ??
+    (user as { branchId?: string | null; branch_id?: string | null } | null)?.branch_id ??
+    null
+
   const canReceiveTransfer = canDo(role, 'transfer:receive')
   const canDispatchTransfer = canDo(role, 'transfer:dispatch')
 
   const [branchFilter, setBranchFilter] = useState(storeBranch)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
-  const [selected, setSelected] = useState<StockTransfer | null>(null)
+  const [selected, setSelected] = useState<StockTransferRow | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
 
   useEffect(() => {
     setBranchFilter(storeBranch)
@@ -45,7 +76,7 @@ export function TransfersPage() {
   const mutation = useMutation({
     mutationFn: (id: string) => receiveTransfer(id),
     onSuccess: async (_result, id) => {
-      toast.success(`Penerimaan transfer ${id} dicatat.`)
+      toast.success(`Penerimaan transfer ${formatTransferRef(id)} dicatat.`)
       setSelected(null)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['transfers'] }),
@@ -61,7 +92,7 @@ export function TransfersPage() {
   const dispatchMutation = useMutation({
     mutationFn: (id: string) => dispatchTransfer(id),
     onSuccess: async (_result, id) => {
-      toast.success(`Transfer ${id} dikirim (dalam perjalanan).`)
+      toast.success(`Transfer ${formatTransferRef(id)} dikirim (dalam perjalanan).`)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['transfers'] }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
@@ -74,34 +105,29 @@ export function TransfersPage() {
       toast.error(error instanceof Error ? error.message : 'Pengiriman transfer gagal.'),
   })
 
-  const allRows = useMemo(() => query.data ?? [], [query.data])
+  const allRows = useMemo(() => (query.data ?? []) as StockTransferRow[], [query.data])
   const keyword = search.trim().toLowerCase()
 
-  const branches = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          allRows
-            .flatMap((row) => [row.toBranch, row.fromBranch])
-            .filter(Boolean),
-        ),
-      ).sort((a, b) => a.localeCompare(b, 'id')),
-    [allRows],
-  )
+  const branches = useMemo(() => {
+    const names = allRows
+      .flatMap((row) => [getShortBranch(row.toBranch), getShortBranch(row.fromBranch)])
+      .filter((name) => name && name !== '—' && name.toLowerCase() !== 'gudang pusat')
+    return Array.from(new Set(names)).sort((a, b) => a.localeCompare(b, 'id'))
+  }, [allRows])
 
   const branchAndSearchRows = useMemo(
     () =>
       allRows
         .filter(
           (row) =>
-            branchFilter === 'Semua cabang' ||
-            row.toBranch === branchFilter ||
-            row.fromBranch === branchFilter,
+            matchesBranchFilter(row.toBranch, branchFilter) ||
+            matchesBranchFilter(row.fromBranch, branchFilter),
         )
         .filter((row) => {
           if (!keyword) return true
+          const shortRef = formatTransferRef(row.id)
           const itemsText = row.items.map((item) => `${item.product} ${item.sku}`).join(' ')
-          return `${row.id} ${row.fromBranch} ${row.toBranch} ${row.status} ${itemsText}`
+          return `${row.id} ${shortRef} ${row.fromBranch} ${row.toBranch} ${row.status} ${itemsText}`
             .toLowerCase()
             .includes(keyword)
         }),
@@ -131,7 +157,7 @@ export function TransfersPage() {
         : branchAndSearchRows.filter(
             (row) => normalizeTransferStatus(row.status) === statusFilter,
           )
-    return sortTransfers(filtered)
+    return sortTransfers(filtered) as StockTransferRow[]
   }, [branchAndSearchRows, statusFilter])
 
   const availableStatuses = TRANSFER_STATUS_ORDER.filter((key) => statusCounts[key] > 0)
@@ -139,9 +165,23 @@ export function TransfersPage() {
     () => rows.reduce((sum, row) => sum + getTransferTotalUnits(row), 0),
     [rows],
   )
+  const hasAnyEta = useMemo(() => rows.some((row) => Boolean(row.expectedAt)), [rows])
 
   const toggleStatus = (key: TransferStatusKey) => {
     setStatusFilter((prev) => (prev === key ? 'all' : key))
+  }
+
+  async function handleCopyId(id: string) {
+    try {
+      await navigator.clipboard.writeText(id)
+      setCopiedId(id)
+      toast.success(`ID disalin: ${formatTransferRef(id)}`)
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === id ? null : current))
+      }, 1500)
+    } catch {
+      toast.error('Gagal menyalin ID transfer.')
+    }
   }
 
   return (
@@ -150,7 +190,10 @@ export function TransfersPage() {
         <div className="trf-head">
           <div>
             <h2>Transfer gudang ke cabang</h2>
-            <p>Staf Gudang mengirim transfer; Staf Toko mengonfirmasi barang tiba sehingga stok cabang bertambah.</p>
+            <p>
+              Staf Gudang mengirim transfer; Staf Toko cabang tujuan mengonfirmasi barang tiba
+              sehingga stok cabang bertambah.
+            </p>
           </div>
           {!query.isLoading && !query.isError && rows.length > 0 && (
             <span className="trf-summary-badge">
@@ -159,7 +202,6 @@ export function TransfersPage() {
           )}
         </div>
 
-        {/* Bar proporsi status — setara Inventory & Pengadaan */}
         {!query.isLoading && !query.isError && branchAndSearchRows.length > 0 && (
           <div className="trf-ratio-bar" role="group" aria-label="Proporsi status transfer">
             {availableStatuses.map((key) => {
@@ -181,7 +223,6 @@ export function TransfersPage() {
           </div>
         )}
 
-        {/* Filter pill status + dropdown cabang */}
         <div className="trf-filters" role="tablist" aria-label="Filter status transfer">
           <button
             type="button"
@@ -206,20 +247,15 @@ export function TransfersPage() {
             </button>
           ))}
 
-          <label className="trf-branch-select" aria-label="Filter cabang">
-            <select
-              value={branchFilter}
-              onChange={(event) => setBranchFilter(event.target.value)}
-            >
-              <option value="Semua cabang">Semua cabang</option>
-              {branches.map((branchName) => (
-                <option key={branchName} value={branchName}>
-                  {branchName}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
-          </label>
+          <FilterDropdown
+            value={branchFilter}
+            options={[
+              { value: 'Semua cabang', label: 'Semua cabang' },
+              ...branches.map((branchName) => ({ value: branchName, label: branchName })),
+            ]}
+            onChange={setBranchFilter}
+            ariaLabel="Filter cabang"
+          />
         </div>
 
         {query.isLoading && (
@@ -250,9 +286,9 @@ export function TransfersPage() {
                 <tr>
                   <th>Referensi</th>
                   <th>Barang</th>
-                  <th>Estimasi</th>
+                  <th>{hasAnyEta ? 'Estimasi' : 'Dibuat'}</th>
                   <th className="col-status">Status</th>
-                  <th className="col-action" aria-label="Aksi" />
+                  <th className="col-action">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -260,13 +296,39 @@ export function TransfersPage() {
                   const statusKey = normalizeTransferStatus(transfer.status)
                   const meta = TRANSFER_STATUS_META[statusKey]
                   const summary = getTransferSummary(transfer)
+                  const shortRef = formatTransferRef(transfer.id)
+                  const targetBranch = getShortBranch(transfer.toBranch)
+                  const displayDate = transfer.expectedAt ?? transfer.createdAt
+
+                  const isBranchAllowed =
+                    !userBranchId || !transfer.toBranchId || userBranchId === transfer.toBranchId
+                  const allowReceive = canReceiveTransfer && isBranchAllowed
+                  const isDispatchingThis =
+                    dispatchMutation.isPending && dispatchMutation.variables === transfer.id
 
                   return (
                     <tr key={transfer.id}>
                       <td className="trf-cell-main">
-                        <b>{transfer.id}</b>
+                        <div className="trf-ref-row">
+                          <b className="trf-ref-code" title={transfer.id}>
+                            {shortRef}
+                          </b>
+                          <button
+                            type="button"
+                            className="trf-ref-copy"
+                            title={`Salin ID lengkap (${transfer.id})`}
+                            aria-label={`Salin ID ${shortRef}`}
+                            onClick={() => void handleCopyId(transfer.id)}
+                          >
+                            {copiedId === transfer.id ? (
+                              <Check size={12} strokeWidth={2.4} />
+                            ) : (
+                              <Copy size={12} strokeWidth={2} />
+                            )}
+                          </button>
+                        </div>
                         <small>
-                          {transfer.fromBranch} ke {transfer.toBranch}
+                          {transfer.fromBranch} → {transfer.toBranch}
                         </small>
                       </td>
                       <td className="trf-cell-item">
@@ -274,43 +336,55 @@ export function TransfersPage() {
                         <small>{summary.meta}</small>
                       </td>
                       <td className="trf-cell-muted">
-                        {transfer.expectedAt ? formatWibDate(transfer.expectedAt) : '—'}
+                        {displayDate ? formatWibDate(displayDate) : '—'}
+                        {hasAnyEta && !transfer.expectedAt && transfer.createdAt && (
+                          <small className="trf-date-sub">Dibuat</small>
+                        )}
                       </td>
                       <td className="col-status">
                         <span className={`trf-pill tone-${meta.tone}`}>{meta.label}</span>
                       </td>
                       <td className="col-action">
-                        {meta.canReceive && (
-                          <button
-                            type="button"
-                            className="trf-row-btn"
-                            disabled={!canReceiveTransfer}
-                            onClick={() => {
-                              if (!canReceiveTransfer) {
-                                toast.info('Konfirmasi penerimaan transfer dilakukan Staf Toko (store_staff).')
-                                return
-                              }
-                              setSelected(transfer)
-                            }}
-                          >
-                            Konfirmasi diterima
-                          </button>
-                        )}
-                        {meta.canDispatch && (
-                          <button
-                            type="button"
-                            className="trf-row-btn"
-                            disabled={!canDispatchTransfer || dispatchMutation.isPending}
-                            onClick={() => {
-                              if (!canDispatchTransfer) {
-                                toast.info('Pengiriman transfer dilakukan Staf Gudang (warehouse_staff).')
-                                return
-                              }
-                              dispatchMutation.mutate(transfer.id)
-                            }}
-                          >
-                            Kirim transfer
-                          </button>
+                        {meta.canReceive ? (
+                          allowReceive ? (
+                            <button
+                              type="button"
+                              className="trf-row-btn"
+                              disabled={mutation.isPending}
+                              onClick={() => setSelected(transfer)}
+                            >
+                              Konfirmasi diterima
+                            </button>
+                          ) : (
+                            <span
+                              className="trf-action-hint"
+                              title={`Konfirmasi penerimaan dilakukan Staf Toko ${targetBranch}.`}
+                            >
+                              Menunggu {targetBranch}
+                            </span>
+                          )
+                        ) : meta.canDispatch ? (
+                          canDispatchTransfer ? (
+                            <button
+                              type="button"
+                              className="trf-row-btn"
+                              disabled={isDispatchingThis}
+                              onClick={() => dispatchMutation.mutate(transfer.id)}
+                            >
+                              {isDispatchingThis ? 'Mengirim…' : 'Kirim transfer'}
+                            </button>
+                          ) : (
+                            <span
+                              className="trf-action-hint"
+                              title="Pengiriman transfer dilakukan Staf Gudang (warehouse_staff)."
+                            >
+                              Menunggu Gudang
+                            </span>
+                          )
+                        ) : statusKey === 'received' ? (
+                          <span className="trf-action-hint is-done">Selesai</span>
+                        ) : (
+                          <span className="trf-action-hint">—</span>
                         )}
                       </td>
                     </tr>

@@ -16,31 +16,36 @@ export type TelegramLogOut = {
 export type TelegramSettingsOut = {
   chat_id?: string
   is_enabled?: boolean
+  bot_token_configured?: boolean
   updated_by?: string
   updated_at?: string
 }
 
-/** 4.7: GET /telegram/logs (M, P) */
+/** GET /telegram/logs (M, P) */
 export function listTelegramLogs() {
   return http<ListResponse<TelegramLogOut>>('/telegram/logs?limit=100')
 }
 
-/** 4.7: POST /telegram/logs/:id/resend (M) */
+/** POST /telegram/logs/:id/resend (M) */
 export function resendTelegramLog(id: string) {
-  return http<TelegramLogOut>(`/telegram/logs/${encodeURIComponent(id)}/resend`, { method: 'POST' })
+  return http<Partial<TelegramLogOut> & { id?: string }>(`/telegram/logs/${encodeURIComponent(id)}/resend`, {
+    method: 'POST',
+  })
 }
 
-/** 4.7: GET /telegram/settings (M) */
+/** GET /telegram/settings (M) */
 export function getTelegramSettings() {
   return http<TelegramSettingsOut>('/telegram/settings')
 }
 
-/** 4.7: PUT /telegram/settings (M) */
+/** PUT /telegram/settings (M) */
 export function updateTelegramSettings(body: { chat_id: string; is_enabled: boolean }) {
   return http<TelegramSettingsOut>('/telegram/settings', { method: 'PUT', body })
 }
 
-/** 4.7: POST /telegram/test (M) */
+/** POST /telegram/test (M) */
 export function testTelegram() {
-  return http<{ status?: string; message?: string }>('/telegram/test', { method: 'POST' })
+  return http<{ id?: string; status?: string; message?: string; error?: string | null }>('/telegram/test', {
+    method: 'POST',
+  })
 }

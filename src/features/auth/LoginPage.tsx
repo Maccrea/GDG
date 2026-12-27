@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useLocation, useNavigate } from 'react-router'
+import { Navigate, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import {
   ArrowRight,
@@ -12,6 +12,9 @@ import {
   LoaderCircle,
   Lock,
   Mail,
+  RefreshCw,
+  ShieldAlert,
+  WifiOff,
 } from 'lucide-react'
 import { checkHealth, login } from './api'
 import { useAuthStore } from '../../stores/auth-store'
@@ -108,6 +111,8 @@ const ROLES: RolePreset[] = [
   },
 ]
 
+const DEMO_PASSWORD = 'demo1234'
+
 function RoleAvatar({ item, size = 'row' }: { item: RolePreset; size?: 'hero' | 'mini' | 'row' }) {
   if (item.agentIndex === undefined) {
     return (
@@ -126,41 +131,72 @@ function RoleAvatar({ item, size = 'row' }: { item: RolePreset; size?: 'hero' | 
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const session = useAuthStore((s) => s.session)
   const setSession = useAuthStore((s) => s.setSession)
   const useMock = import.meta.env.VITE_USE_MOCK === 'true'
-  const health = useQuery({ queryKey: ['health'], queryFn: checkHealth, retry: false })
+  // Health check tidak boleh membuat halaman terlihat "macet": timeout pendek + polling saat putus.
+  const health = useQuery({
+    queryKey: ['health'],
+    queryFn: checkHealth,
+    retry: false,
+    refetchInterval: (query) => (query.state.status === 'error' ? 10_000 : 60_000),
+    staleTime: 30_000,
+  })
 
   const [selected, setSelected] = useState<RolePreset>(ROLES[0])
   const [email, setEmail] = useState(ROLES[0].email)
-  const [password, setPassword] = useState(useMock ? ROLES[0].password : '')
+  // Mode nyata: password demo tidak diisi otomatis; user cukup ketik password (akun demo sudah terisi emailnya).
+  const [password, setPassword] = useState('')
   const [manualOpen, setManualOpen] = useState(!useMock)
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [nudge, setNudge] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
 
   const destination = (location.state as { from?: string } | null)?.from ?? '/'
+
+  // Tampilkan pesan yang jelas bila user terjebak mencoba masuk saat backend tak terjangkau.
+  const offline = health.isError
+  const checking = health.isLoading
+  const statusLabel = offline
+    ? 'Backend terputus · coba lagi'
+    : checking
+      ? 'Menghubungkan…'
+      : `Terhubung ke backend${health.data?.version ? ` v${health.data.version}` : ''}`
 
   function pickRole(item: RolePreset) {
     setSelected(item)
     setEmail(item.email)
+    setError(null)
     if (useMock) setPassword(item.password)
   }
 
   async function runLogin(targetEmail: string, targetPassword: string) {
-    if (!targetEmail.trim() || !targetPassword) {
-      toast.error('Isi email & password dulu ya.')
+    const trimmedEmail = targetEmail.trim()
+    if (!trimmedEmail || !targetPassword) {
+      const message = !trimmedEmail
+        ? 'Email belum diisi.'
+        : 'Password belum diisi — untuk demo isinya demo1234.'
+      setError(message)
       setManualOpen(true)
       setNudge(true)
       window.setTimeout(() => setNudge(false), 420)
+      if (!targetPassword) passwordRef.current?.focus()
+      else emailRef.current?.focus()
       return
     }
+    setError(null)
     setBusy(true)
     try {
-      const session = await login({ email: targetEmail.trim(), password: targetPassword })
+      const session = await login({ email: trimmedEmail, password: targetPassword })
       setSession(session)
       navigate(destination, { replace: true })
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Login gagal.')
+      const message = err instanceof Error ? err.message : 'Login gagal.'
+      setError(message)
+      toast.error(message)
     } finally {
       setBusy(false)
     }
@@ -170,6 +206,27 @@ export function LoginPage() {
     e.preventDefault()
     void runLogin(email, password)
   }
+
+  // Saat autofill browser mengisi email/password, pastikan state ikut sinkron.
+  useEffect(() => {
+    const emailInput = emailRef.current
+    const passwordInput = passwordRef.current
+    if (!emailInput || !passwordInput) return
+    function sync() {
+      if (emailInput?.value) setEmail(emailInput.value)
+      if (passwordInput?.value) setPassword(passwordInput.value)
+    }
+    emailInput.addEventListener('change', sync)
+    passwordInput.addEventListener('change', sync)
+    return () => {
+      emailInput.removeEventListener('change', sync)
+      passwordInput.removeEventListener('change', sync)
+    }
+  }, [manualOpen])
+
+  // Sudah punya sesi → jangan tampilkan form login lagi, langsung masuk ke ruang kerja.
+  // (Di bawah semua hook supaya urutan hook selalu sama.)
+  if (session?.token) return <Navigate to={destination} replace />
 
   return (
     <main
@@ -187,9 +244,23 @@ export function LoginPage() {
             <span className="jr-login-mark" aria-hidden="true">J</span>
             <div>
               <strong>JagaRak</strong>
-              <span className={`jr-login-status ${health.isError ? 'is-off' : 'is-on'}`}>
-                {health.isLoading ? 'Cek server…' : health.isError ? 'Offline' : 'Terhubung'}
-              </span>
+              <button
+                type="button"
+                className={`jr-login-status ${offline ? 'is-off' : checking ? 'is-checking' : 'is-on'}`}
+                onClick={() => void health.refetch()}
+                title={
+                  offline
+                    ? 'Backend tidak terhubung — klik untuk coba lagi'
+                    : checking
+                      ? 'Memeriksa koneksi ke backend…'
+                      : 'Terhubung ke backend — klik untuk periksa ulang'
+                }
+                aria-live="polite"
+              >
+                {checking && <LoaderCircle size={11} className="jr-spin" aria-hidden="true" />}
+                {offline && <WifiOff size={11} aria-hidden="true" />}
+                {statusLabel}
+              </button>
             </div>
           </div>
 
@@ -199,6 +270,7 @@ export function LoginPage() {
               className="jr-hero-avatar-btn"
               onClick={() => void runLogin(email, password)}
               title={`Masuk sebagai ${selected.title}`}
+              aria-label={`Masuk sebagai ${selected.title}`}
             >
               <RoleAvatar item={selected} size="hero" />
             </button>
@@ -235,6 +307,7 @@ export function LoginPage() {
               className="jr-manual-btn"
               onClick={() => setManualOpen((v) => !v)}
               aria-expanded={manualOpen}
+              aria-controls="jr-login-form"
             >
               <KeyRound size={13} aria-hidden="true" />
               Manual
@@ -269,54 +342,86 @@ export function LoginPage() {
             })}
           </div>
 
-          {manualOpen && (
-            <form className="jr-manual-box" onSubmit={handleSubmit} noValidate>
-              <label className="jr-field">
-                <Mail size={15} aria-hidden="true" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="email@jagarak.id"
-                />
-              </label>
-              <label className="jr-field">
-                <Lock size={15} aria-hidden="true" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                />
+          <form id="jr-login-form" className="jr-login-form" onSubmit={handleSubmit} noValidate>
+            {manualOpen && (
+              <div className="jr-manual-box">
+                <label className="jr-field">
+                  <Mail size={15} aria-hidden="true" />
+                  <input
+                    ref={emailRef}
+                    type="email"
+                    value={email}
+                    onChange={(e) => { setEmail(e.target.value); setError(null) }}
+                    placeholder="email@jagarak.id"
+                    aria-label="Email"
+                    autoComplete="username"
+                  />
+                </label>
+                <label className="jr-field">
+                  <Lock size={15} aria-hidden="true" />
+                  <input
+                    ref={passwordRef}
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => { setPassword(e.target.value); setError(null) }}
+                    placeholder={`Password (demo: ${DEMO_PASSWORD})`}
+                    aria-label="Password"
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                  >
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </label>
                 <button
                   type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                  className="jr-fill-demo"
+                  onClick={() => {
+                    setPassword(useMock ? selected.password : DEMO_PASSWORD)
+                    setError(null)
+                    passwordRef.current?.focus()
+                  }}
                 >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  Isi password demo
                 </button>
-              </label>
-            </form>
-          )}
-
-          <button
-            type="button"
-            className="jr-submit-btn"
-            disabled={busy}
-            onClick={() => void runLogin(email, password)}
-          >
-            {busy ? (
-              <>
-                <LoaderCircle className="jr-spin" size={16} aria-hidden="true" />
-                Membuka ruang kerja…
-              </>
-            ) : (
-              <>
-                Masuk sebagai {selected.title}
-                <ArrowRight size={16} aria-hidden="true" />
-              </>
+              </div>
             )}
-          </button>
+
+            {error && (
+              <p className="jr-login-error" role="alert">
+                <ShieldAlert size={14} aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            )}
+
+            {offline && (
+              <p className="jr-login-offline" role="status">
+                <WifiOff size={14} aria-hidden="true" />
+                <span>Backend belum bisa dihubungi — login mungkin gagal sampai koneksi pulih.</span>
+                <button type="button" onClick={() => void health.refetch()} disabled={health.isFetching}>
+                  <RefreshCw size={12} className={health.isFetching ? 'jr-spin' : undefined} aria-hidden="true" />
+                  {health.isFetching ? 'Memeriksa…' : 'Coba lagi'}
+                </button>
+              </p>
+            )}
+
+            <button type="submit" className="jr-submit-btn" disabled={busy}>
+              {busy ? (
+                <>
+                  <LoaderCircle className="jr-spin" size={16} aria-hidden="true" />
+                  Membuka ruang kerja…
+                </>
+              ) : (
+                <>
+                  Masuk sebagai {selected.title}
+                  <ArrowRight size={16} aria-hidden="true" />
+                </>
+              )}
+            </button>
+          </form>
         </section>
       </div>
     </main>

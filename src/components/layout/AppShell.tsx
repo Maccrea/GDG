@@ -5,13 +5,14 @@ import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
+import { ConnectionBanner } from './ConnectionBanner'
 import { getApprovals } from '../../features/approvals/api'
 import { getBranches } from '../../features/master-data/api'
 import { getTransfers } from '../../features/transfers/api'
 import { useAuthStore } from '../../stores/auth-store'
 import { useNotificationStore } from '../../stores/notification-store'
 import { useUiStore } from '../../stores/ui-store'
-import { canDo } from '../../lib/permission'
+import { canDo, canSee } from '../../lib/permission'
 import { EvidenceDrawer } from '../shared/EvidenceDrawer'
 import { useAgentStream } from '../../features/command-center/hooks/useAgentStream'
 
@@ -44,9 +45,19 @@ export function AppShell() {
   const theme = resolvedTheme === 'dark' ? 'dark' : 'light'
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark')
   const agent = useAgentStream()
-  const approvalsQuery = useQuery({ queryKey: ['approvals'], queryFn: () => getApprovals() })
+  // Hanya query endpoint yang boleh diakses role aktif (hindari 403 RBAC di console).
+  const role = user?.role
+  const approvalsQuery = useQuery({
+    queryKey: ['approvals'],
+    queryFn: () => getApprovals(),
+    enabled: canSee(role, 'approvals'),
+  })
   const branchesQuery = useQuery({ queryKey: ['branches'], queryFn: () => getBranches() })
-  const transfersQuery = useQuery({ queryKey: ['transfers'], queryFn: () => getTransfers() })
+  const transfersQuery = useQuery({
+    queryKey: ['transfers'],
+    queryFn: () => getTransfers(),
+    enabled: canSee(role, 'transfers'),
+  })
   const activePage = Object.entries(routes).find(([, path]) => path === pathname)?.[0]
     ?? (pathname.startsWith('/procurement/pos/') ? 'Pengadaan' : pathname === '/audit-logs' ? 'Riwayat dan audit' : 'Beranda')
 
@@ -93,6 +104,7 @@ export function AppShell() {
         onClose={() => setMenuOpen(false)}
       />
       <div className="main-column">
+        <ConnectionBanner />
         <Topbar
           branch={branch}
           search={search}

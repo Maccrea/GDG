@@ -3,33 +3,42 @@ import type { PurchaseOrder, PurchaseRequisition } from '../../types/models'
 
 type BackendPurchaseOrder = {
   id: string
-  po_number: string
-  supplier_id?: string
-  supplier_name: string
-  delivery_location_id: string
+  po_number?: string
+  supplier_id?: string | null
+  supplier_name?: string
+  delivery_location_id?: string | null
   delivery_location_name?: string | null
   status: string
-  total_amount: number
+  /** v2: total; fallback lama: total_amount */
+  total?: number
+  total_amount?: number
   items_count?: number
   eta?: string | null
 }
 
 type BackendPurchaseOrderItem = {
   product_id: string
-  product_sku: string
-  product_name: string
-  qty_ordered: number
-  qty_received: number
+  product_sku?: string
+  product_name?: string
+  /** v2: qty; fallback lama: qty_ordered */
+  qty?: number
+  qty_ordered?: number
+  qty_received?: number
+  unit_price?: number
 }
+
+export type { BackendPurchaseOrderItem }
 
 export type GoodsReceiptResponse = {
   receipt: {
     id: string
-    receipt_number: string
+    receipt_number?: string
     po_id: string
     po_status: string
-    has_discrepancy: boolean
-    created_at: string
+    /** v2: discrepancy; fallback lama: has_discrepancy */
+    discrepancy?: boolean
+    has_discrepancy?: boolean
+    created_at?: string
   }
   discrepancy?: {
     approval_id?: string
@@ -57,14 +66,14 @@ function mapStatus(status: string): PurchaseOrder['status'] {
 
 function mapOrder(order: BackendPurchaseOrder): PurchaseOrder {
   return {
-    id: order.po_number,
+    id: order.po_number ?? order.id,
     backendId: order.id,
     itemCount: order.items_count,
-    supplierId: order.supplier_id,
-    supplier: order.supplier_name,
-    deliveryLocation: order.delivery_location_name?.trim() || 'Lokasi tujuan belum tersedia',
+    supplierId: order.supplier_id ?? undefined,
+    supplier: order.supplier_name ?? 'Supplier',
+    deliveryLocation: order.delivery_location_name?.trim() || order.delivery_location_id || 'Lokasi tujuan belum tersedia',
     status: mapStatus(order.status),
-    total: order.total_amount,
+    total: order.total ?? order.total_amount ?? 0,
     expectedAt: order.eta ?? undefined,
     items: [],
   }
@@ -94,12 +103,12 @@ export async function getPurchaseRequisitions(filters: { status?: string; page?:
       pr_number?: string
       status: string
       reason?: string
-      created_at?: string
       supplier?: string
       supplier_name?: string
+      items_count?: number
       total?: number
       total_amount?: number
-      items_count?: number
+      created_at?: string
     }
     return {
       id: item.pr_number ?? item.id,
@@ -121,7 +130,7 @@ export async function getPurchaseOrders(filters: { status?: string; supplierId?:
     page: filters.page,
     limit: filters.limit ?? 100,
   })
-  return response.data.map((value) => mapOrder(value as unknown as BackendPurchaseOrder))
+  return response.data.map((value) => mapOrder(value))
 }
 
 export async function getPurchaseOrder(id: string) {
@@ -131,25 +140,23 @@ export async function getPurchaseOrder(id: string) {
     const match = orders.data.find((order) => order.po_number === id || order.id === id)
     backendId = String(match?.id ?? id)
   }
-  const response = (await procurementService.getPurchaseOrder(backendId)) as unknown as {
-    po: BackendPurchaseOrder
-    items: BackendPurchaseOrderItem[]
-    timeline: Array<{ status: string; at: string; note: string }>
-  }
+  const response = await procurementService.getPurchaseOrder(backendId)
   const order = mapOrder(response.po)
-  order.items = response.items.map((item) => ({
+  order.items = (response.items ?? []).map((item: BackendPurchaseOrderItem) => ({
     productId: item.product_id,
-    sku: item.product_sku,
-    product: item.product_name,
-    quantity: item.qty_ordered,
-    received: item.qty_received,
+    sku: item.product_sku ?? item.product_id,
+    product: item.product_name ?? item.product_id,
+    quantity: item.qty ?? item.qty_ordered ?? 0,
+    received: item.qty_received ?? 0,
   }))
+  // v2: events [{status, actor_type, note, created_at}]; fallback lama: timeline [{status, at, note}]
+  const events = response.events ?? response.timeline ?? []
   return {
     data: order,
-    timeline: (response.timeline ?? []).map((event) => ({
+    timeline: events.map((event) => ({
       status: event.status,
-      date: event.at,
-      note: event.note,
+      date: event.created_at ?? event.at ?? '',
+      note: event.note ?? (event.actor_type ? `oleh ${event.actor_type}` : ''),
     })),
   }
 }
@@ -187,7 +194,7 @@ export async function receiveGoods(input: {
   return procurementService.createGoodsReceipt(order.data.backendId ?? input.purchaseOrderId, {
     items,
     notes: input.notes?.trim() || undefined,
-  }) as unknown as GoodsReceiptResponse
+  })
 }
 
 export async function downloadPurchaseOrder(id: string) {

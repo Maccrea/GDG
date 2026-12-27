@@ -40,68 +40,100 @@ export type SupplierOut = {
   minimum_order?: number
 }
 
-/** 4.2 Master Data: GET /branches */
+export type CategoryUpdateIn = Partial<
+  Pick<CategoryOut, 'name' | 'stock_method' | 'service_level' | 'default_lead_time_days' | 'pack_size' | 'moq' | 'po_threshold'>
+>
+
+export type CategoryPreviewOut = {
+  category_id: string
+  simulated_params: Record<string, unknown>
+  affected_shelf_items: number
+  avg_rop_before: number
+  avg_rop_after: number
+  status_changes_count: number
+  status_changes: Array<{
+    product_id: string
+    product_name: string
+    location_id: string
+    old_rop: number
+    new_rop: number
+    old_status: string
+    new_status: string
+  }>
+}
+
+export type CategoryUpdateOut = CategoryOut & { recalculated_inventory?: number }
+
+export type ProductIn = {
+  sku: string
+  name: string
+  category_id: string
+  unit?: string
+  cost_price: number
+  sell_price: number
+}
+
+export type SupplierIn = { name: string; reliability_score?: number }
+
+/** GET /branches */
 export function listBranches(filters: PageFilters = {}) {
   return http<ListResponse<BranchOut>>(`/branches?${qs({ limit: 100, ...filters })}`)
 }
 
-/** 4.2: GET /locations */
-export function listLocations(filters: PageFilters = {}) {
+/** GET /locations */
+export function listLocations(filters: PageFilters & { branch_id?: string; type?: string } = {}) {
   return http<ListResponse<LocationOut>>(`/locations?${qs({ limit: 100, ...filters })}`)
 }
 
-/** 4.2: GET /products */
+/** GET /products */
 export function listProducts(filters: PageFilters & { category_id?: string; category?: string } = {}) {
   return http<ListResponse<ProductOut>>(`/products?${qs({ limit: 100, ...filters })}`)
 }
 
-/** 4.2: GET /suppliers */
+/** GET /suppliers */
 export function listSuppliers(filters: PageFilters = {}) {
   return http<ListResponse<SupplierOut>>(`/suppliers?${qs({ limit: 100, ...filters })}`)
 }
 
-/** 4.2: GET /categories */
-export function listCategories(filters: PageFilters = {}) {
+/** GET /categories */
+export function listCategories(filters: PageFilters & { sector_id?: string } = {}) {
   return http<ListResponse<CategoryOut>>(`/categories?${qs({ limit: 100, ...filters })}`)
 }
 
-/** 4.2: GET /sectors */
+/** GET /sectors */
 export function listSectors(filters: PageFilters = {}) {
   return http<ListResponse<SectorOut>>(`/sectors?${qs({ limit: 100, ...filters })}`)
 }
 
-/** 4.2: PATCH /categories/:id (M) — ubah parameter kategori */
-export function updateCategory(
-  id: string,
-  body: Partial<Pick<CategoryOut, 'service_level' | 'default_lead_time_days' | 'pack_size' | 'moq' | 'po_threshold'>>,
-) {
-  return http<CategoryOut>(`/categories/${encodeURIComponent(id)}`, { method: 'PATCH', body })
-}
-
-/** 4.2: POST /categories/:id/preview (M) — simulasi dampak ROP tanpa menyimpan */
-export function previewCategory(id: string, body: Record<string, unknown>) {
-  return http<Record<string, unknown>>(`/categories/${encodeURIComponent(id)}/preview`, {
+/** POST /categories/:id/preview (M) — simulasi dampak ROP tanpa menyimpan */
+export function previewCategory(id: string, body: CategoryUpdateIn) {
+  return http<CategoryPreviewOut>(`/categories/${encodeURIComponent(id)}/preview`, {
     method: 'POST',
     body,
   })
 }
 
-/** 4.2: POST /products (M) */
-export function createProduct(body: Partial<ProductOut>) {
+/** PATCH /categories/:id (M) — ubah parameter kategori */
+export function updateCategory(id: string, body: CategoryUpdateIn) {
+  return http<CategoryUpdateOut>(`/categories/${encodeURIComponent(id)}`, { method: 'PATCH', body })
+}
+
+/** POST /products (M) */
+export function createProduct(body: ProductIn) {
   return http<ProductOut>('/products', { method: 'POST', body })
 }
 
-/** 4.2: PATCH /products/:id (M) */
-export function updateProduct(id: string, body: Partial<ProductOut>) {
+/** PATCH /products/:id (M) */
+export function updateProduct(id: string, body: Partial<ProductIn>) {
   return http<ProductOut>(`/products/${encodeURIComponent(id)}`, { method: 'PATCH', body })
 }
 
-/** 4.2: POST /suppliers (M) */
-export function createSupplier(body: Partial<SupplierOut>) {
+/** POST /suppliers (M) */
+export function createSupplier(body: SupplierIn) {
   return http<SupplierOut>('/suppliers', { method: 'POST', body })
 }
 
-/** 4.2: PATCH /suppliers/:id (M) */
-export function updateSupplier(id: string, body: Partial<SupplierOut>) {
+/** PATCH /suppliers/:id (M) */
+export function updateSupplier(id: string, body: Partial<SupplierIn>) {
   return http<SupplierOut>(`/suppliers/${encodeURIComponent(id)}`, { method: 'PATCH', body })
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
 import { toast } from 'sonner'
+import { FilterDropdown } from '../../components/shared/FilterDropdown'
 import { formatRupiah } from '../../lib/format'
 import { useUiStore } from '../../stores/ui-store'
 import { useAuthStore } from '../../stores/auth-store'
@@ -244,20 +244,15 @@ export function ProcurementPage() {
                 </button>
               ))}
 
-              <label className="proc-supplier-select" aria-label="Filter supplier">
-                <select
-                  value={supplierFilter}
-                  onChange={(event) => setSupplierFilter(event.target.value)}
-                >
-                  <option value="all">Semua supplier</option>
-                  {suppliers.map((supplier) => (
-                    <option key={supplier.id} value={supplier.id}>
-                      {supplier.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
-              </label>
+              <FilterDropdown
+                value={supplierFilter}
+                options={[
+                  { value: 'all', label: 'Semua supplier' },
+                  ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
+                ]}
+                onChange={setSupplierFilter}
+                ariaLabel="Filter supplier"
+              />
             </div>
           )}
 

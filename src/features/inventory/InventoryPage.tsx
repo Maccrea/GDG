@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
+import { FilterDropdown } from '../../components/shared/FilterDropdown'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { useUiStore } from '../../stores/ui-store'
 import type { InventoryItem } from '../../types/models'
-import { getInventory } from './api'
+import { getAllInventory } from './api'
 import { InventoryDetailSheet } from './components/InventoryDetailSheet'
 import {
   ROP_MARKER_PERCENT,
@@ -33,7 +33,7 @@ export function InventoryPage() {
     setBranchFilter(storeBranch)
   }, [storeBranch])
 
-  const query = useQuery({ queryKey: ['inventory'], queryFn: () => getInventory() })
+  const query = useQuery({ queryKey: ['inventory'], queryFn: () => getAllInventory() })
   const allItems = useMemo(() => query.data?.data ?? [], [query.data])
 
   const branches = useMemo(
@@ -151,30 +151,26 @@ export function InventoryPage() {
             )
           })}
 
-          <label className="inv-branch-select" aria-label="Filter cabang">
-            <select value={branchFilter} onChange={(event) => setBranchFilter(event.target.value)}>
-              <option value="Semua cabang">Semua cabang</option>
-              {branches.map((branchName) => (
-                <option key={branchName} value={branchName}>
-                  {branchName}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
-          </label>
+          <FilterDropdown
+            value={branchFilter}
+            options={[
+              { value: 'Semua cabang', label: 'Semua cabang' },
+              ...branches.map((branchName) => ({ value: branchName, label: branchName })),
+            ]}
+            onChange={setBranchFilter}
+            ariaLabel="Filter cabang"
+          />
 
           {categories.length > 0 && (
-            <label className="inv-branch-select inv-category-select" aria-label="Filter kategori produk">
-              <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
-                <option value="all">Semua kategori</option>
-                {categories.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
-            </label>
+            <FilterDropdown
+              value={categoryFilter}
+              options={[
+                { value: 'all', label: 'Semua kategori' },
+                ...categories.map((category) => ({ value: category, label: category })),
+              ]}
+              onChange={setCategoryFilter}
+              ariaLabel="Filter kategori produk"
+            />
           )}
         </div>
 

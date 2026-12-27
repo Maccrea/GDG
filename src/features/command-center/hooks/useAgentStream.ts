@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { cancelAgentRun, closeAgentRun, completeTask, createAgentRun, simulateScenario } from '../api'
+import { cancelAgentRun, closeAgentRun, completeTask, createAgentRun, resetSimulation, simulateScenario } from '../api'
 import { connectAgentStream } from '../../../lib/sse-client'
 import { DIVISION_OWNER } from '../../../lib/permission'
 import { useNotificationStore } from '../../../stores/notification-store'
@@ -298,8 +298,9 @@ export function useAgentStream(): AgentController {
         addNotification(event.title, event.message)
         return
       }
-      if (event.type === 'approval.required' || event.type === 'waiting_approval') {
-        // Langkah 5: usulan masuk antrean persetujuan
+      if (event.type === 'approval.required' || event.type === 'approval.created' || event.type === 'waiting_approval') {
+        // Langkah 5: usulan masuk antrean persetujuan (backend bisa mengirim approval.created berulang,
+        // jadi jangan reset status eksekusi atau menimpa detail langkah yang sudah terisi).
         const index = stepsRef.current.findIndex((step) => step.tool === 'approval.required')
         if (index >= 0) setActiveStep(index)
         setAwaitingApproval(true)
@@ -416,7 +417,8 @@ export function useAgentStream(): AgentController {
       if (
         event.type === 'run.completed' ||
         event.type === 'run.failed' ||
-        event.type === 'run.cancelled'
+        event.type === 'run.cancelled' ||
+        event.type === 'run.closed'
       ) {
         setRunning(false)
         setAwaitingApproval(false)
@@ -425,6 +427,15 @@ export function useAgentStream(): AgentController {
         setActiveRunId(null)
         if (event.type === 'run.failed') toast.error(event.message)
         if (event.type === 'run.cancelled') toast.info('Run dibatalkan.')
+        if (event.type === 'run.closed') {
+          // Backend mengirim run.completed dengan completion_reason=closed_by_manager.
+          setAuditClosedAt(new Date().toISOString())
+          updateStep('audit.closed', { detail: 'Run ditutup manajer (closed_by_manager).', done: true })
+          setFieldTasks((current) =>
+            current.map((task) => (task.status === 'done' ? task : { ...task, status: 'expired' as const })),
+          )
+          toast.info('Run ditutup oleh manajer.')
+        }
         void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
         void queryClient.invalidateQueries({ queryKey: ['inventory'] })
         void queryClient.invalidateQueries({ queryKey: ['runs'] })
@@ -468,9 +479,18 @@ export function useAgentStream(): AgentController {
           const { streamMockRun } = await import('../../../mocks/mock-sse')
           await streamMockRun(run, handleEvent, abortController.signal)
         } else {
-          await connectAgentStream(run.id, handleEvent, abortController.signal, (message) => {
-            toast.error(message)
-          })
+          await connectAgentStream(
+            run.id,
+            handleEvent,
+            abortController.signal,
+            (message) => {
+              toast.error(message)
+            },
+            () => {
+              // Stream SSE benar-benar terbuka ke backend.
+              updateStep('freeze_snapshot', { detail: 'Stream agen terhubung ke backend.', done: false })
+            },
+          )
           if (!abortController.signal.aborted) {
             // Stream selesai tanpa event terminal (mis. koneksi ditutup) → lepas state busy.
             setRunning(false)
@@ -493,7 +513,7 @@ export function useAgentStream(): AgentController {
         controllerRef.current = null
       }
     },
-    [handleEvent, queryClient, running, setActiveRunId],
+    [handleEvent, queryClient, running, setActiveRunId, updateStep],
   )
 
   const cancelRun = useCallback(async () => {
@@ -527,7 +547,8 @@ export function useAgentStream(): AgentController {
 
   const resetDemo = useCallback(async () => {
     try {
-      await simulateScenario('reset')
+      // Spesifikasi v2: POST /dev/simulate/reset (memulihkan data seed).
+      await resetSimulation()
       controllerRef.current?.abort()
       controllerRef.current = null
       resetRunState()

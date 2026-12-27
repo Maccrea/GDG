@@ -1,0 +1,116 @@
+/* ===== Gate: loading & error koneksi saat verifikasi sesi ===== */
+.route-gate {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  color: #334155;
+  background: #f6f8fb;
+}
+
+.route-gate b {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.route-gate span {
+  max-width: 440px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.route-gate code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+}
+
+.route-gate.is-error svg {
+  color: #dc2626;
+}
+
+.route-gate.is-error b {
+  color: #991b1b;
+}
+
+.route-gate-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.route-gate-primary,
+.route-gate-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.route-gate-primary {
+  border: 0;
+  background: #2563eb;
+  color: #fff;
+}
+
+.route-gate-primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.route-gate-primary:disabled {
+  opacity: .7;
+  cursor: progress;
+}
+
+.route-gate-ghost {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+}
+
+.route-gate-ghost:hover {
+  background: #f1f5f9;
+}
+
+.route-gate-spin {
+  animation: route-gate-spin 1s linear infinite;
+}
+
+@keyframes route-gate-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+:root[data-theme='dark'] .route-gate {
+  background: #0f1726;
+  color: #cbd5e1;
+}
+
+:root[data-theme='dark'] .route-gate b {
+  color: #f1f5f9;
+}
+
+:root[data-theme='dark'] .route-gate span {
+  color: #94a3b8;
+}
+
+:root[data-theme='dark'] .route-gate code {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f5f9;
+}

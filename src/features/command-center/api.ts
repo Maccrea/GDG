@@ -5,7 +5,19 @@ import type { BackendNotification, BackendNotificationList } from '../notificati
 
 export type { BackendNotification, BackendNotificationList }
 
-export async function getDashboardSummary(): Promise<DashboardSummary> {
+export type BranchHealthSummary = {
+  branchId: string
+  name: string
+  total: number
+  ok: number
+  low: number
+  critical: number
+  stockout: number
+  overstock: number
+  health: number
+}
+
+export async function getDashboardSummary(): Promise<DashboardSummary & { branchHealth: BranchHealthSummary[] }> {
   const summary = await dashboardService.getDashboardSummary()
   return {
     stockout: summary.stockout_count ?? 0,
@@ -13,6 +25,18 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     overstock: summary.overstock_count ?? 0,
     pendingApprovals: summary.pending_approvals ?? 0,
     openPurchaseOrders: summary.open_pos ?? 0,
+    // Skor kesehatan per cabang dari backend (GET /dashboard/summary → branch_health).
+    branchHealth: (summary.branch_health ?? []).map((row) => ({
+      branchId: row.branch_id,
+      name: row.branch_name,
+      total: row.total_skus,
+      ok: row.ok_count,
+      low: row.low_count,
+      critical: row.critical_count,
+      stockout: row.stockout_count,
+      overstock: row.overstock_count,
+      health: row.health_score,
+    })),
   }
 }
 
@@ -31,9 +55,12 @@ export async function createAgentRun(
   trigger: 'manual' | 'simulation' = 'manual',
   frozenSnapshotId?: string,
 ): Promise<StartedRun> {
+  // Spesifikasi v2: trigger hanya 'manual' | 'schedule' | 'chat' | 'event' (bukan 'simulation').
+  // Simulasi lonjakan tetap memakai trigger 'manual' — skenario demand spike sudah dijalankan terpisah.
+  const apiTrigger: 'manual' | 'schedule' | 'chat' | 'event' = trigger === 'simulation' ? 'manual' : trigger
   const result = await agentService.createAgentRun({
     goal,
-    trigger,
+    trigger: apiTrigger,
     ...(frozenSnapshotId ? { scope: { branch_id: null } } : {}),
   })
   const runId = result.run_id ?? result.runId
@@ -44,7 +71,7 @@ export async function createAgentRun(
   const run: AgentRun = {
     id: runId,
     goal,
-    trigger,
+    trigger: trigger === 'simulation' ? 'simulation' : 'manual',
     status: (result.status as AgentRun['status']) ?? 'queued',
     startedAt: new Date().toISOString(),
     steps: [],
@@ -68,8 +95,8 @@ export function getRunDivisions(runId: string) {
 }
 
 /** Dokumen 4.1: Daftar "Tugasmu" (field_tasks) sesuai role & cabang. */
-export function getMyTasks() {
-  return agentService.listMyTasks()
+export function getMyTasks(filters: { status?: string; page?: number; limit?: number } = {}) {
+  return agentService.listMyTasks(filters)
 }
 
 /** Dokumen 4.1: Selesaikan tugas lapangan (mis. fill_shelf). */
@@ -99,6 +126,11 @@ export function getAgents() {
 
 export function simulateScenario(scenario: string) {
   return agentService.simulateScenario(scenario)
+}
+
+/** Dokumen 4.7: POST /dev/simulate/reset — kembalikan data seed. */
+export function resetSimulation() {
+  return agentService.resetSimulation()
 }
 
 /** Penugasan 4 divisi paralel (langkah 2-3) — dipakai bila backend menyediakan payload delegated_divisions. */

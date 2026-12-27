@@ -1,0 +1,160 @@
+.filter-dropdown {
+  position: relative;
+  display: inline-flex;
+  --filter-dropdown-border: #dfe5ee;
+  --filter-dropdown-surface: #ffffff;
+  --filter-dropdown-soft: #f2f5fa;
+  --filter-dropdown-ink: #344258;
+  --filter-dropdown-muted: #667085;
+  --filter-dropdown-primary: #2563eb;
+}
+
+.filter-dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--filter-dropdown-border);
+  border-radius: 999px;
+  background: var(--filter-dropdown-surface);
+  color: var(--filter-dropdown-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.filter-dropdown-trigger:hover {
+  background: var(--filter-dropdown-soft);
+  border-color: var(--filter-dropdown-border-hover, var(--filter-dropdown-border));
+}
+
+.filter-dropdown-trigger:focus-visible {
+  border-color: var(--filter-dropdown-primary);
+}
+
+.filter-dropdown-trigger.is-open {
+  border-color: rgba(37, 99, 235, 0.35);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.filter-dropdown-chevron {
+  flex: 0 0 auto;
+  color: var(--filter-dropdown-muted);
+  transition: transform 0.16s ease;
+}
+
+.filter-dropdown-trigger.is-open .filter-dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+.filter-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  min-width: max(100%, 160px);
+  max-width: min(320px, calc(100vw - 24px));
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--filter-dropdown-border);
+  border-radius: 16px;
+  background: var(--filter-dropdown-surface);
+  box-shadow: var(--filter-dropdown-shadow, 0 12px 28px -18px rgba(27, 31, 41, 0.2));
+}
+
+.filter-dropdown-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--filter-dropdown-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.filter-dropdown-option:hover {
+  background: var(--filter-dropdown-soft);
+}
+
+.filter-dropdown-option.is-active {
+  background: var(--filter-dropdown-active-bg, rgba(37, 99, 235, 0.1));
+  color: var(--filter-dropdown-primary);
+  font-weight: 700;
+}
+
+.filter-dropdown--topbar {
+  --filter-dropdown-border: var(--tb-border);
+  --filter-dropdown-surface: var(--tb-surface);
+  --filter-dropdown-soft: var(--tb-soft);
+  --filter-dropdown-ink: var(--tb-ink);
+  --filter-dropdown-muted: var(--tb-muted);
+  --filter-dropdown-shadow: var(--tb-shadow);
+}
+
+.filter-dropdown--topbar .filter-dropdown-trigger {
+  height: 42px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.filter-dropdown--topbar .filter-dropdown-menu {
+  min-width: 184px;
+}
+
+.filter-dropdown--brief .filter-dropdown-trigger {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.inv-page .filter-dropdown {
+  --filter-dropdown-border: var(--inv-border);
+  --filter-dropdown-border-hover: var(--inv-outline);
+  --filter-dropdown-surface: var(--inv-surface);
+  --filter-dropdown-soft: var(--inv-soft);
+  --filter-dropdown-ink: var(--inv-ink);
+  --filter-dropdown-muted: var(--inv-muted);
+  --filter-dropdown-primary: var(--inv-primary);
+  --filter-dropdown-shadow: var(--inv-shadow);
+}
+
+.proc-page .filter-dropdown {
+  --filter-dropdown-border: var(--proc-border);
+  --filter-dropdown-border-hover: var(--proc-outline);
+  --filter-dropdown-surface: var(--proc-surface);
+  --filter-dropdown-soft: var(--proc-soft);
+  --filter-dropdown-ink: var(--proc-ink);
+  --filter-dropdown-muted: var(--proc-muted);
+  --filter-dropdown-primary: var(--proc-primary);
+  --filter-dropdown-shadow: var(--proc-shadow);
+}
+
+.brief-page .filter-dropdown {
+  --filter-dropdown-border: #dfe5ee;
+  --filter-dropdown-surface: #ffffff;
+  --filter-dropdown-soft: #f2f5fa;
+  --filter-dropdown-ink: #344258;
+}
+
+:root[data-theme='dark'] .filter-dropdown-option.is-active,
+.app-shell[data-theme='dark'] .filter-dropdown-option.is-active {
+  --filter-dropdown-active-bg: rgba(59, 130, 246, 0.2);
+  --filter-dropdown-primary: #93c5fd;
+}

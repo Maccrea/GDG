@@ -10,7 +10,7 @@
  * Mode dummy: VITE_USE_MOCK=true → request dilayani adapter src/mocks/handlers.ts dari
  * src/mocks/data.json. Saat backend siap, cukup ganti VITE_USE_MOCK=false + VITE_API_BASE_URL.
  */
-export { http, qs, type HttpMethod, type HttpOptions } from './http'
+export { http, qs, apiBaseUrl, useMock, NetworkError, type HttpMethod, type HttpOptions } from './http'
 export * as authService from './auth.service'
 export * as masterService from './master.service'
 export * as dashboardService from './dashboard.service'
@@ -34,21 +34,55 @@ export type {
 } from './master.service'
 export type { BranchHealth, DashboardSummaryOut } from './dashboard.service'
 export type {
+  CategoryPreviewOut,
+  CategoryUpdateIn,
+  CategoryUpdateOut,
+  ProductIn,
+  SupplierIn,
+} from './master.service'
+export type {
   InventoryItemOut,
   MovementOut,
   ForecastDetailOut,
+  SupplierOptionOut,
   InventoryDetailOut,
   SalesDailyPoint,
+  StockCountOut,
+  StockCountItemOut,
+  StockCountSubmitOut,
 } from './inventory.service'
 export type {
   AgentRunCreateIn,
+  AgentRunCreateOut,
   AgentRunOut,
   AgentOut,
+  DivisionReportOut,
+  RunDivisionsOut,
   FieldTaskOut,
+  CompleteTaskOut,
   NotificationOut,
+  BriefTelegramOut,
+  SimulateScenarioOut,
+  ResetSeedOut,
+  FastForwardOut,
 } from './agent.service'
-export type { ApprovalOut } from './approvals.service'
-export type { PurchaseRequisitionOut, PurchaseOrderOut, GoodsReceiptIn, SupplierWebhookIn } from './procurement.service'
-export type { TransferOut } from './transfers.service'
+export type { ApprovalOut, ApprovalDecisionOut, ApprovalStatus } from './approvals.service'
+export type {
+  PurchaseRequisitionOut,
+  PurchaseOrderOut,
+  PurchaseOrderItemOut,
+  PurchaseOrderEventOut,
+  PurchaseOrderDetailOut,
+  GoodsReceiptIn,
+  GoodsReceiptOut,
+  SupplierWebhookIn,
+  SupplierWebhookOut,
+} from './procurement.service'
+export type {
+  TransferOut,
+  TransferItemOut,
+  DispatchTransferOut,
+  ReceiveTransferOut,
+} from './transfers.service'
 export type { AuditLogOut } from './audit.service'
 export type { TelegramLogOut, TelegramSettingsOut } from './telegram.service'

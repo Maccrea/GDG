@@ -4,7 +4,7 @@ import type { StockTransfer } from '../../types/models'
 type BackendTransferItem = {
   product_id: string
   product_sku?: string
-  product_name: string
+  product_name?: string
   qty?: number
   qty_ordered?: number
   qty_received?: number
@@ -35,21 +35,22 @@ export async function getTransfers(filters: { status?: string; page?: number; li
       transfer_number?: string
       items?: BackendTransferItem[]
       product_sku?: string
-      product_id: string
-      product_name: string
-      from_location_name: string
-      to_location_name: string
+      product_id?: string
+      product_name?: string
+      from_location_name?: string
+      to_location_name?: string
       from_location_id?: string
       to_location_id?: string
+      to_branch_id?: string | null
       qty?: number
       qty_received?: number
       status: string
       eta?: string | null
-      created_at?: string
+      created_at?: string | null
     }
-    const items = item.items ?? [
+    const items: BackendTransferItem[] = item.items ?? [
       {
-        product_id: item.product_id,
+        product_id: item.product_id ?? '',
         product_sku: item.product_sku,
         product_name: item.product_name,
         qty: item.qty,
@@ -59,14 +60,16 @@ export async function getTransfers(filters: { status?: string; page?: number; li
     return {
       id: item.transfer_number ?? item.id,
       backendId: item.id,
-      fromBranch: item.from_location_name,
-      toBranch: item.to_location_name,
+      fromBranch: item.from_location_name ?? item.from_location_id ?? 'Gudang Pusat',
+      toBranch: item.to_location_name ?? item.to_location_id ?? 'Cabang tujuan',
+      toBranchId: item.to_branch_id ?? undefined,
       status: mapTransferStatus(item.status),
       expectedAt: item.eta ?? undefined,
+      createdAt: item.created_at ?? undefined,
       items: items.map((transferItem) => ({
         productId: transferItem.product_id,
         sku: transferItem.product_sku ?? transferItem.product_id,
-        product: transferItem.product_name,
+        product: transferItem.product_name ?? transferItem.product_id,
         quantity: transferItem.qty_ordered ?? transferItem.qty ?? 0,
         received: transferItem.qty_received ?? 0,
       })),

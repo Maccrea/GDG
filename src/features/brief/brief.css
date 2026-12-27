@@ -39,15 +39,6 @@
   align-items: center;
 }
 
-.brief-select {
-  padding: 7px 10px;
-  color: #344258;
-  background: #fff;
-  border: 1px solid #dfe5ee;
-  border-radius: 9px;
-  font-size: 12px;
-}
-
 .brief-btn {
   display: inline-flex;
   align-items: center;

@@ -830,11 +830,11 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
     throw new ApiError('Skenario simulasi tidak dikenal.', 422, 'validation_error')
   }
 
-  if (method === 'POST' && pathname === '/dev/simulate/reset') {
+  if (method === 'POST' && (pathname === '/dev/simulate/reset' || pathname === '/dev/reset')) {
     resetDummyState()
     const { decisionHub } = await import('./mock-sse')
     decisionHub.reset()
-    return ok({ ok: true, scenario: 'reset' })
+    return ok({ ok: true, scenario: 'reset', reset: true, seeded: true })
   }
 
   if (method === 'POST' && pathname === '/dev/fast-forward') {
