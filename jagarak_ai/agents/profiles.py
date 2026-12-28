@@ -15,7 +15,7 @@ AGENTS = {
     "wiro": Agent(
         "Wiro",
         "Warehouse",
-        ("stok_kritis", "persetujuan", "alasan", "jalankan"),
+        ("stok_kritis", "persetujuan", "alasan", "jalankan", "aktivitas", "gudang"),
         lambda item: item["location_id"] == "loc-wh",
     ),
     "prima": Agent("Prima", "Procurement", ("supplier", "persetujuan", "alasan", "jalankan")),

@@ -93,7 +93,9 @@ def reply(agent_id: str, message: str, token: str) -> dict[str, str | None]:
     if intent is None:
         return {"intent": None, "text": FALLBACK}
     if intent != "identitas" and intent not in agent.intents:
-        owner = next(item for item in AGENTS.values() if intent in item.intents)
+        owner = next((item for item in AGENTS.values() if intent in item.intents), None)
+        if owner is None:
+            return {"intent": intent, "text": FALLBACK}
         return {"intent": intent, "text": f"Itu bagian {owner.name}, agen {owner.role}."}
     try:
         return {"intent": intent, "text": HANDLERS[intent](agent, token)}
