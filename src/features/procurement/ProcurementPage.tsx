@@ -3,35 +3,48 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { FilterDropdown } from '../../components/shared/FilterDropdown'
 import { formatRupiah } from '../../lib/format'
-import { useUiStore } from '../../stores/ui-store'
-import { useAuthStore } from '../../stores/auth-store'
 import { canDo } from '../../lib/permission'
+import { useAuthStore } from '../../stores/auth-store'
+import { useUiStore } from '../../stores/ui-store'
 import type { PurchaseOrder } from '../../types/models'
 import { getPurchaseOrder, getPurchaseOrders, getPurchaseRequisitions, receiveGoods } from './api'
 import { GoodsReceiptDialog } from './components/GoodsReceiptDialog'
 import { PoTable } from './components/PoTable'
-import { PrTable } from './components/PrTable'
+import { PrTable, type PrEnrichment } from './components/PrTable'
 import {
   PO_STATUS_META,
   PO_STATUS_ORDER,
+  formatLocation,
+  formatPoRef,
+  formatPrRef,
+  getPrStatusMeta,
   normalizePoStatus,
   sortPurchaseOrders,
   type PoStatusKey,
+  type PurchaseOrderWithMeta,
 } from './procurement-utils'
 import './procurement.css'
 
 type ActiveTab = 'po' | 'pr'
 type PoFilter = 'all' | PoStatusKey
 
+type OrderWithPrRef = PurchaseOrderWithMeta & {
+  prId?: string
+  pr_id?: string
+}
+
 export function ProcurementPage() {
   const queryClient = useQueryClient()
   const search = useUiStore((state) => state.search)
   const role = useAuthStore((state) => state.user?.role)
   const canReceivePo = canDo(role, 'po:receive')
+  const canOpenApprovals = role === 'ops_manager' || role === 'procurement_staff'
 
   const [tab, setTab] = useState<ActiveTab>('po')
   const [supplierFilter, setSupplierFilter] = useState('all')
   const [poFilter, setPoFilter] = useState<PoFilter>('all')
+  const [prStatusFilter, setPrStatusFilter] = useState('all')
+  const [groupSimilarPr, setGroupSimilarPr] = useState(true)
   const [receivingOrder, setReceivingOrder] = useState<PurchaseOrder | null>(null)
 
   const ordersQuery = useQuery({ queryKey: ['purchase-orders'], queryFn: () => getPurchaseOrders() })
@@ -43,10 +56,11 @@ export function ProcurementPage() {
   const receiptMutation = useMutation({
     mutationFn: receiveGoods,
     onSuccess: async (result, variables) => {
+      const ref = formatPoRef(variables.purchaseOrderId)
       toast.success(
         result.discrepancy?.approval_id
-          ? `Penerimaan ${variables.purchaseOrderId} tersimpan; selisih menunggu persetujuan.`
-          : `Penerimaan barang untuk ${variables.purchaseOrderId} tersimpan.`,
+          ? `Penerimaan ${ref} tersimpan; selisih menunggu persetujuan.`
+          : `Penerimaan barang untuk ${ref} tersimpan.`,
       )
       setReceivingOrder(null)
       await Promise.all([
@@ -64,7 +78,7 @@ export function ProcurementPage() {
 
   const openReceiptDialog = async (order: PurchaseOrder) => {
     if (!canReceivePo) {
-      toast.info('Pencatatan penerimaan barang PO dilakukan Staf Gudang (warehouse_staff).')
+      toast.info('Pencatatan penerimaan barang PO dilakukan oleh Staf Gudang.')
       return
     }
     try {
@@ -85,6 +99,20 @@ export function ProcurementPage() {
   const allReqs = useMemo(() => reqQuery.data ?? [], [reqQuery.data])
   const keyword = search.trim().toLowerCase()
 
+  const prEnrichmentMap = useMemo(() => {
+    const map: Record<string, PrEnrichment> = {}
+    ;(allOrders as OrderWithPrRef[]).forEach((order) => {
+      const linkedPrId = order.requisitionId ?? order.prId ?? order.pr_id
+      if (!linkedPrId) return
+      map[linkedPrId] = {
+        supplier: order.supplier,
+        poId: order.id,
+        total: order.total,
+      }
+    })
+    return map
+  }, [allOrders])
+
   const suppliers = useMemo(() => {
     const options = new Map<string, string>()
     allOrders.forEach((order) => options.set(order.supplierId || order.supplier, order.supplier))
@@ -100,25 +128,54 @@ export function ProcurementPage() {
           (item) =>
             supplierFilter === 'all' || (item.supplierId || item.supplier) === supplierFilter,
         )
-        .filter((item) =>
-          !keyword
-            ? true
-            : `${item.id} ${item.supplier} ${item.deliveryLocation} ${item.status}`
-                .toLowerCase()
-                .includes(keyword),
-        ),
+        .filter((item) => {
+          if (!keyword) return true
+          const metaItem = item as PurchaseOrderWithMeta
+          const locationText = formatLocation(item.deliveryLocation, metaItem.deliveryLocationName)
+          const itemText = item.items.map((line) => `${line.product} ${line.sku}`).join(' ')
+          return `${item.id} ${formatPoRef(item.id)} ${item.supplier} ${item.deliveryLocation} ${locationText} ${itemText} ${item.status}`
+            .toLowerCase()
+            .includes(keyword)
+        }),
     [allOrders, supplierFilter, keyword],
   )
 
-  const filteredReqs = useMemo(
+  const baseReqs = useMemo(
     () =>
-      allReqs.filter((item) =>
-        !keyword
-          ? true
-          : `${item.id} ${item.supplier} ${item.status}`.toLowerCase().includes(keyword),
-      ),
-    [allReqs, keyword],
+      allReqs.filter((item) => {
+        if (!keyword) return true
+        const linked = prEnrichmentMap[item.id]
+        return `${item.id} ${formatPrRef(item.id)} ${item.supplier ?? ''} ${linked?.supplier ?? ''} ${item.reason ?? ''} ${item.status}`
+          .toLowerCase()
+          .includes(keyword)
+      }),
+    [allReqs, keyword, prEnrichmentMap],
   )
+
+  const prStatusOptions = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; tone: string; count: number }>()
+    baseReqs.forEach((item) => {
+      const key = item.status.trim().toLowerCase()
+      const current = map.get(key)
+      if (current) {
+        current.count += 1
+      } else {
+        const meta = getPrStatusMeta(item.status)
+        map.set(key, { key, label: meta.label, tone: meta.tone, count: 1 })
+      }
+    })
+    return Array.from(map.values())
+  }, [baseReqs])
+
+  const activePrStatus =
+    prStatusFilter === 'all' || prStatusOptions.some((opt) => opt.key === prStatusFilter)
+      ? prStatusFilter
+      : 'all'
+
+  const filteredReqs = useMemo(() => {
+    if (activePrStatus === 'all') return baseReqs
+    return baseReqs.filter((item) => item.status.trim().toLowerCase() === activePrStatus)
+  }, [baseReqs, activePrStatus])
 
   const statusCounts = useMemo(() => {
     const counts: Record<PoStatusKey, number> = {
@@ -147,17 +204,17 @@ export function ProcurementPage() {
   }, [baseOrders, poFilter])
 
   const availableStatuses = PO_STATUS_ORDER.filter((key) => statusCounts[key] > 0)
-  const visibleTotal = useMemo(
-    () => {
-      if (tab === 'po') return visibleOrders.reduce((sum, item) => sum + item.total, 0)
-      if (!filteredReqs.length || filteredReqs.some((item) => item.total === undefined)) return undefined
-      return filteredReqs.reduce((sum, item) => sum + (item.total ?? 0), 0)
-    },
-    [tab, visibleOrders, filteredReqs],
+  const visiblePoTotal = useMemo(
+    () => visibleOrders.reduce((sum, item) => sum + item.total, 0),
+    [visibleOrders],
   )
 
-  const toggleStatus = (key: PoStatusKey) => {
+  const togglePoStatus = (key: PoStatusKey) => {
     setPoFilter((prev) => (prev === key ? 'all' : key))
+  }
+
+  const togglePrStatus = (key: string) => {
+    setPrStatusFilter((prev) => (prev === key ? 'all' : key))
   }
 
   return (
@@ -165,11 +222,13 @@ export function ProcurementPage() {
       <div className="proc-card">
         <div className="proc-head">
           <div>
-            <h2>Pengadaan</h2>
+            <h2>{tab === 'po' ? 'Daftar Purchase Order' : 'Daftar Requisition'}</h2>
             <p>
               {tab === 'po'
-                ? 'Dari usulan agen sampai barang tiba. Saat status “Dalam pengiriman”, tekan Terima barang.'
-                : 'Daftar draft pengadaan yang direkomendasikan agen sebelum menjadi purchase order.'}
+                ? canReceivePo
+                  ? 'Pantau progres dari usulan agen hingga barang tiba. Saat status “Dalam pengiriman”, tekan Terima barang.'
+                  : 'Pantau progres dari usulan agen hingga barang diterima di gudang.'
+                : 'Pengajuan pengadaan dari agen Prima. Supplier terbaik dipilih otomatis lewat skor saat masuk Persetujuan.'}
             </p>
           </div>
 
@@ -190,12 +249,11 @@ export function ProcurementPage() {
               className={`proc-tab${tab === 'pr' ? ' is-active' : ''}`}
               onClick={() => setTab('pr')}
             >
-              Requisition <span>{filteredReqs.length}</span>
+              Requisition <span>{baseReqs.length}</span>
             </button>
           </div>
         </div>
 
-        {/* Bar proporsi status — setara dengan bar status di Inventory */}
         {tab === 'po' && !ordersQuery.isLoading && !ordersQuery.isError && baseOrders.length > 0 && (
           <div className="proc-ratio-bar" role="group" aria-label="Proporsi status purchase order">
             {availableStatuses.map((key) => {
@@ -210,58 +268,116 @@ export function ProcurementPage() {
                   style={{ flexGrow: count }}
                   title={`${meta.label}: ${count} PO`}
                   aria-label={`${meta.label}: ${count} PO`}
-                  onClick={() => toggleStatus(key)}
+                  onClick={() => togglePoStatus(key)}
                 />
               )
             })}
           </div>
         )}
 
-        {/* Filter pill status + dropdown supplier + total nilai ringkas */}
-        <div className="proc-filters">
-          {tab === 'po' && (
-            <div className="proc-filter-group" role="tablist" aria-label="Filter status PO">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={poFilter === 'all'}
-                className={`proc-filter-pill${poFilter === 'all' ? ' is-active' : ''}`}
-                onClick={() => setPoFilter('all')}
-              >
-                Semua <span>{baseOrders.length}</span>
-              </button>
-
-              {availableStatuses.map((key) => (
+        {tab === 'pr' && !reqQuery.isLoading && !reqQuery.isError && baseReqs.length > 0 && (
+          <div className="proc-ratio-bar" role="group" aria-label="Proporsi status requisition">
+            {prStatusOptions.map((opt) => {
+              const dimmed = activePrStatus !== 'all' && activePrStatus !== opt.key
+              return (
                 <button
-                  key={key}
+                  key={opt.key}
+                  type="button"
+                  className={`proc-ratio-seg pr-tone-${opt.tone}${dimmed ? ' is-dimmed' : ''}`}
+                  style={{ flexGrow: opt.count }}
+                  title={`${opt.label}: ${opt.count} requisition`}
+                  aria-label={`${opt.label}: ${opt.count} requisition`}
+                  onClick={() => togglePrStatus(opt.key)}
+                />
+              )
+            })}
+          </div>
+        )}
+
+        <div className="proc-filters">
+          {tab === 'po' ? (
+            <>
+              <div className="proc-filter-group" role="tablist" aria-label="Filter status PO">
+                <button
                   type="button"
                   role="tab"
-                  aria-selected={poFilter === key}
-                  className={`proc-filter-pill${poFilter === key ? ' is-active' : ''}`}
-                  onClick={() => toggleStatus(key)}
+                  aria-selected={poFilter === 'all'}
+                  className={`proc-filter-pill${poFilter === 'all' ? ' is-active' : ''}`}
+                  onClick={() => setPoFilter('all')}
                 >
-                  {PO_STATUS_META[key].label} <span>{statusCounts[key]}</span>
+                  Semua <span>{baseOrders.length}</span>
                 </button>
-              ))}
 
-              <FilterDropdown
-                value={supplierFilter}
-                options={[
-                  { value: 'all', label: 'Semua supplier' },
-                  ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
-                ]}
-                onChange={setSupplierFilter}
-                ariaLabel="Filter supplier"
-              />
-            </div>
-          )}
+                {availableStatuses.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={poFilter === key}
+                    className={`proc-filter-pill${poFilter === key ? ' is-active' : ''}`}
+                    onClick={() => togglePoStatus(key)}
+                  >
+                    {PO_STATUS_META[key].label} <span>{statusCounts[key]}</span>
+                  </button>
+                ))}
 
-          {visibleTotal !== undefined &&
-            ((tab === 'po' && !ordersQuery.isLoading && !ordersQuery.isError) ||
-              (tab === 'pr' && !reqQuery.isLoading && !reqQuery.isError)) && (
-            <span className="proc-total-summary">
-              Total nilai <b>{formatRupiah(visibleTotal)}</b>
-            </span>
+                <span className="proc-filter-divider" aria-hidden="true" />
+
+                <FilterDropdown
+                  value={supplierFilter}
+                  options={[
+                    { value: 'all', label: 'Semua supplier' },
+                    ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
+                  ]}
+                  onChange={setSupplierFilter}
+                  ariaLabel="Filter supplier"
+                />
+              </div>
+
+              {!ordersQuery.isLoading && !ordersQuery.isError && (
+                <span className="proc-total-summary">
+                  Total nilai <b>{formatRupiah(visiblePoTotal)}</b>
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="proc-filter-group" role="tablist" aria-label="Filter status requisition">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activePrStatus === 'all'}
+                  className={`proc-filter-pill${activePrStatus === 'all' ? ' is-active' : ''}`}
+                  onClick={() => setPrStatusFilter('all')}
+                >
+                  Semua <span>{baseReqs.length}</span>
+                </button>
+
+                {prStatusOptions.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activePrStatus === opt.key}
+                    className={`proc-filter-pill${activePrStatus === opt.key ? ' is-active' : ''}`}
+                    onClick={() => togglePrStatus(opt.key)}
+                  >
+                    {opt.label} <span>{opt.count}</span>
+                  </button>
+                ))}
+              </div>
+
+              {!reqQuery.isLoading && !reqQuery.isError && filteredReqs.length > 0 && (
+                <button
+                  type="button"
+                  className={`proc-group-toggle${groupSimilarPr ? ' is-active' : ''}`}
+                  aria-pressed={groupSimilarPr}
+                  onClick={() => setGroupSimilarPr((prev) => !prev)}
+                >
+                  {groupSimilarPr ? 'Mode ringkas aktif' : 'Ringkas serupa'}
+                </button>
+              )}
+            </>
           )}
         </div>
 
@@ -270,6 +386,7 @@ export function ProcurementPage() {
             items={visibleOrders}
             loading={ordersQuery.isLoading}
             error={ordersQuery.error?.message}
+            canReceive={canReceivePo}
             onReceive={(order) => void openReceiptDialog(order)}
           />
         ) : (
@@ -277,6 +394,9 @@ export function ProcurementPage() {
             items={filteredReqs}
             loading={reqQuery.isLoading}
             error={reqQuery.error?.message}
+            enrichmentMap={prEnrichmentMap}
+            groupSimilar={groupSimilarPr}
+            canOpenApprovals={canOpenApprovals}
           />
         )}
       </div>

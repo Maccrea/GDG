@@ -23,19 +23,37 @@
 
 :root[data-theme='dark'] .ap-page,
 .app-shell[data-theme='dark'] .ap-page {
-  --ap-surface: #111a2b;
-  --ap-soft: #1a263d;
-  --ap-border: #26334a;
-  --ap-outline: #33425c;
-  --ap-ink: #f1f5f9;
-  --ap-muted: #94a3b8;
+  --ap-surface: #1b1b1b;
+  --ap-soft: #1f1f1f;
+  --ap-border: #2c2c2c;
+  --ap-outline: #333333;
+  --ap-ink: #ededed;
+  --ap-muted: #8e8e8e;
   --ap-primary: #3b82f6;
   --ap-primary-hover: #2563eb;
   --ap-primary-soft: rgba(59, 130, 246, 0.18);
   --ap-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.7);
 }
 
-/* Toolbar ringkas saat usulan > 1 */
+:root[data-theme='dark'] .ap-step-btn:hover:not(:disabled) {
+  background: #262626;
+}
+
+:root[data-theme='dark'] .ap-btn--outline:hover:not(:disabled) {
+  border-color: #3a3a3a;
+}
+
+:root[data-theme='dark'] .ap-transfer-note {
+  color: #b3b3b3;
+}
+
+:root[data-theme='dark'] .ap-risk--high { background: rgba(220, 38, 38, 0.2); color: #fca5a5; }
+:root[data-theme='dark'] .ap-risk--medium { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+:root[data-theme='dark'] .ap-risk--low { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+:root[data-theme='dark'] .ap-type--transfer { background: #242424; color: #b3b3b3; }
+:root[data-theme='dark'] .ap-type--adjustment { background: rgba(245, 158, 11, 0.2); color: #fdba74; }
+:root[data-theme='dark'] .ap-empty-icon { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+
 .ap-toolbar {
   display: flex;
   align-items: center;
@@ -83,7 +101,6 @@
   color: var(--ap-primary);
 }
 
-/* Grid 2 kolom — tinggi kartu satu baris otomatis sama */
 .ap-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -91,7 +108,6 @@
   align-items: stretch;
 }
 
-/* Kalau tinggal 1 usulan, kembali fokus di tengah */
 .ap-list--single {
   grid-template-columns: minmax(0, 1fr);
   max-width: 680px;
@@ -178,7 +194,6 @@
   text-wrap: pretty;
 }
 
-/* margin-top: auto menjaga bar abu-abu & tombol selalu sejajar antar kartu */
 .ap-qty-bar {
   display: flex;
   align-items: center;
@@ -232,7 +247,23 @@
 
 .ap-step-btn:disabled {
   opacity: 0.45;
-  cursor: not-allowed;
+  cursor: pointer;
+}
+
+.ap-step-btn[data-role-locked='true'] {
+  opacity: 0.6;
+  cursor: pointer;
+}
+.ap-step-btn[data-role-locked='true']:hover {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #92400e;
+  transform: none;
+}
+:root[data-theme='dark'] .ap-step-btn[data-role-locked='true']:hover {
+  background: #261d0c;
+  border-color: #b45309;
+  color: #fcd34d;
 }
 
 .ap-qty-value {
@@ -294,9 +325,43 @@
   transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
-.ap-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.ap-btn[aria-disabled='true'],
+.ap-btn.is-role-locked,
+.ap-btn--primary.is-role-locked,
+.ap-btn--outline.is-role-locked {
+  opacity: 0.62;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.ap-btn.is-role-locked:hover {
+  transform: none;
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.ap-btn--primary.is-role-locked {
+  background: var(--ap-primary);
+  color: #ffffff;
+}
+
+.ap-btn--primary.is-role-locked:hover {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.ap-btn--outline.is-role-locked:hover {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+:root[data-theme='dark'] .ap-btn--primary.is-role-locked:hover,
+:root[data-theme='dark'] .ap-btn--outline.is-role-locked:hover,
+:root[data-theme='dark'] .ap-btn.is-role-locked:hover {
+  border-color: #b45309;
+  background: #261d0c;
+  color: #fcd34d;
 }
 
 .ap-btn--primary {
@@ -329,6 +394,44 @@
   margin-left: auto;
 }
 
+.ap-role-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 7px 12px;
+  border: 1px solid var(--ap-outline);
+  border-radius: 10px;
+  background: var(--ap-soft);
+  color: var(--ap-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+button.ap-role-note.is-role-locked {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+button.ap-role-note.is-role-locked:hover,
+button.ap-role-note.is-role-locked:focus-visible {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  outline: none;
+}
+:root[data-theme='dark'] button.ap-role-note.is-role-locked:hover,
+:root[data-theme='dark'] button.ap-role-note.is-role-locked:focus-visible {
+  border-color: #b45309;
+  background: #261d0c;
+  color: #fcd34d;
+}
+
+.ap-btn-note {
+  font-size: 11.5px;
+  color: var(--ap-muted);
+}
+
 .ap-empty {
   display: flex;
   align-items: center;
@@ -358,7 +461,6 @@
   font-size: 13px;
 }
 
-/* Otomatis turun ke 1 kolom di layar laptop kecil / tablet */
 @media (max-width: 960px) {
   .ap-list {
     grid-template-columns: minmax(0, 1fr);

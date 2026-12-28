@@ -5,16 +5,11 @@ import { checkHealth } from '../../features/auth/api'
 import { apiBaseUrl, useMock } from '../../services/jagarak'
 import './backend-status.css'
 
-/**
- * Indikator status backend di topbar (menggantikan pill kecil).
- * Ringkas di topbar: titik status + label. Klik → popover berisi detail
- * layanan, versi, alamat API, mode data, waktu cek terakhir, dan tombol periksa ulang.
- */
+
 export function BackendStatus() {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
 
-  // Query yang sama dengan ConnectionBanner / LoginPage — satu cache, satu polling.
   const health = useQuery({
     queryKey: ['health'],
     queryFn: checkHealth,

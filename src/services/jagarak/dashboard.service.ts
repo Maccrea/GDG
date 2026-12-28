@@ -24,7 +24,6 @@ export type DashboardSummaryOut = {
   branch_health: BranchHealth[]
 }
 
-/** GET /dashboard/summary (Semua; store_staff difilter cabang di backend) */
 export function getDashboardSummary() {
   return http<DashboardSummaryOut>('/dashboard/summary')
 }

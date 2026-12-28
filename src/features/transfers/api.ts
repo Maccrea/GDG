@@ -92,7 +92,6 @@ export async function receiveTransfer(id: string) {
   return transfersService.receiveTransfer(transfer.backendId ?? transfer.id, items)
 }
 
-/** Dokumen 4.6: Ekspedisi pengiriman transfer (warehouse_staff). Status -> in_transit. */
 export async function dispatchTransfer(id: string) {
   const transfers = await getTransfers()
   const transfer = transfers.find((item) => item.id === id || item.backendId === id)

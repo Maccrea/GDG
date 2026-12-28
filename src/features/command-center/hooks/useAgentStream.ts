@@ -175,7 +175,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'snapshot.frozen' || event.type === 'snapshot.created') {
-        // Langkah 1: snapshot dibekukan
         setSnapshotId(event.snapshotId)
         const detail = [event.positions ? `${event.positions} posisi stok` : 'Snapshot stok dibekukan', event.snapshotId]
           .filter(Boolean)
@@ -185,7 +184,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'plan.created') {
-        // Langkah 2: AI Manager membagi tugas ke 4 divisi
         const fresh = INITIAL_STEPS.map((step, index) => ({ ...step, done: index < 2, detail: index < 2 ? step.detail : step.detail }))
         stepsRef.current = fresh
         setSteps(fresh)
@@ -198,7 +196,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'division.started') {
-        // Langkah 3: divisi mulai bekerja paralel pada snapshot yang sama
         setDivisions((current) =>
           current.map((item) =>
             item.division === event.division
@@ -237,7 +234,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'brief.ready' || event.type === 'brief.created') {
-        // Langkah 4: sintesis, deteksi konflik, susun brief
         const brief = event.brief
         if (!brief) return
         setBrief(brief)
@@ -248,7 +244,6 @@ export function useAgentStream(): AgentController {
           done: true,
         })
         setActiveStep(4)
-        // Brief sudah siap: segarkan halaman Brief Manager dari backend (GET /briefs/:run_id).
         void queryClient.invalidateQueries({ queryKey: ['brief'] })
         void queryClient.invalidateQueries({ queryKey: ['runs'] })
         return
@@ -299,8 +294,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'approval.required' || event.type === 'approval.created' || event.type === 'waiting_approval') {
-        // Langkah 5: usulan masuk antrean persetujuan (backend bisa mengirim approval.created berulang,
-        // jadi jangan reset status eksekusi atau menimpa detail langkah yang sudah terisi).
         const index = stepsRef.current.findIndex((step) => step.tool === 'approval.required')
         if (index >= 0) setActiveStep(index)
         setAwaitingApproval(true)
@@ -310,7 +303,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'run.executing') {
-        // Langkah 7: backend mulai eksekusi & membuat field_tasks
         setAwaitingApproval(false)
         setExecuting(true)
         updateStep('approval.required', { done: true, duration: '—' })
@@ -327,7 +319,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'task.completed') {
-        // Langkah 8: satu tugas lapangan selesai
         setFieldTasks((current) => {
           const completed = event.task
           const byId = completed
@@ -344,7 +335,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'run.resumed') {
-        // Langkah 6-9: keputusan diproses -> eksekusi + tugas lapangan -> audit ditutup
         setAwaitingApproval(false)
         setExecuting(true)
         updateStep('approval.required', { done: true, duration: '—' })
@@ -357,7 +347,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'field_tasks.created') {
-        // Langkah 7: tugas lapangan dibuat
         setFieldTasks(event.tasks)
         updateStep('execute_field_tasks', {
           detail:
@@ -397,7 +386,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'audit.closed') {
-        // Langkah 9: audit ditutup
         setAuditClosedAt(event.closedAt)
         setExecuting(false)
         updateStep('audit.closed', { detail: 'Audit ditutup.', done: true })
@@ -406,7 +394,6 @@ export function useAgentStream(): AgentController {
         return
       }
       if (event.type === 'telegram.sent') {
-        // Langkah 10: laporan akhir dikirim ke Telegram di akhir
         setTelegram(event.delivery)
         updateStep('telegram.report', {
           detail: event.delivery.status === 'sent' ? 'Laporan akhir terkirim ke Telegram.' : `Telegram: ${event.delivery.status}`,
@@ -428,7 +415,6 @@ export function useAgentStream(): AgentController {
         if (event.type === 'run.failed') toast.error(event.message)
         if (event.type === 'run.cancelled') toast.info('Run dibatalkan.')
         if (event.type === 'run.closed') {
-          // Backend mengirim run.completed dengan completion_reason=closed_by_manager.
           setAuditClosedAt(new Date().toISOString())
           updateStep('audit.closed', { detail: 'Run ditutup manajer (closed_by_manager).', done: true })
           setFieldTasks((current) =>
@@ -455,7 +441,6 @@ export function useAgentStream(): AgentController {
 
       const freshSteps = INITIAL_STEPS.map((step) => ({ ...step, done: false }))
       try {
-        // Langkah 1: Mulai analisis -> sistem membekukan snapshot_id
         const { run, snapshotId: frozen } = await createAgentRun(trimmedGoal, trigger)
         const abortController = new AbortController()
         controllerRef.current = abortController
@@ -487,12 +472,10 @@ export function useAgentStream(): AgentController {
               toast.error(message)
             },
             () => {
-              // Stream SSE benar-benar terbuka ke backend.
               updateStep('freeze_snapshot', { detail: 'Stream agen terhubung ke backend.', done: false })
             },
           )
           if (!abortController.signal.aborted) {
-            // Stream selesai tanpa event terminal (mis. koneksi ditutup) → lepas state busy.
             setRunning(false)
             setAwaitingApproval(false)
             setExecuting(false)
@@ -547,7 +530,6 @@ export function useAgentStream(): AgentController {
 
   const resetDemo = useCallback(async () => {
     try {
-      // Spesifikasi v2: POST /dev/simulate/reset (memulihkan data seed).
       await resetSimulation()
       controllerRef.current?.abort()
       controllerRef.current = null
@@ -588,7 +570,6 @@ export function useAgentStream(): AgentController {
     [queryClient, updateStep],
   )
 
-  /** Dokumen 4.4 + langkah 9 flow: Manajer menutup run executing (tugas terbuka -> expired). */
   const closeRun = useCallback(async () => {
     const runId = useUiStore.getState().activeRunId
     if (!runId) return
@@ -613,7 +594,6 @@ export function useAgentStream(): AgentController {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Run tidak dapat ditutup.')
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryClient, updateStep])
 
   return {

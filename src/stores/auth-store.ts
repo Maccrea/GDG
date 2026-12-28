@@ -5,7 +5,6 @@ const storageKey = 'jagarak.session'
 type Session = { token: string; user: UserProfile }
 
 type AuthState = {
-  /** Profil pengguna aktif (diturunkan dari session agar selector `state.user` selalu benar). */
   user: UserProfile | null
   session: Session | null
   setSession: (session: Session) => void

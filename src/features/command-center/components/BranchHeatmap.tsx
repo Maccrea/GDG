@@ -3,14 +3,6 @@ import { ArrowRight, MapPin, Plus, X } from 'lucide-react'
 import type { StockStatus } from '../../../types/enums'
 import type { InventoryItem } from '../../../types/models'
 
-/**
- * Peta stok cabang — ringkasan analisa kondisi stok per cabang & produk.
- *
- * Satu sel = TOTAL stok satu produk di satu cabang (gabungan semua lokasi
- * cabang itu: rak penjualan + backroom), bukan lokasi pertama yang kebetulan
- * tersortir backend. Klik sel untuk rincian hitungan, ROP, dan rekomendasi.
- */
-
 const STATUS_ORDER: StockStatus[] = ['ok', 'low', 'critical', 'stockout', 'overstock']
 const STATUS_LABEL: Record<StockStatus, string> = {
   ok: 'Aman',
@@ -28,14 +20,10 @@ const STATUS_ACTION: Record<StockStatus, string> = {
 }
 const PRIORITY: Record<StockStatus, number> = { stockout: 0, critical: 1, low: 2, ok: 3, overstock: 4 }
 const ATTENTION: StockStatus[] = ['stockout', 'critical', 'low']
-// Gudang pusat hanya muncul di kartu ringkasan lokasi, tidak di matriks per cabang
-// (stoknya gabungan untuk semua cabang dan statusnya selalu aman).
 const WAREHOUSE_NAME = 'Gudang Pusat'
 
 const isKnownStatus = (status: string): status is StockStatus => STATUS_ORDER.includes(status as StockStatus)
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
-
-/** Status sel mengikuti status terburuk lokasinya (lihat buildCells). */
 
 type BranchSummary = {
   name: string
@@ -76,8 +64,6 @@ function buildSummaries(items: InventoryItem[], rank: Record<string, number>, he
   return Array.from(map.values())
     .map((row) => ({
       ...row,
-      // Skor kesehatan 0–100: pakai health_score resmi dari backend bila ada;
-      // fallback: aman=100, berlebih=85, menipis=60, kritis=25, habis=0.
       health: healthByName[row.name] ?? Math.round(
         (row.counts.ok * 100 + row.counts.overstock * 85 + row.counts.low * 60 + row.counts.critical * 25) / Math.max(1, row.total),
       ),
@@ -85,7 +71,6 @@ function buildSummaries(items: InventoryItem[], rank: Record<string, number>, he
     .sort((a, b) => (rank[a.name] ?? 99) - (rank[b.name] ?? 99))
 }
 
-/** Produk utama untuk dianalisa: 6 produk dengan posisi bermasalah terbanyak di cabang. */
 function buildProducts(scope: InventoryItem[]) {
   const byProduct = new Map<string, { sku?: string; attentionCells: number; worst: number }>()
   for (const item of scope) {
@@ -103,7 +88,6 @@ function buildProducts(scope: InventoryItem[]) {
 }
 
 function locationLabel(item: InventoryItem) {
-  // location_id dari backend berformat `loc-A-shelf` / `loc-A-back` / `loc-wh`.
   if (item.locationId?.endsWith('-back')) return 'Backroom'
   if (item.locationId?.endsWith('-shelf')) return 'Rak utama'
   return item.locationId === 'loc-wh' ? 'Gudang pusat' : item.branch
@@ -124,16 +108,11 @@ function buildCells(items: InventoryItem[], branches: string[], products: string
     cell.onOrder += item.onOrder
     if (item.rop > cell.rop) cell.rop = item.rop
     cell.locations.push({ key: item.id, label: locationLabel(item), qty: item.onHand, status: item.status })
-    // Kecepatan jual per hari dihitung per lokasi dari days_to_stockout (on_hand / hari tersisa)
-    // lalu dijumlahkan per cabang, supaya perkiraan "cukup N hari" memakai data backend apa adanya.
     if (item.daysToStockout !== undefined && item.daysToStockout > 0 && item.onHand > 0) {
       dailyByKey.set(key, (dailyByKey.get(key) ?? 0) + item.onHand / item.daysToStockout)
     }
     map.set(key, cell)
   }
-  // Status sel = kondisi terburuk dari lokasi-lokasinya (rak maupun backroom),
-  // sama dengan status yang dipakai backend untuk alert & rekomendasi. Total
-  // stok hanya ditampilkan sebagai angka; kelebihan di lokasi lain tampil di rincian.
   for (const cell of map.values()) {
     const rate = dailyByKey.get(cell.key)
     cell.status = aggregateStatus(cell.locations)
@@ -172,12 +151,9 @@ export function BranchHeatmap({
   branch: string
   items?: InventoryItem[]
   branchOrder?: string[]
-  /** Skor kesehatan resmi dari backend (GET /dashboard/summary → branch_health). */
   branchHealth?: Array<{ name: string; health: number }>
   onViewInventory: (status?: StockStatus | 'all', product?: string) => void
 }) {
-  // Inner di-key dengan `branch`: state tambahan otomatis reset saat filter cabang berganti
-  // (tanpa effect setState).
   return <BranchHeatmapView key={branch} branch={branch} items={items} branchOrder={branchOrder} branchHealth={branchHealth} onViewInventory={onViewInventory} />
 }
 
@@ -195,8 +171,6 @@ function BranchHeatmapView({
   onViewInventory: (status?: StockStatus | 'all', product?: string) => void
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  // Produk yang sedang di-expand disimpan sebagai nama produk (bukan indeks), supaya
-  // tetap valid saat daftar top-6 berubah karena data refresh.
   const [extraProducts, setExtraProducts] = useState<string[]>([])
 
   const rank = useMemo(() => {
@@ -210,8 +184,6 @@ function BranchHeatmapView({
     return out
   }, [branchHealth])
   const summaries = useMemo(() => buildSummaries(items, rank, healthByName), [items, rank, healthByName])
-  // Gudang pusat tetap tampil di kartu ringkasan lokasi, tapi tidak di ikut ke matriks
-  // per cabang (stoknya gabungan seluruh cabang).
   const scopedBranches = useMemo(
     () => (branch === 'Semua cabang' ? summaries.map((row) => row.name) : summaries.filter((row) => row.name === branch).map((row) => row.name)),
     [summaries, branch],
@@ -220,8 +192,6 @@ function BranchHeatmapView({
   const scopeItems = useMemo(() => items.filter((item) => matrixBranches.includes(item.branch)), [items, matrixBranches])
   const topProducts = useMemo(() => buildProducts(scopeItems), [scopeItems])
   const allProducts = useMemo(() => Array.from(new Set(scopeItems.map((item) => item.product))), [scopeItems])
-  // State tambahan di-key dengan nilai filter, sehingga otomatis kembali ke daftar
-  // produk prioritas saat cabang berganti.
   const productNames = useMemo(() => {
     const listed = topProducts.map((entry) => entry.product)
     if (extraProducts.length === 0) return listed
@@ -255,18 +225,18 @@ function BranchHeatmapView({
       <div className="cc-card-head cc-heatmap-head">
         <div>
           <h2>Peta stok cabang</h2>
-          <p>Satu angka = total stok produk di semua lokasi cabang. Warna mengikuti status terhadap ROP (batas pemesanan ulang). Klik sel untuk rincian dan rekomendasi.</p>
+          <p>Klik angka untuk rincian.</p>
         </div>
         <button type="button" className="cc-btn cc-btn-ghost" onClick={() => onViewInventory('all')}>
           Semua stok <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
 
-      <div className="cc-kpi-row">
+      {summaryRows.length > 1 && <div className="cc-kpi-row">
         <div className="cc-kpi"><span>Lokasi dipantau</span><b>{summaryRows.length}</b><small>{tracked} posisi stok dianalisa</small></div>
         <div className="cc-kpi tone-stockout"><span>Perlu ditindak</span><b>{attention}</b><small>{pct(attention, tracked)}% dari posisi dianalisa</small></div>
         <div className="cc-kpi tone-ok"><span>Stok aman</span><b>{Math.max(tracked - attention, 0)}</b><small>{pct(Math.max(tracked - attention, 0), tracked)}% kondisi sehat</small></div>
-      </div>
+      </div>}
 
       <div className="cc-branch-grid">
         {summaryRows.map((row) => (
@@ -379,9 +349,7 @@ function BranchHeatmapView({
               </button>
             </div>
           </div>
-        ) : (
-          <p className="cc-heatmap-hint">Klik sel mana pun untuk melihat rincian lokasi, ROP, dan rekomendasi.</p>
-        )}
+        ) : null}
         {remainingCount > 0 ? (
           <button type="button" className="cc-text-link" onClick={toggleExtra}>
             {expanded ? <><X size={13} aria-hidden="true" />Tampilkan produk prioritas saja</> : <><Plus size={13} aria-hidden="true" />Tampilkan {Math.min(remainingCount, 5)} produk lain ({remainingCount})</>}

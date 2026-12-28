@@ -10,6 +10,7 @@ import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { useUiStore } from '../../stores/ui-store'
 import { useAuthStore } from '../../stores/auth-store'
 import { canDo } from '../../lib/permission'
+import { alertRoleRequired } from '../../lib/role-alert'
 import './approvals.css'
 
 type FilterKey = 'all' | 'po' | 'transfer' | 'adjustment'
@@ -86,7 +87,7 @@ export function ApprovalsPage({
           }
           mutation.mutate({ id, decision, note, payload })
         })
-      : () => toast.info('Hanya Manajer Operasional atau Staf Procurement yang dapat memutuskan usulan.')
+      : () => alertRoleRequired(['ops_manager', 'procurement_staff'], { action: 'approval:decide' })
   const showEvidence = onEvidence ?? (() => evidenceToggle(true))
 
   const pending = approvals.filter((item) => item.status === 'pending')
@@ -140,9 +141,14 @@ export function ApprovalsPage({
       )}
 
       {!canDecideApproval && !compact && pending.length > 0 && (
-        <p className="ap-role-note">
+        <button
+          type="button"
+          className="ap-role-note is-role-locked"
+          aria-disabled="true"
+          onClick={() => alertRoleRequired(['ops_manager', 'procurement_staff'], { action: 'approval:decide' })}
+        >
           Hanya Manajer Operasional atau Staf Procurement yang dapat memutuskan Setuju, Ubah, atau Tolak.
-        </p>
+        </button>
       )}
 
       {query.isLoading && !suppliedApprovals && <TableSkeleton rows={2} />}

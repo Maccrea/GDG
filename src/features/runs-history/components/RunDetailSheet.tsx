@@ -30,6 +30,7 @@ export function RunDetailSheet({
     },
     enabled: open && Boolean(run),
   })
+
   const currentRun = detailQuery.data ?? run
   const statusKey = currentRun ? normalizeRunStatus(currentRun.status) : 'completed'
   const meta = RUN_STATUS_META[statusKey]
@@ -39,17 +40,26 @@ export function RunDetailSheet({
       <SheetContent side="right" className="his-sheet" showCloseButton={false}>
         <SheetHeader className="his-sheet-header">
           <span className="his-sheet-eyebrow">DETAIL RUN</span>
-          <SheetTitle className="his-sheet-title">{currentRun?.goal || 'Detail run'}</SheetTitle>
+          <SheetTitle className="his-sheet-title">
+            {currentRun?.goal || 'Detail run'}
+          </SheetTitle>
           <SheetDescription className="his-sheet-description">
             Rangkuman dan jejak eksekusi agen.
           </SheetDescription>
           {currentRun && (
-            <span className={`his-status-pill tone-${meta.tone}`}>{meta.label}</span>
+            <div className="his-sheet-status-row">
+              <span className={`his-status-pill tone-${meta.tone}`}>{meta.label}</span>
+              {currentRun.snapshotId && (
+                <span className="his-sheet-snapshot">
+                  Snapshot: <code>{currentRun.snapshotId.slice(0, 8)}</code>
+                </span>
+              )}
+            </div>
           )}
+          <SheetClose className="his-sheet-close" aria-label="Tutup detail run">
+            <X size={16} />
+          </SheetClose>
         </SheetHeader>
-        <SheetClose className="his-sheet-close" aria-label="Tutup detail run">
-          <X size={20} />
-        </SheetClose>
 
         {currentRun && (
           <div className="his-sheet-body">
@@ -66,12 +76,10 @@ export function RunDetailSheet({
                 <small>Langkah</small>
                 <b>{detailQuery.isLoading ? 'Memuat…' : `${currentRun.steps.length} tahap`}</b>
               </div>
-              {currentRun.snapshotId && (
-                <div>
-                  <small>Snapshot</small>
-                  <b><code>{currentRun.snapshotId}</code></b>
-                </div>
-              )}
+              <div>
+                <small>Divisi</small>
+                <b>{currentRun.divisions?.length ?? 0} paralel</b>
+              </div>
             </div>
 
             {currentRun.divisions && currentRun.divisions.length > 0 && (
@@ -80,7 +88,8 @@ export function RunDetailSheet({
                 <ul className="his-division-list">
                   {currentRun.divisions.map((division) => (
                     <li key={division.division}>
-                      <b>{division.label}</b> <small>({division.agent} · {division.status})</small>
+                      <b>{division.label}</b>{' '}
+                      <small>({division.agent} · {division.status})</small>
                       <p>{division.summary}</p>
                     </li>
                   ))}
@@ -114,7 +123,11 @@ export function RunDetailSheet({
                 <ul className="his-field-task-list">
                   {currentRun.fieldTasks.map((task) => (
                     <li key={task.id}>
-                      <b>{task.label}</b> <small>({task.role === 'warehouse_staff' ? 'Staf Gudang' : 'Staf Toko'} · {task.status})</small>
+                      <b>{task.label}</b>{' '}
+                      <small>
+                        ({task.role === 'warehouse_staff' ? 'Staf Gudang' : 'Staf Toko'} ·{' '}
+                        {task.status})
+                      </small>
                       <p>{task.detail}</p>
                     </li>
                   ))}
@@ -126,9 +139,17 @@ export function RunDetailSheet({
               <div className="his-sheet-section">
                 <span className="his-section-label">Penutupan & laporan akhir</span>
                 <ul className="his-closure-list">
-                  <li>Audit ditutup: {currentRun.auditClosedAt ? formatWibDate(currentRun.auditClosedAt) : 'belum'}</li>
                   <li>
-                    Telegram: {currentRun.telegram ? `${currentRun.telegram.status}${currentRun.telegram.chat ? ` · ${currentRun.telegram.chat}` : ''}` : 'belum dikirim'}
+                    Audit ditutup:{' '}
+                    {currentRun.auditClosedAt ? formatWibDate(currentRun.auditClosedAt) : 'belum'}
+                  </li>
+                  <li>
+                    Telegram:{' '}
+                    {currentRun.telegram
+                      ? `${currentRun.telegram.status}${
+                          currentRun.telegram.chat ? ` · ${currentRun.telegram.chat}` : ''
+                        }`
+                      : 'belum dikirim'}
                   </li>
                 </ul>
               </div>
@@ -162,7 +183,9 @@ export function RunDetailSheet({
                   ))}
                 </ol>
               ) : (
-                <p className="his-sheet-empty">Backend belum menyediakan rincian langkah untuk run ini.</p>
+                <p className="his-sheet-empty">
+                  Backend belum menyediakan rincian langkah untuk run ini.
+                </p>
               )}
             </div>
           </div>

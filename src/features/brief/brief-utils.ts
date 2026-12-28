@@ -1,4 +1,4 @@
-import type { BriefItem, ConflictItem, RunBrief } from '../../types/agent'
+import type { BriefEvidence, BriefItem, ConflictItem, RunBrief } from '../../types/agent'
 
 type Rec = Record<string, unknown>
 
@@ -20,7 +20,6 @@ function toStrArray(value: unknown): string[] | undefined {
     .map((entry) => {
       if (typeof entry === 'string') return entry
       if (isRecord(entry)) {
-        // v2 evidence_json: { tool, summary }
         const tool = typeof entry.tool === 'string' ? entry.tool : ''
         const summary = typeof entry.summary === 'string' ? entry.summary : typeof entry.detail === 'string' ? entry.detail : ''
         if (tool && summary) return `${tool}: ${summary}`
@@ -31,7 +30,40 @@ function toStrArray(value: unknown): string[] | undefined {
     .filter(Boolean)
 }
 
-/** Plan dari `brief_items.plan_json`: mitra transfer, PO supplier, atau penyesuaian stok. */
+
+export function toEvidenceList(value: unknown): BriefEvidence[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const list: BriefEvidence[] = []
+  for (const entry of value) {
+    if (typeof entry === 'string') {
+      const text = entry.trim()
+      if (!text) continue
+      const sep = text.indexOf(':')
+      if (sep > 0 && /^[a-z][a-z0-9_]*$/i.test(text.slice(0, sep).trim())) {
+        list.push({ tool: text.slice(0, sep).trim(), summary: text.slice(sep + 1).trim() })
+      } else {
+        list.push({ summary: text })
+      }
+      continue
+    }
+    if (isRecord(entry)) {
+      const tool = toStr(entry.tool) ?? toStr(entry.name) ?? toStr(entry.source)
+      const summary =
+        toStr(entry.summary) ??
+        toStr(entry.detail) ??
+        toStr(entry.message) ??
+        toStr(entry.note) ??
+        toStr(entry.value)
+      if (tool || summary) {
+        list.push({ tool, summary: summary ?? '' })
+      } else {
+        list.push({ summary: JSON.stringify(entry) })
+      }
+    }
+  }
+  return list
+}
+
 export type BriefPlanView = {
   kind: 'transfer' | 'purchase_order' | 'shelf' | 'adjustment' | 'unknown'
   label: string
@@ -51,7 +83,7 @@ export function readBriefPlan(raw: unknown): BriefPlanView {
     toStr(rec.action_type) ??
     toStr(rec.type) ??
     toStr(rec.kind) ??
-    toStr(rec.strategy) ?? // v2 brief plan_json: { strategy: purchase_order|stock_transfer|fill_shelf, needed_qty }
+    toStr(rec.strategy) ?? 
     ''
   ).toLowerCase()
   const fromName = toStr(rec.from_location_name) ?? toStr(rec.from_name) ?? toStr(rec.source_location_name)
@@ -61,7 +93,7 @@ export function readBriefPlan(raw: unknown): BriefPlanView {
   const qty =
     toNum(rec.qty) ??
     toNum(rec.quantity) ??
-    toNum(rec.needed_qty) ?? // v2
+    toNum(rec.needed_qty) ?? 
     toNum(rec.qty_recommended) ??
     toNum(rec.recommended_qty)
   const cost = toNum(rec.total) ?? toNum(rec.estimated_cost) ?? toNum(rec.total_amount)
@@ -136,7 +168,7 @@ export function mapBriefItem(raw: unknown): BriefItem | null {
     conflict: Boolean(raw.conflict),
     conflictNote: toStr(raw.conflict_note) ?? toStr(raw.conflictNote),
     plan: planRaw,
-    evidence: toStrArray(raw.evidence_json) ?? toStrArray(raw.evidence),
+    evidence: toEvidenceList(raw.evidence_json) ?? toEvidenceList(raw.evidence),
   }
 }
 
@@ -148,7 +180,6 @@ function flattenByCategory(byCategory: unknown): unknown[] {
 export function mapBriefResponse(value: unknown, runId: string): RunBrief {
   const outer = isRecord(value) ? value : {}
   const data = isRecord(outer.data) ? outer.data : outer
-  // v2: item brief dikelompokkan per kategori di `by_category`; fallback lama: `items`
   const rawItems = Array.isArray(data.items) ? data.items : flattenByCategory(data.by_category)
   const items = rawItems
     .map(mapBriefItem)
@@ -184,7 +215,6 @@ export function mapBriefResponse(value: unknown, runId: string): RunBrief {
   }
 }
 
-/** Group brief items per kategori agar tampilan Brief bisa per kategori (retail). */
 export function groupBriefByCategory(items: BriefItem[]) {
   const map = new Map<string, BriefItem[]>()
   items.forEach((item) => {

@@ -1,4 +1,3 @@
-/* ===== Banner status koneksi backend ===== */
 .conn-banner {
   display: flex;
   align-items: center;
@@ -27,7 +26,6 @@
   background: rgba(15, 23, 42, 0.08);
 }
 
-/* Terhubung — halus & hijau */
 .conn-banner.is-online {
   color: #116d43;
   background: #e9f9f0;
@@ -39,7 +37,6 @@
   flex: none;
 }
 
-/* Memeriksa / menghubungkan — biru netral */
 .conn-banner.is-checking {
   color: #1d4ed8;
   background: #eef4ff;
@@ -51,7 +48,6 @@
   flex: none;
 }
 
-/* Offline — merah jelas */
 .conn-banner.is-offline {
   color: #991b1b;
   background: #fef1f1;

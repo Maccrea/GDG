@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
+import { useTheme } from 'next-themes'
 import './team-avatars.css'
 
 type CharacterId = 'ino' | 'wiro' | 'prima' | 'tari'
@@ -12,7 +13,6 @@ type Props = {
   stockoutCount?: number
   criticalCount?: number
   lowCount?: number
-  /** Lama satu tahap tampil di stepper (ms). Harus sama dengan STAGE_STEP_MS di halaman. */
   stageMs?: number
   onReview?: () => void
   onInspectInventory?: () => void
@@ -63,7 +63,7 @@ const CHARACTERS: readonly CharacterDef[] = [
     jobLine: 'Cek rak dulu.',
     poke: 'Santai dong!',
     dropLine: 'Balik ngecek rak.',
-    chatter: ['Cek rak dulu.', 'Catat dulu ya.', 'Rak-rak aman kok.'],
+    chatter: ['Cek rak dulu.', 'Catat dulu ya.', 'Yuk cek rak.'],
   },
   {
     id: 'wiro',
@@ -126,18 +126,15 @@ const CHARACTERS: readonly CharacterDef[] = [
     outfitA: '#976CE8',
     outfitB: '#7244C6',
     waveSide: 'left',
-    jobLine: 'Grafik aman!',
+    jobLine: 'Aku pantau tokonya.',
     poke: 'Kacamataku!',
     dropLine: 'Sip, balik pantau.',
-    chatter: ['Grafik aman!', 'Penjualan lumayan.', 'Kopi dulu ah.'],
+    chatter: ['Aku pantau tokonya.', 'Penjualan lumayan.', 'Kopi dulu ah.'],
   },
 ]
 
 const STAGE_TO_CHAR: readonly number[] = [0, 3, 1, 2, 2]
 
-// Naskah per tahap. Urutannya WAJIB sama dengan STAGES di stepper halaman.
-// Tiap tahap = 2 ketukan: (1) "lagi kerja" saat node berputar, (2) "hasil" tepat sebelum node centang.
-// Tahap terakhir (Persetujuan) ditangani efek "selesai bekerja" di bawah.
 type StageLine = { work: string; done: (ctx: { attention: number }) => string }
 const STAGE_SCRIPT: readonly StageLine[] = [
   { work: 'Cek rak dulu ya.', done: ({ attention }) => (attention > 0 ? `${attention} produk perlu dicek.` : 'Semua rak aman.') },
@@ -145,9 +142,9 @@ const STAGE_SCRIPT: readonly StageLine[] = [
   { work: 'Bandingin supplier dulu.', done: () => 'Supplier terbaik ketemu!' },
   { work: 'Aku susun draft PO.', done: () => 'Draft PO selesai.' },
 ]
-const BEAT_WORK_AT = 450 // beri waktu memo "berpindah" ke karakter berikutnya
+const BEAT_WORK_AT = 450
 const BEAT_GAP = 200
-const STAGE_TAIL = 250 // jeda sebelum stepper pindah tahap
+const STAGE_TAIL = 250
 const INK = '#2B211C'
 const PAT_LINES = ['Hehe, geli.', 'Eh, makasih!', 'Aduh, jadi malu.']
 
@@ -170,7 +167,6 @@ type CharPhysics = {
 
 const mkSpring = (v = 0): SpringVal => ({ v, d: 0 })
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
-// Waktu baca balon: ±25 huruf/detik, minimal 1,5 dtk
 const readMs = (text: string) => clamp(800 + text.length * 40, 1500, 3000)
 
 function stepSpring(s: SpringVal, target: number, k: number, damp: number, dt: number) {
@@ -215,6 +211,8 @@ export function TeamAvatars({
   waitingApproval = false,
 }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const { resolvedTheme } = useTheme()
+  const isDark = resolvedTheme === 'dark'
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const [relayIdx, setRelayIdx] = useState(0)
   const [bubble, setBubble] = useState<{ id: number; idx: number; text: string } | null>(null)
@@ -224,7 +222,6 @@ export function TeamAvatars({
   const [wavingMap, setWavingMap] = useState<Partial<Record<CharacterId, boolean>>>({})
   const [heart, setHeart] = useState<{ idx: number; key: number } | null>(null)
 
-  // Interaksi properti & elemen gantung
   const [plantRustle, setPlantRustle] = useState(false)
   const [mugHot, setMugHot] = useState(false)
   const [boxOpen, setBoxOpen] = useState(false)
@@ -276,7 +273,8 @@ export function TeamAvatars({
 
   const safeStage = clamp(Math.floor(Number.isFinite(stage) ? stage : 0), 0, STAGE_TO_CHAR.length - 1)
   const stageCharIdx = STAGE_TO_CHAR[safeStage]
-  const dayMood = useMemo(() => getDayMood(getJakartaHour()), [])
+  const hour = getJakartaHour()
+  const dayMood = useMemo(() => getDayMood(hour), [hour])
   const urgentCount = stockoutCount !== undefined && criticalCount !== undefined ? stockoutCount + criticalCount : 0
 
   const activeIdx = hoveredIdx !== null ? hoveredIdx : running ? stageCharIdx : relayIdx
@@ -308,7 +306,6 @@ export function TeamAvatars({
     attentionRef.current = (stockoutCount ?? 0) + (criticalCount ?? 0) + (lowCount ?? 0)
   }, [stageMs, stockoutCount, criticalCount, lowCount])
 
-  // Lebar scene dipakai untuk menjaga balon tetap di dalam bingkai
   useEffect(() => {
     const el = sceneRef.current
     if (!el) return
@@ -341,7 +338,6 @@ export function TeamAvatars({
     scheduleTimeout(() => setWavingMap((w) => ({ ...w, [id]: false })), duration)
   }
 
-  // Durasi balon tidak pernah lebih pendek dari waktu baca teksnya (kecuali exact = true, dipakai naskah tahap)
   const sayOnce = (idx: number, text: string, mood: Mood = 'happy', duration = 0, exact = false) => {
     const charId = CHARACTERS[idx].id
     const seq = ++bubbleSeqRef.current
@@ -364,7 +360,6 @@ export function TeamAvatars({
     return list[n % list.length]
   }
 
-  // Masuk satu per satu, lalu ngobrol santai sesekali (bukan terus-terusan)
   useEffect(() => {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (reduced) {
@@ -405,7 +400,6 @@ export function TeamAvatars({
     }
     timer = window.setTimeout(talk, 2400)
 
-    // Gerak kecil khas manusia: miring kepala / angkat bahu, jarang dan pelan
     const fidget = window.setInterval(() => {
       if (document.hidden) return
       const idx = Math.floor(Math.random() * CHARACTERS.length)
@@ -423,11 +417,8 @@ export function TeamAvatars({
       window.clearTimeout(timer)
       window.clearInterval(fidget)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Saat analisis berjalan: dialog mengikuti TAHAP di stepper (bukan data backend yang bisa lebih cepat dari animasi).
-  // Karakter menjelaskan apa yang dikerjakan, lalu menyebut hasilnya tepat sebelum stepper mencentang tahap itu.
   useEffect(() => {
     if (!running) return
     const line = STAGE_SCRIPT[safeStage]
@@ -453,10 +444,8 @@ export function TeamAvatars({
       window.clearTimeout(t1)
       window.clearTimeout(t2)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, safeStage])
 
-  // Selesai bekerja (atau berhenti menunggu persetujuan): hop kecil + satu kalimat saja
   useEffect(() => {
     if (prevRunningRef.current && !running) {
       CHARACTERS.forEach((_, i) => scheduleTimeout(() => impulseBounce(i, 0.05, -3), i * 100))
@@ -464,10 +453,8 @@ export function TeamAvatars({
       scheduleTimeout(() => sayOnce(2, hasPo ? 'Draft PO siap, tolong dicek ya.' : 'Selesai, semua aman!', 'happy', 2400), 450)
     }
     prevRunningRef.current = running
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running])
 
-  // Kedip natural
   useEffect(() => {
     const localTimers: number[] = []
     CHARACTERS.forEach((c, i) => {
@@ -516,7 +503,6 @@ export function TeamAvatars({
     handleClickCharRef.current = handleClickChar
   })
 
-  // Dielus (gerakkan kursor bolak-balik di atas kepala): senyum, hati kecil, satu kalimat
   const handlePat = (idx: number) => {
     const p = physRef.current[idx]
     if (p) {
@@ -540,7 +526,6 @@ export function TeamAvatars({
     triggerWave(idx, 800)
   }
 
-  // Spring physics 60fps
   useEffect(() => {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (reduced) return
@@ -653,12 +638,10 @@ export function TeamAvatars({
           nx = (dx / (dist || 1)) * strength
           ny = (dy / (dist || 1)) * strength
         } else if (lookAt !== null && idx !== lookAt) {
-          // Teman-teman menoleh ke yang lagi bicara
           const diff = lookAt - idx
           nx = Math.sign(diff) * Math.min(0.9, 0.56 + Math.abs(diff) * 0.14)
           ny = 0.04
         } else {
-          // Santai: kadang lurus, kadang melirik teman, kadang menunduk ke meja
           const g = gazeRef.current[idx]
           if (now > g.nextAt) {
             const r = Math.random()
@@ -730,7 +713,6 @@ export function TeamAvatars({
     dragRef.current = { idx, startX: e.clientX, startY: e.clientY, dx: 0, dy: 0, moved: false }
   }
 
-  // Posisi balon dijepit di dalam scene; ekor tetap menunjuk ke karakter
   let bubbleStyle: CSSProperties | null = null
   if (bubble) {
     const maxW = Math.max(120, Math.min(250, sceneW - 16))
@@ -751,29 +733,29 @@ export function TeamAvatars({
       <svg viewBox="0 0 600 260" className="tv-svg" role="img" aria-label="Animasi sambutan Ino, Wiro, Prima, dan Tari">
         <defs>
           <linearGradient id={`${uid}-wall`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={dayMood.wallA} />
-            <stop offset="56%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor={dayMood.wallB} />
+            <stop offset="0%" stopColor={isDark ? '#1d1d1d' : dayMood.wallA} />
+            <stop offset="56%" stopColor={isDark ? '#151515' : '#FFFFFF'} />
+            <stop offset="100%" stopColor={isDark ? '#1a1a1a' : dayMood.wallB} />
           </linearGradient>
           <linearGradient id={`${uid}-win`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={dayMood.winA} />
-            <stop offset="100%" stopColor={dayMood.winB} />
+            <stop offset="0%" stopColor={isDark ? '#1f2a33' : dayMood.winA} />
+            <stop offset="100%" stopColor={isDark ? '#141a21' : dayMood.winB} />
           </linearGradient>
           <radialGradient id={`${uid}-sun`} cx="16%" cy="10%" r="60%">
-            <stop offset="0%" stopColor={dayMood.sun} stopOpacity={dayMood.sunOp} />
-            <stop offset="100%" stopColor={dayMood.sun} stopOpacity="0" />
+            <stop offset="0%" stopColor={isDark ? '#3b82f6' : dayMood.sun} stopOpacity={isDark ? 0.1 : dayMood.sunOp} />
+            <stop offset="100%" stopColor={isDark ? '#3b82f6' : dayMood.sun} stopOpacity="0" />
           </radialGradient>
           <radialGradient id={`${uid}-lamp`} cx="50%" cy="14%" r="60%">
-            <stop offset="0%" stopColor="#FFEAB5" stopOpacity={lampBright ? Math.min(0.82, dayMood.lampOp + 0.3) : dayMood.lampOp} />
+            <stop offset="0%" stopColor="#FFEAB5" stopOpacity={isDark ? 0.1 : lampBright ? Math.min(0.82, dayMood.lampOp + 0.3) : dayMood.lampOp} />
             <stop offset="100%" stopColor="#FFEAB5" stopOpacity="0" />
           </radialGradient>
           <linearGradient id={`${uid}-dtop`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FAF5EE" />
-            <stop offset="100%" stopColor="#EBE0D0" />
+            <stop offset="0%" stopColor={isDark ? '#2a2a2a' : '#FAF5EE'} />
+            <stop offset="100%" stopColor={isDark ? '#1f1f1f' : '#EBE0D0'} />
           </linearGradient>
           <linearGradient id={`${uid}-dfront`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FAF6F0" />
-            <stop offset="100%" stopColor="#FFFFFF" />
+            <stop offset="0%" stopColor={isDark ? '#222222' : '#FAF6F0'} />
+            <stop offset="100%" stopColor={isDark ? '#1b1b1b' : '#FFFFFF'} />
           </linearGradient>
 
           {CHARACTERS.map((c) => (
@@ -807,15 +789,14 @@ export function TeamAvatars({
             fill={`url(#${uid}-win)`}
             opacity="0.46"
           />
-          <line x1="98" y1="18" x2="98" y2="214" stroke="#FFFFFF" strokeWidth="3.2" opacity="0.76" />
-          <line x1="30" y1="118" x2="166" y2="118" stroke="#FFFFFF" strokeWidth="3.2" opacity="0.76" />
-          <polygon points="46,24 152,24 268,214 114,214" fill={dayMood.sun} opacity={dayMood.sunOp * 0.2} />
+          <line x1="98" y1="18" x2="98" y2="214" stroke={isDark ? '#3a4a57' : '#FFFFFF'} strokeWidth="3.2" opacity={isDark ? 0.75 : 0.76} />
+          <line x1="30" y1="118" x2="166" y2="118" stroke={isDark ? '#3a4a57' : '#FFFFFF'} strokeWidth="3.2" opacity={isDark ? 0.75 : 0.76} />
+          <polygon points="46,24 152,24 268,214 114,214" fill={isDark ? '#3b82f6' : dayMood.sun} opacity={isDark ? 0.07 : dayMood.sunOp * 0.2} />
 
-          <circle className="tv-mote" cx="118" cy="76" r="2.6" fill="#FFFFFF" />
-          <circle className="tv-mote m2" cx="242" cy="96" r="2" fill="#FFF7DC" />
-          <circle className="tv-mote m3" cx="426" cy="84" r="2.3" fill="#FFF7DC" />
+          <circle className="tv-mote" cx="118" cy="76" r="2.6" fill={isDark ? '#6b7c8c' : '#FFFFFF'} />
+          <circle className="tv-mote m2" cx="242" cy="96" r="2" fill={isDark ? '#5c6b79' : '#FFF7DC'} />
+          <circle className="tv-mote m3" cx="426" cy="84" r="2.3" fill={isDark ? '#5c6b79' : '#FFF7DC'} />
 
-          {/* Elemen gantung 1: paperclip mungil */}
           <g
             className={`tv-hang-clip tv-prop-btn ${clipBoing ? 'is-boing' : ''}`}
             onPointerDown={(e) => e.stopPropagation()}
@@ -827,11 +808,10 @@ export function TeamAvatars({
               scheduleTimeout(() => setClipBoing(false), 780)
             }}
           >
-            <line x1="196" y1="0" x2="196" y2="28" stroke="#C6D0DE" strokeWidth="1.2" />
-            <rect x="192" y="28" width="8" height="16" rx="4" fill="none" stroke="#8FA0B5" strokeWidth="1.5" />
+            <line x1="196" y1="0" x2="196" y2="28" stroke={isDark ? '#3d3d3d' : '#C6D0DE'} strokeWidth="1.2" />
+            <rect x="192" y="28" width="8" height="16" rx="4" fill="none" stroke={isDark ? '#6b6b6b' : '#8FA0B5'} strokeWidth="1.5" />
           </g>
 
-          {/* Elemen gantung 2: sticky tag PO */}
           <g
             className={`tv-hang-tag tv-prop-btn ${tagBoing ? 'is-boing' : ''} ${waitingApproval || pendingCount > 0 ? 'is-waiting' : ''}`}
             onPointerDown={(e) => e.stopPropagation()}
@@ -843,31 +823,29 @@ export function TeamAvatars({
               scheduleTimeout(() => setTagBoing(false), 780)
             }}
           >
-            <line x1="316" y1="0" x2="316" y2="26" stroke="#C6D0DE" strokeWidth="1.2" />
-            <circle cx="316" cy="28" r="2.2" fill="#94A3B8" />
-            <rect x="303" y="30" width="26" height="18" rx="4" fill="#FFF3D6" stroke="#E5B96B" strokeWidth="1" />
-            <text x="316" y="42.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#9A5B13">
+            <line x1="316" y1="0" x2="316" y2="26" stroke={isDark ? '#3d3d3d' : '#C6D0DE'} strokeWidth="1.2" />
+            <circle cx="316" cy="28" r="2.2" fill={isDark ? '#6b6b6b' : '#94A3B8'} />
+            <rect x="303" y="30" width="26" height="18" rx="4" fill={isDark ? '#3a2f1b' : '#FFF3D6'} stroke={isDark ? '#7d5d24' : '#E5B96B'} strokeWidth="1" />
+            <text x="316" y="42.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fill={isDark ? '#f0c46b' : '#9A5B13'}>
               PO
             </text>
           </g>
 
-          {/* Elemen gantung 3: lampu pendant */}
           <g
             className="tv-hang-lamp tv-prop-btn"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation()
               setLampBright((b) => !b)
-              sayOnce(3, 'Grafik aman!', 'cozy', 1350)
+              sayOnce(3, 'Aku pantau tokonya.', 'cozy', 1350)
             }}
           >
             <ellipse cx="472" cy="96" rx="124" ry="82" fill={`url(#${uid}-lamp)`} />
-            <line x1="472" y1="0" x2="472" y2="28" stroke="#B6C0CE" strokeWidth="1.5" />
-            <path d="M 452 44 C 454 30 462 25 472 25 C 482 25 490 30 492 44 Z" fill="#EAE3D8" stroke="#D6CCBC" strokeWidth="1" />
-            <ellipse cx="472" cy="44" rx="8.5" ry="3.6" fill="#FFF7DC" opacity={lampBright ? 1 : 0.78} />
+            <line x1="472" y1="0" x2="472" y2="28" stroke={isDark ? '#3a3a3a' : '#B6C0CE'} strokeWidth="1.5" />
+            <path d="M 452 44 C 454 30 462 25 472 25 C 482 25 490 30 492 44 Z" fill={isDark ? '#333333' : '#EAE3D8'} stroke={isDark ? '#4a4a4a' : '#D6CCBC'} strokeWidth="1" />
+            <ellipse cx="472" cy="44" rx="8.5" ry="3.6" fill={isDark ? '#ffd98a' : '#FFF7DC'} opacity={isDark ? (lampBright ? 1 : 0.55) : lampBright ? 1 : 0.78} />
           </g>
 
-          {/* Tanaman kiri */}
           <g
             className="tv-prop-btn"
             onPointerDown={(e) => e.stopPropagation()}
@@ -881,15 +859,14 @@ export function TeamAvatars({
             }}
           >
             <g className={`tv-plant ${plantRustle ? 'is-rustle' : ''}`}>
-              <path d="M 24 202 Q 8 174 4 156 Q 22 164 26 201 Z" fill="#A6CBB5" />
-              <path d="M 26 202 Q 28 162 20 140 Q 36 156 32 201 Z" fill="#88B29A" />
-              <path d="M 28 202 Q 42 172 52 158 Q 40 182 32 202 Z" fill="#B6D6C2" />
+              <path d="M 24 202 Q 8 174 4 156 Q 22 164 26 201 Z" fill={isDark ? '#3f6b55' : '#A6CBB5'} />
+              <path d="M 26 202 Q 28 162 20 140 Q 36 156 32 201 Z" fill={isDark ? '#315544' : '#88B29A'} />
+              <path d="M 28 202 Q 42 172 52 158 Q 40 182 32 202 Z" fill={isDark ? '#4a7a62' : '#B6D6C2'} />
             </g>
-            <path d="M 16 194 L 38 194 L 35 214 L 19 214 Z" fill="#DECBB8" />
+            <path d="M 16 194 L 38 194 L 35 214 L 19 214 Z" fill={isDark ? '#4a4037' : '#DECBB8'} />
           </g>
         </g>
 
-        {/* 4 Karakter */}
         {CHARACTERS.map((char, idx) => {
           const isFocus = idx === (hoveredIdx ?? speakerIdx)
           const isSpeaking = bubble?.idx === idx
@@ -1143,13 +1120,11 @@ export function TeamAvatars({
           )
         })}
 
-        {/* Meja kayu hangat */}
         <rect x="0" y="220" width="600" height="40" fill={`url(#${uid}-dfront)`} />
         <rect x="0" y="212" width="600" height="8" fill={`url(#${uid}-dtop)`} />
-        <line x1="0" y1="212" x2="600" y2="212" stroke="#DFD2C0" strokeWidth="1" />
-        <line x1="0" y1="220" x2="600" y2="220" stroke="#E7DCD0" strokeWidth="1" opacity="0.7" />
+        <line x1="0" y1="212" x2="600" y2="212" stroke={isDark ? '#333333' : '#DFD2C0'} strokeWidth="1" />
+        <line x1="0" y1="220" x2="600" y2="220" stroke={isDark ? '#2c2c2c' : '#E7DCD0'} strokeWidth="1" opacity="0.7" />
 
-        {/* Cangkir kopi */}
         <g
           className={`tv-mug tv-prop-btn ${mugHot ? 'is-hot' : ''}`}
           transform="translate(154, 197)"
@@ -1162,23 +1137,21 @@ export function TeamAvatars({
             scheduleTimeout(() => setMugHot(false), 2200)
           }}
         >
-          <ellipse cx="9.5" cy="18.2" rx="10" ry="2.2" fill="#8C7156" opacity="0.16" />
-          <path className="tv-steam" d="M 6.5 -1 Q 4 -6 7.5 -10" fill="none" stroke="#CBD5E1" strokeWidth="1.5" strokeLinecap="round" />
-          <path className="tv-steam s2" d="M 12.5 0 Q 15 -5 11.5 -10" fill="none" stroke="#CBD5E1" strokeWidth="1.4" strokeLinecap="round" />
-          <rect x="1.5" y="2.5" width="16" height="15" rx="3.5" fill="#FFFDF9" stroke="#D7CCBC" strokeWidth="1" />
-          <path d="M 17.5 6.5 C 22 6.5 22 13.5 17.5 13.5" fill="none" stroke="#D7CCBC" strokeWidth="1.8" strokeLinecap="round" />
+          <ellipse cx="9.5" cy="18.2" rx="10" ry="2.2" fill="#000000" opacity="0.3" />
+          <path className="tv-steam" d="M 6.5 -1 Q 4 -6 7.5 -10" fill="none" stroke={isDark ? '#5c5c5c' : '#CBD5E1'} strokeWidth="1.5" strokeLinecap="round" />
+          <path className="tv-steam s2" d="M 12.5 0 Q 15 -5 11.5 -10" fill="none" stroke={isDark ? '#5c5c5c' : '#CBD5E1'} strokeWidth="1.4" strokeLinecap="round" />
+          <rect x="1.5" y="2.5" width="16" height="15" rx="3.5" fill={isDark ? '#2a2a2a' : '#FFFDF9'} stroke={isDark ? '#4a4a4a' : '#D7CCBC'} strokeWidth="1" />
+          <path d="M 17.5 6.5 C 22 6.5 22 13.5 17.5 13.5" fill="none" stroke={isDark ? '#4a4a4a' : '#D7CCBC'} strokeWidth="1.8" strokeLinecap="round" />
           <rect x="3.5" y="6.8" width="12" height="2.2" rx="1.1" fill="#C98A60" opacity="0.52" />
         </g>
 
-        {/* Sukulen kanan */}
         <g transform="translate(566, 199)">
-          <ellipse cx="9" cy="16.2" rx="9" ry="2" fill="#8C7156" opacity="0.14" />
-          <path d="M 3 15.5 L 15 15.5 L 13.5 8 L 4.5 8 Z" fill="#E4D7C8" />
-          <ellipse cx="9" cy="7" rx="5.2" ry="3" fill="#8CB49C" />
-          <ellipse cx="9" cy="5.2" rx="3.2" ry="2.4" fill="#A6CBB5" />
+          <ellipse cx="9" cy="16.2" rx="9" ry="2" fill="#000000" opacity="0.28" />
+          <path d="M 3 15.5 L 15 15.5 L 13.5 8 L 4.5 8 Z" fill={isDark ? '#4a4037' : '#E4D7C8'} />
+          <ellipse cx="9" cy="7" rx="5.2" ry="3" fill={isDark ? '#3f6b55' : '#8CB49C'} />
+          <ellipse cx="9" cy="5.2" rx="3.2" ry="2.4" fill={isDark ? '#4a7a62' : '#A6CBB5'} />
         </g>
 
-        {/* Properti meja & tangan santai */}
         {CHARACTERS.map((char, idx) => {
           const isWaving = Boolean(wavingMap[char.id])
           const isRight = char.waveSide === 'right'
@@ -1188,7 +1161,7 @@ export function TeamAvatars({
             <g key={`desk-${char.id}`} transform={`translate(${char.cx}, 26)`}>
               {char.id === 'ino' && (
                 <>
-                  <ellipse cx="-21" cy="191.5" rx="16" ry="2.4" fill="#8C7156" opacity="0.16" />
+                  <ellipse cx="-21" cy="191.5" rx="16" ry="2.4" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.3 : 0.16} />
                   <g
                     className="tv-prop-btn"
                     onPointerDown={(e) => e.stopPropagation()}
@@ -1199,17 +1172,17 @@ export function TeamAvatars({
                     }}
                   >
                     <g className="tv-prop-lift" transform="translate(-35, 160) rotate(-4)">
-                      <rect x="0" y="2" width="27" height="31" rx="4" fill="#C99A6A" stroke="#B08152" strokeWidth="0.9" />
+                      <rect x="0" y="2" width="27" height="31" rx="4" fill={isDark ? '#4a3b2b' : '#C99A6A'} stroke={isDark ? '#33291e' : '#B08152'} strokeWidth="0.9" />
                       <rect x="8.5" y="-1" width="10" height="5" rx="2" fill="#64748B" />
-                      <rect x="3" y="6" width="21" height="23" rx="2" fill="#FFFFFF" />
+                      <rect x="3" y="6" width="21" height="23" rx="2" fill={isDark ? '#2a2a2a' : '#FFFFFF'} />
                       <path d="M 6 12.5 L 7.8 14.3 L 11 10.5" fill="none" stroke="#2E9E6B" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                      <line x1="13.5" y1="12.5" x2="20.5" y2="12.5" stroke="#CBD5E1" strokeWidth="1.7" strokeLinecap="round" />
+                      <line x1="13.5" y1="12.5" x2="20.5" y2="12.5" stroke={isDark ? '#4a4a4a' : '#CBD5E1'} strokeWidth="1.7" strokeLinecap="round" />
                       <path d="M 6 19 L 7.8 20.8 L 11 17" fill="none" stroke="#2E9E6B" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                      <line x1="13.5" y1="19" x2="19.5" y2="19" stroke="#CBD5E1" strokeWidth="1.7" strokeLinecap="round" />
+                      <line x1="13.5" y1="19" x2="19.5" y2="19" stroke={isDark ? '#4a4a4a' : '#CBD5E1'} strokeWidth="1.7" strokeLinecap="round" />
                     </g>
                     {urgentCount > 0 && (
                       <g transform="translate(-8, 161)">
-                        <rect x="-8" y="-8" width="16" height="16" rx="8" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.6" />
+                        <rect x="-8" y="-8" width="16" height="16" rx="8" fill="#DC2626" stroke={isDark ? '#1b1b1b' : '#FFFFFF'} strokeWidth="1.6" />
                         <text x="0" y="3.1" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#FFFFFF">
                           {urgentCount > 9 ? '9+' : urgentCount}
                         </text>
@@ -1225,7 +1198,7 @@ export function TeamAvatars({
 
               {char.id === 'wiro' && (
                 <>
-                  <ellipse cx="-8" cy="191.5" rx="23" ry="2.6" fill="#8C7156" opacity="0.18" />
+                  <ellipse cx="-8" cy="191.5" rx="23" ry="2.6" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.32 : 0.18} />
                   <g
                     className={`tv-box tv-prop-btn ${boxOpen ? 'is-open' : ''}`}
                     onPointerDown={(e) => e.stopPropagation()}
@@ -1255,7 +1228,7 @@ export function TeamAvatars({
 
               {char.id === 'prima' && (
                 <>
-                  <ellipse cx="-16" cy="191.5" rx="18" ry="2.4" fill="#8C7156" opacity="0.16" />
+                  <ellipse cx="-16" cy="191.5" rx="18" ry="2.4" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.3 : 0.16} />
                   <g
                     className="tv-prop-btn"
                     onPointerDown={(e) => e.stopPropagation()}
@@ -1266,13 +1239,13 @@ export function TeamAvatars({
                     }}
                   >
                     <g className="tv-prop-lift" transform="translate(-33, 165) rotate(-3)">
-                      <rect x="3" y="-3" width="25" height="11" rx="2" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="0.9" />
+                      <rect x="3" y="-3" width="25" height="11" rx="2" fill={isDark ? '#2a2a2a' : '#FFFFFF'} stroke={isDark ? '#3d3d3d' : '#E2E8F0'} strokeWidth="0.9" />
                       <rect x="0" y="2" width="32" height="25" rx="4" fill="#E5732B" stroke="#C85D1B" strokeWidth="0.9" />
                       <rect x="5" y="8.5" width="14" height="2.8" rx="1.4" fill="#FFF7F2" opacity="0.9" />
                     </g>
                     {pendingCount > 0 && (
                       <g transform="translate(-1, 165)">
-                        <rect x="-8.5" y="-8.5" width="17" height="17" rx="8.5" fill="#D97706" stroke="#FFFFFF" strokeWidth="1.7" />
+                        <rect x="-8.5" y="-8.5" width="17" height="17" rx="8.5" fill="#D97706" stroke={isDark ? '#1b1b1b' : '#FFFFFF'} strokeWidth="1.7" />
                         <text x="0" y="3.2" textAnchor="middle" fontSize="9" fontWeight="700" fill="#FFFFFF">
                           {pendingCount > 9 ? '9+' : pendingCount}
                         </text>
@@ -1288,20 +1261,20 @@ export function TeamAvatars({
 
               {char.id === 'tari' && (
                 <>
-                  <ellipse cx="14" cy="191.5" rx="20" ry="2.4" fill="#8C7156" opacity="0.16" />
+                  <ellipse cx="14" cy="191.5" rx="20" ry="2.4" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.3 : 0.16} />
                   <g
                     className={`tv-tablet tv-prop-btn ${laptopLive ? 'is-live' : ''}`}
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation()
                       setTabletBoost(true)
-                      sayOnce(3, 'Grafik aman!', 'happy', 1250)
+                      sayOnce(3, 'Aku pantau tokonya.', 'happy', 1250)
                       scheduleTimeout(() => setTabletBoost(false), 1700)
                     }}
                   >
                     <g className="tv-prop-lift" transform="translate(-4, 167)">
                       <rect x="0" y="0" width="36" height="24" rx="4.5" fill="#232D3F" />
-                      <rect x="2.6" y="2.6" width="30.8" height="18.8" rx="2.5" fill="#F8FAFC" />
+                      <rect x="2.6" y="2.6" width="30.8" height="18.8" rx="2.5" fill={isDark ? '#1f1f1f' : '#F8FAFC'} />
                       <rect className="tv-bar b1" x="7" y="13" width="4.8" height="5.8" rx="1.2" fill="#C4B5FD" />
                       <rect className="tv-bar b2" x="15.5" y="9.5" width="4.8" height="9.3" rx="1.2" fill="#A78BFA" />
                       <rect className="tv-bar b3" x="24" y="6" width="4.8" height="12.8" rx="1.2" fill="#8A5CE0" />
@@ -1318,7 +1291,6 @@ export function TeamAvatars({
         })}
       </svg>
 
-      {/* Memo estafet di meja */}
       {running && (
         <div
           className="tv-memo"
@@ -1327,7 +1299,6 @@ export function TeamAvatars({
         />
       )}
 
-      {/* Balon estafet tunggal */}
       {bubble && bubbleStyle && (
         <span key={`pop-${bubble.id}`} className="tv-pop" style={bubbleStyle}>
           {bubble.text}

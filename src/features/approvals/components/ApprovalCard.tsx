@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { ArrowLeftRight, Minus, Plus } from 'lucide-react'
 import type { Approval } from '../../../types/models'
 import { formatRupiah } from '../../../lib/format'
-import { canDecide } from '../../../lib/permission'
+import { canDecide, PO_LIMIT } from '../../../lib/permission'
+import { alertRoleRequired } from '../../../lib/role-alert'
+import type { Role } from '../../../types/roles'
 import { useAuthStore } from '../../../stores/auth-store'
 import { ApprovalModifyDialog } from './ApprovalModifyDialog'
 import { ApprovalRejectDialog } from './ApprovalRejectDialog'
@@ -99,7 +101,8 @@ export function ApprovalCard({
     action_type: approval.type,
     payload: { total: approval.amount },
   })
-  const decisionDisabled = disabled || !allowedToDecide
+  const roleLocked = !allowedToDecide
+  const decisionDisabled = disabled || roleLocked
   const meta = approval as ApprovalMeta
   const isPo = approval.type === 'purchase_order'
   const typeClass =
@@ -118,6 +121,19 @@ export function ApprovalCard({
       : initialQty && approval.amount && approval.amount > 0
         ? approval.amount / initialQty
         : null
+
+  const decisionRoles: Role[] =
+    isPo && (approval.amount ?? 0) >= PO_LIMIT
+      ? ['ops_manager']
+      : approval.type === 'purchase_order' || approval.type === 'stock_transfer'
+        ? ['ops_manager', 'procurement_staff']
+        : ['ops_manager']
+  const decisionDeniedMessage =
+    isPo && (approval.amount ?? 0) >= PO_LIMIT
+      ? 'PO di atas Rp5.000.000 hanya dapat diputuskan Manajer Operasional.'
+      : approval.type === 'purchase_order' || approval.type === 'stock_transfer'
+        ? 'Hanya Manajer Operasional atau Staf Procurement yang dapat memutuskan usulan ini.'
+        : 'Hanya Manajer Operasional yang dapat memutuskan usulan ini.'
 
   const [qty, setQty] = useState<number>(initialQty ?? 1)
   const [modifyOpen, setModifyOpen] = useState(false)
@@ -164,8 +180,17 @@ export function ApprovalCard({
                   <button
                     type="button"
                     className="ap-step-btn"
-                    disabled={disabled || qty <= qtyStep}
-                    onClick={() => setQty((prev) => Math.max(qtyStep, prev - qtyStep))}
+                    data-role-locked={roleLocked ? 'true' : undefined}
+                    disabled={roleLocked ? undefined : disabled || qty <= qtyStep}
+                    aria-disabled={decisionDisabled}
+                    onClick={() => {
+                      if (roleLocked) {
+                        alertRoleRequired(decisionRoles, { action: 'approval:decide', message: decisionDeniedMessage })
+                        return
+                      }
+                      if (disabled || qty <= qtyStep) return
+                      setQty((prev) => Math.max(qtyStep, prev - qtyStep))
+                    }}
                     aria-label="Kurangi jumlah"
                   >
                     <Minus size={14} strokeWidth={2.4} />
@@ -174,8 +199,17 @@ export function ApprovalCard({
                   <button
                     type="button"
                     className="ap-step-btn"
-                    disabled={disabled}
-                    onClick={() => setQty((prev) => prev + qtyStep)}
+                    data-role-locked={roleLocked ? 'true' : undefined}
+                    disabled={roleLocked ? undefined : disabled}
+                    aria-disabled={decisionDisabled}
+                    onClick={() => {
+                      if (roleLocked) {
+                        alertRoleRequired(decisionRoles, { action: 'approval:decide', message: decisionDeniedMessage })
+                        return
+                      }
+                      if (disabled) return
+                      setQty((prev) => prev + qtyStep)
+                    }}
                     aria-label="Tambah jumlah"
                   >
                     <Plus size={14} strokeWidth={2.4} />
@@ -208,33 +242,45 @@ export function ApprovalCard({
         <div className="ap-actions">
           <button
             type="button"
-            className="ap-btn ap-btn--primary"
-            disabled={decisionDisabled}
-            onClick={handlePrimaryClick}
+            className={`ap-btn ap-btn--primary${roleLocked ? ' is-role-locked' : ''}`}
+            disabled={disabled && !roleLocked}
+            aria-disabled={decisionDisabled}
+            title={roleLocked ? decisionDeniedMessage : undefined}
+            onClick={() =>
+              roleLocked ? alertRoleRequired(decisionRoles, { action: 'approval:decide', message: decisionDeniedMessage }) : handlePrimaryClick()
+            }
           >
             Setujui
           </button>
           {initialQty === null && (
             <button
               type="button"
-              className="ap-btn ap-btn--outline"
-              disabled={decisionDisabled}
-              onClick={() => setModifyOpen(true)}
+              className={`ap-btn ap-btn--outline${roleLocked ? ' is-role-locked' : ''}`}
+              disabled={disabled && !roleLocked}
+              aria-disabled={decisionDisabled}
+              title={roleLocked ? decisionDeniedMessage : undefined}
+              onClick={() =>
+                roleLocked ? alertRoleRequired(decisionRoles, { action: 'approval:decide', message: decisionDeniedMessage }) : setModifyOpen(true)
+              }
             >
               Ubah usulan
             </button>
           )}
           <button
             type="button"
-            className="ap-btn ap-btn--outline"
-            disabled={decisionDisabled}
-            onClick={() => setRejectOpen(true)}
+            className={`ap-btn ap-btn--outline${roleLocked ? ' is-role-locked' : ''}`}
+            disabled={disabled && !roleLocked}
+            aria-disabled={decisionDisabled}
+            title={roleLocked ? decisionDeniedMessage : undefined}
+            onClick={() =>
+              roleLocked ? alertRoleRequired(decisionRoles, { action: 'approval:decide', message: decisionDeniedMessage }) : setRejectOpen(true)
+            }
           >
             Tolak
           </button>
           {!allowedToDecide && (
             <span className="ap-btn-note">
-              PO di atas Rp5.000.000 hanya dapat diputuskan Manajer Operasional.
+              {decisionDeniedMessage}
             </span>
           )}
           <button

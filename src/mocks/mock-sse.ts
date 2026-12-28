@@ -1,12 +1,6 @@
 import type { AgentEvent, AgentRun, ConflictItem, FieldTask } from '../types/agent'
 import { completeAllTasks, patchRun, updateRunStatus, now } from './dummy-data'
 
-/**
- * Simulasi SSE mode dummy (VITE_USE_MOCK=true) mengikuti event backend 5.2:
- * snapshot.created → division.started → division.report →
- * synthesis.conflict → brief.ready → waiting_approval → run.resumed →
- * run.executing → task.completed → audit.closed → telegram.sent → run.completed
- */
 
 function wait(milliseconds: number, signal: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {
@@ -71,7 +65,10 @@ function buildBrief(runId: string, approvalTitle: string) {
         conflict: true,
         conflictNote: 'Transfer gudang vs PO: stok pusat cukup sebagian, PO menutup sisa.',
         plan: { action_type: 'purchase_order', qty: 120, supplier_name: 'PT Sumber Pangan', total: 360000, lead_time_days: 3 },
-        evidence: ['forecast_demand: rata-rata 9,7 unit/hari', 'get_supplier_options: PT Sumber Pangan 0,98'],
+        evidence: [
+          { tool: 'forecast_demand', summary: 'rata-rata 9,7 unit/hari' },
+          { tool: 'get_supplier_options', summary: 'PT Sumber Pangan 0,98' },
+        ],
       },
       {
         id: `${briefId}-item-2`,
@@ -82,7 +79,10 @@ function buildBrief(runId: string, approvalTitle: string) {
         category: 'Minuman',
         conflict: false,
         plan: { action_type: 'stock_transfer', qty: 24, from_location_name: 'Gudang Pusat', to_location_name: 'Cabang A' },
-        evidence: ['get_warehouse_stock: 90 unit di Gudang Pusat', 'get_inventory_snapshot: on_hand 30 < ROP 42'],
+        evidence: [
+          { tool: 'get_warehouse_stock', summary: '90 unit di Gudang Pusat' },
+          { tool: 'get_inventory_snapshot', summary: 'on_hand 30 < ROP 42' },
+        ],
       },
       {
         id: `${briefId}-item-3`,
@@ -93,7 +93,10 @@ function buildBrief(runId: string, approvalTitle: string) {
         category: 'Minuman',
         conflict: false,
         plan: { action_type: 'fill_shelf', qty: 36, to_location_name: 'Rak Cabang A' },
-        evidence: ['get_sales_history: promo +12% penjualan', 'propose_shelf_replenishment: backroom 60 unit'],
+        evidence: [
+          { tool: 'get_sales_history', summary: 'promo +12% penjualan' },
+          { tool: 'propose_shelf_replenishment', summary: 'backroom 60 unit' },
+        ],
       },
       {
         id: `${briefId}-item-4`,
@@ -104,7 +107,10 @@ function buildBrief(runId: string, approvalTitle: string) {
         category: 'Bahan Pokok',
         conflict: false,
         plan: { action_type: 'purchase_order', qty: 60, supplier_name: 'PT Sumber Pangan', total: 780000, lead_time_days: 4 },
-        evidence: ['forecast_demand: rata-rata 8 unit/hari', 'get_open_orders: tidak ada PO berjalan'],
+        evidence: [
+          { tool: 'forecast_demand', summary: 'rata-rata 8 unit/hari' },
+          { tool: 'get_open_orders', summary: 'tidak ada PO berjalan' },
+        ],
       },
     ],
     recommendations: [`Prioritaskan ${approvalTitle}`, 'Selaraskan transfer gudang dengan PO sebelum eksekusi'],
@@ -112,7 +118,6 @@ function buildBrief(runId: string, approvalTitle: string) {
   }
 }
 
-/** Ambil keputusan approval dari store dummy (diisi handler saat approve/modify/reject). */
 function waitForDecision(runId: string, signal: AbortSignal): Promise<string | null> {
   const { getDecision, onDecision } = decisionHub
   const existing = getDecision(runId)
@@ -131,7 +136,6 @@ function waitForDecision(runId: string, signal: AbortSignal): Promise<string | n
   })
 }
 
-/** Jembatan keputusan approval: dummy handlers menulis, mock-sse membaca. */
 export const decisionHub = (() => {
   const decisions = new Map<string, string>()
   const waiters = new Map<string, (decision: string) => void>()
@@ -174,11 +178,9 @@ export async function streamMockRun(run: AgentRun, onEvent: (event: AgentEvent) 
   onEvent({ type: 'run.started', runId: run.id, goal: run.goal, snapshotId })
   if (!(await wait(120, signal))) return stop()
 
-  // Langkah 1: snapshot dibekukan
   onEvent({ type: 'snapshot.created', runId: run.id, snapshotId, takenAt: now(), positions: 28 })
   if (!(await wait(140, signal))) return stop()
 
-  // Langkah 2-3: 4 divisi paralel
   const divisions: Array<'inventory' | 'warehouse' | 'procurement' | 'store'> = ['inventory', 'warehouse', 'procurement', 'store']
   for (const division of divisions) onEvent({ type: 'division.started', runId: run.id, division, snapshotId })
   const reports: Array<{ division: typeof divisions[number]; summary: string; count: number }> = [
@@ -193,20 +195,17 @@ export async function streamMockRun(run: AgentRun, onEvent: (event: AgentEvent) 
   }
   if (!(await wait(160, signal))) return stop()
 
-  // Langkah 4: sintesis & brief
   for (const conflict of MOCK_CONFLICTS) onEvent({ type: 'synthesis.conflict', runId: run.id, conflict })
   const brief = buildBrief(run.id, approvalTitle)
   patchRun(run.id, { brief, briefId: brief.id })
   onEvent({ type: 'brief.ready', runId: run.id, briefId: brief.id, brief, conflicts: MOCK_CONFLICTS })
   if (!(await wait(180, signal))) return stop()
 
-  // Langkah 5: usulan menunggu persetujuan
   onEvent({ type: 'waiting_approval', runId: run.id, approvalId, title: approvalTitle })
   updateRunStatus(run.id, 'awaiting_approval')
   const decision = await waitForDecision(run.id, signal)
   if (!decision || signal.aborted) return stop()
 
-  // Langkah 6-7: keputusan → eksekusi & field tasks
   updateRunStatus(run.id, 'executing')
   onEvent({ type: 'run.resumed', runId: run.id, approvalId, decision })
   const tasks = buildFieldTasks(run.id, decision, approvalTitle)
@@ -217,7 +216,6 @@ export async function streamMockRun(run: AgentRun, onEvent: (event: AgentEvent) 
   onEvent({ type: 'run.executing', runId: run.id, taskCount: tasks.length, tasks })
   if (!(await wait(160, signal))) return stop()
 
-  // Langkah 8: staf menyelesaikan tugas
   for (const task of tasks) {
     if (!(await wait(160, signal))) return stop()
     onEvent({ type: 'task.completed', runId: run.id, taskId: task.id, taskKind: task.kind, task: { ...task, status: 'done', completedAt: now() } })
@@ -225,11 +223,9 @@ export async function streamMockRun(run: AgentRun, onEvent: (event: AgentEvent) 
   completeAllTasks(run.id)
   if (!(await wait(140, signal))) return stop()
 
-  // Langkah 9: audit ditutup
   onEvent({ type: 'audit.closed', runId: run.id, closedAt: now(), completionReason: 'all_done' })
   if (!(await wait(140, signal))) return stop()
 
-  // Langkah 10: telegram
   onEvent({
     type: 'telegram.sent', runId: run.id, status: 'sent',
     delivery: { status: 'sent', kind: 'final_report', chat: '@jagarak_ops', messageId: `tg-${Date.now()}`, sentAt: now(), preview: `Laporan akhir run ${run.id}: keputusan ${decision}, ${tasks.length} tugas lapangan selesai, audit ditutup.` },

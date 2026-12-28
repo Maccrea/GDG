@@ -52,22 +52,18 @@ export async function getSuppliers(filters: ListFilters = {}) {
   }))
 }
 
-/** Dokumen 4.2: Daftar lokasi (warehouse / backroom / shelf). */
 export async function getLocations(filters: ListFilters = {}) {
   return (await masterService.listLocations(filters)).data
 }
 
-/** Dokumen 4.2: Daftar kategori beserta parameter ROP. */
 export async function getCategories(filters: ListFilters = {}) {
   return (await masterService.listCategories(filters)).data
 }
 
-/** Dokumen 4.2: Daftar sektor (opsional). */
 export async function getSectors() {
   return (await masterService.listSectors()).data
 }
 
-/** Dokumen 4.2: Ubah parameter kategori (ops_manager). */
 export function updateCategory(
   id: string,
   body: Partial<Pick<Category, 'service_level' | 'default_lead_time_days' | 'pack_size' | 'moq' | 'po_threshold'>>,
@@ -75,12 +71,10 @@ export function updateCategory(
   return masterService.updateCategory(id, body)
 }
 
-/** Dokumen 4.2: Simulasi dampak perubahan ROP tanpa menyimpan (ops_manager). */
 export function previewCategory(id: string, body: Record<string, unknown>) {
   return masterService.previewCategory(id, body)
 }
 
-/** Dokumen 4.2: Tambah / ubah produk & supplier (ops_manager). */
 export const createProduct = masterService.createProduct
 export const updateProduct = masterService.updateProduct
 export const createSupplier = masterService.createSupplier

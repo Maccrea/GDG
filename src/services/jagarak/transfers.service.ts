@@ -21,7 +21,6 @@ export type TransferOut = {
   action_id?: string | null
   items?: TransferItemOut[]
   created_at?: string
-  /** alias lama (mock) */
   transfer_number?: string
   eta?: string | null
   product_id?: string
@@ -39,17 +38,14 @@ export type ReceiveTransferOut = {
   [key: string]: unknown
 }
 
-/** GET /transfers (M, W, P, S; store_staff otomatis difilter) */
 export function listTransfers(filters: { status?: string; page?: number; limit?: number } = {}) {
   return http<ListResponse<TransferOut>>(`/transfers?${qs({ limit: 100, ...filters })}`)
 }
 
-/** POST /transfers/:id/dispatch (W) — status → in_transit */
 export function dispatchTransfer(transferId: string) {
   return http<DispatchTransferOut>(`/transfers/${encodeURIComponent(transferId)}/dispatch`, { method: 'POST' })
 }
 
-/** POST /transfers/:id/receive (S, cabang sendiri) */
 export function receiveTransfer(
   transferId: string,
   items: Array<{ product_id?: string; qty_received: number }>,

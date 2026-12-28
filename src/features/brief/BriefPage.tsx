@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Send, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState } from '../../components/shared/EmptyState'
@@ -36,7 +36,6 @@ function planSummary(plan: BriefPlanView): string {
 }
 
 export function BriefPage() {
-  const queryClient = useQueryClient()
   const user = useAuthStore((state) => state.user)
   const activeRunId = useUiStore((state) => state.activeRunId)
   const canSendTelegram = canDo(user?.role, 'telegram:send')
@@ -50,7 +49,6 @@ export function BriefPage() {
 
   const runsQuery = useQuery({ queryKey: ['runs'], queryFn: () => getRuns({ limit: 30 }) })
   const runs = useMemo(() => runsQuery.data ?? [], [runsQuery.data])
-  // Run terbaru yang sudah punya brief (atau yang sedang aktif dipilih).
   const effectiveRunId = useMemo(() => {
     if (selectedRunId) return selectedRunId
     return runs.find((run) => run.brief)?.id ?? runs[0]?.id ?? null
@@ -79,11 +77,10 @@ export function BriefPage() {
     try {
       const result = await sendBriefSummary(effectiveRunId)
       if (result.status === 'failed') {
-        toast.error('Ringkasan Brief gagal dikirim ke Telegram. Coba kirim ulang dari Riwayat Telegram.')
+        toast.error('Ringkasan Brief gagal dikirim ke Telegram.')
       } else {
         toast.success('Ringkasan Brief dikirim ke Telegram.')
       }
-      void queryClient.invalidateQueries({ queryKey: ['telegram-logs'] })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Gagal mengirim Brief ke Telegram.')
     } finally {
@@ -110,9 +107,14 @@ export function BriefPage() {
         {evidence.length === 0 ? (
           <span>Belum ada bukti pendukung.</span>
         ) : (
-          <ul>
+          <ul className="brief-evidence-list">
             {evidence.map((entry, index) => (
-              <li key={`${remote.id}-ev-${index}`}>{entry}</li>
+              <li className="brief-evidence-item" key={`${remote.id}-ev-${index}`}>
+                {entry.tool && <code className="brief-evidence-tool">{entry.tool}</code>}
+                <span className="brief-evidence-summary">
+                  {entry.summary || 'Bukti dari tool tercatat.'}
+                </span>
+              </li>
             ))}
           </ul>
         )}

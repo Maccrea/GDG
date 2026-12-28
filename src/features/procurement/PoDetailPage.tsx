@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
-import { ArrowLeft, Download, PackageCheck } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Download, Info, Lock, PackageCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { downloadFile } from '../../lib/desktop'
 import { formatDaysUntil, formatRupiah } from '../../lib/format'
 import { canDo } from '../../lib/permission'
+import { alertRoleRequired } from '../../lib/role-alert'
 import { useAuthStore } from '../../stores/auth-store'
 import {
   downloadPurchaseOrder,
@@ -18,8 +19,23 @@ import {
 import { GoodsReceiptDialog } from './components/GoodsReceiptDialog'
 import { PoProgressBar } from './components/PoProgressBar'
 import { PoTimeline } from './components/PoTimeline'
-import { PO_STATUS_META, normalizePoStatus } from './procurement-utils'
+import {
+  PO_STATUS_META,
+  formatLocation,
+  formatPoRef,
+  normalizePoStatus,
+  type PoItemWithPrice,
+  type PurchaseOrderWithMeta,
+} from './procurement-utils'
 import './procurement.css'
+
+function inferDownloadMime(filename: string): string {
+  const lower = filename.toLowerCase()
+  if (lower.endsWith('.pdf')) return 'application/pdf'
+  if (lower.endsWith('.csv')) return 'text/csv;charset=utf-8'
+  if (lower.endsWith('.html')) return 'text/html;charset=utf-8'
+  return 'text/plain;charset=utf-8'
+}
 
 export function PoDetailPage() {
   const { id = '' } = useParams()
@@ -29,6 +45,7 @@ export function PoDetailPage() {
   const canReceivePo = canDo(role, 'po:receive')
   const [receiptOpen, setReceiptOpen] = useState(false)
   const [downloading, setDownloading] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const query = useQuery({
     queryKey: ['purchase-order', id],
@@ -57,6 +74,7 @@ export function PoDetailPage() {
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : 'Penerimaan gagal disimpan.'),
   })
+
   const supplierUpdate = useMutation({
     mutationFn: (status: 'confirmed' | 'shipped') => simulateSupplierUpdate(id, status),
     onSuccess: async () => {
@@ -97,18 +115,48 @@ export function PoDetailPage() {
   }
 
   const { data: order, timeline } = query.data
+  const detailOrder = order as PurchaseOrderWithMeta
+  const lineItems: PoItemWithPrice[] = detailOrder.items
+  const hasPricing = lineItems.some(
+    (item) => item.unitPrice !== undefined || item.subtotal !== undefined,
+  )
+
+  const shortRef = formatPoRef(order.id)
+  const rawId = detailOrder.backendId ?? order.id
+  const locationLabel = formatLocation(order.deliveryLocation, detailOrder.deliveryLocationName)
   const statusKey = normalizePoStatus(order.status)
   const meta = PO_STATUS_META[statusKey]
-  const totalOrdered = order.items.reduce((sum, item) => sum + item.quantity, 0)
-  const totalReceived = order.items.reduce((sum, item) => sum + item.received, 0)
+  const totalOrdered = lineItems.reduce((sum, item) => sum + item.quantity, 0)
+  const totalReceived = lineItems.reduce((sum, item) => sum + item.received, 0)
+  const overallPct =
+    totalOrdered > 0 ? Math.min(100, Math.round((totalReceived / totalOrdered) * 100)) : 0
+
+  const subtitleParts = [
+    order.supplier,
+    `Tujuan: ${locationLabel}`,
+    order.expectedAt && statusKey !== 'received' && statusKey !== 'cancelled'
+      ? formatDaysUntil(order.expectedAt)
+      : null,
+  ].filter(Boolean)
+
+  async function handleCopyId() {
+    try {
+      await navigator.clipboard.writeText(rawId)
+      setCopied(true)
+      toast.success(`ID disalin: ${shortRef}`)
+      window.setTimeout(() => setCopied(false), 1500)
+    } catch {
+      toast.error('Gagal menyalin ID purchase order.')
+    }
+  }
 
   async function handleDownload() {
     setDownloading(true)
     try {
       const file = await downloadPurchaseOrder(id)
-      downloadFile(file.filename, file.content, 'text/plain')
+      downloadFile(file.filename, file.content, inferDownloadMime(file.filename))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'PDF PO gagal diunduh.')
+      toast.error(error instanceof Error ? error.message : 'Dokumen PO gagal diunduh.')
     } finally {
       setDownloading(false)
     }
@@ -124,20 +172,23 @@ export function PoDetailPage() {
         <ArrowLeft size={15} /> Kembali ke Pengadaan
       </button>
 
-      {/* Hero Ringkasan PO */}
       <div className="proc-card proc-detail-hero">
         <div className="proc-detail-top">
           <div>
             <div className="proc-detail-title-row">
-              <h1>{order.id}</h1>
+              <h1 title={rawId}>{shortRef}</h1>
+              <button
+                type="button"
+                className={`proc-detail-copy${copied ? ' is-copied' : ''}`}
+                title={`Salin ID lengkap (${rawId})`}
+                aria-label={`Salin ID ${shortRef}`}
+                onClick={() => void handleCopyId()}
+              >
+                {copied ? <Check size={14} strokeWidth={2.4} /> : <Copy size={14} strokeWidth={2} />}
+              </button>
               <span className={`proc-pill tone-${meta.tone}`}>{meta.label}</span>
             </div>
-            <p className="proc-detail-sub">
-              {order.supplier} · Tujuan: {order.deliveryLocation}
-              {order.expectedAt && statusKey !== 'received' && statusKey !== 'cancelled'
-                ? ` · ${formatDaysUntil(order.expectedAt)}`
-                : ''}
-            </p>
+            <p className="proc-detail-sub">{subtitleParts.join(' · ')}</p>
           </div>
 
           <div className="proc-detail-value">
@@ -149,9 +200,36 @@ export function PoDetailPage() {
         <PoProgressBar status={statusKey} variant="labeled" />
 
         <div className="proc-detail-footer">
-          <span className="proc-received-summary">
-            Diterima <b>{totalReceived}</b> dari <b>{totalOrdered}</b> unit
-          </span>
+          <div className="proc-detail-summary">
+            <span className="proc-received-summary">
+              Diterima <b>{totalReceived}</b> dari <b>{totalOrdered}</b> unit
+              {totalOrdered > 0 ? <span className="proc-received-pct"> · {overallPct}%</span> : null}
+            </span>
+
+            {meta.canReceive && lineItems.length > 0 && !canReceivePo && (
+              <button
+                type="button"
+                className="proc-role-note is-role-locked"
+                aria-disabled="true"
+                title="Penerimaan barang PO hanya dapat dilakukan Staf Gudang."
+                onClick={() =>
+                  alertRoleRequired(['warehouse_staff'], {
+                    action: 'po:receive',
+                    message: 'Penerimaan barang PO hanya dapat dilakukan Staf Gudang.',
+                  })
+                }
+              >
+                <Lock size={12} aria-hidden="true" />
+                Penerimaan barang dilakukan oleh Staf Gudang.
+              </button>
+            )}
+            {meta.canReceive && lineItems.length === 0 && (
+              <span className="proc-role-note">
+                <Info size={12} aria-hidden="true" />
+                Detail item belum tersedia untuk pencatatan penerimaan.
+              </span>
+            )}
+          </div>
 
           <div className="proc-detail-actions">
             <button
@@ -163,25 +241,6 @@ export function PoDetailPage() {
               <Download size={14} /> {downloading ? 'Mengunduh…' : 'Unduh PO'}
             </button>
 
-            {meta.canReceive && order.items.length > 0 && canReceivePo && (
-              <button
-                type="button"
-                className="proc-btn proc-btn--primary"
-                onClick={() => setReceiptOpen(true)}
-              >
-                <PackageCheck size={15} /> Catat barang tiba
-              </button>
-            )}
-            {meta.canReceive && order.items.length > 0 && !canReceivePo && (
-              <span className="proc-cell-muted">
-                Pencatatan barang tiba dilakukan Staf Gudang (warehouse_staff).
-              </span>
-            )}
-            {meta.canReceive && order.items.length === 0 && (
-              <span className="proc-cell-muted">
-                Detail item belum tersedia untuk pencatatan penerimaan.
-              </span>
-            )}
             {import.meta.env.VITE_USE_MOCK === 'true' && statusKey === 'sent' && (
               <button
                 type="button"
@@ -202,61 +261,108 @@ export function PoDetailPage() {
                 {supplierUpdate.isPending ? 'Memperbarui…' : 'Simulasikan barang dikirim'}
               </button>
             )}
+
+            {meta.canReceive && lineItems.length > 0 && canReceivePo && (
+              <button
+                type="button"
+                className="proc-btn proc-btn--primary"
+                onClick={() => setReceiptOpen(true)}
+              >
+                <PackageCheck size={15} /> Catat barang tiba
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Grid Produk & Timeline */}
       <div className="proc-detail-grid">
         <div className="proc-card">
           <div className="proc-card-head proc-card-head--compact">
             <div>
               <h2>Daftar produk</h2>
-              <p>{order.items.length} SKU dalam pesanan ini.</p>
+              <p>{lineItems.length} SKU dalam pesanan ini.</p>
             </div>
           </div>
 
-          <div className="proc-table-scroll">
-            <table className="proc-items-table">
-              <thead>
-                <tr>
-                  <th>Produk</th>
-                  <th>SKU</th>
-                  <th className="col-progress">Penerimaan</th>
-                  <th className="col-num">Jumlah</th>
-                </tr>
-              </thead>
-              <tbody>
-                {order.items.map((item) => {
-                  const pct =
-                    item.quantity > 0
-                      ? Math.min(100, Math.round((item.received / item.quantity) * 100))
-                      : 0
-                  const complete = item.received >= item.quantity && item.quantity > 0
-                  return (
-                    <tr key={item.sku}>
-                      <td className="proc-item-name">{item.product}</td>
-                      <td className="proc-item-sku">{item.sku}</td>
-                      <td className="col-progress">
-                        <div className="proc-item-bar-wrap">
-                          <div className="proc-item-track">
-                            <span
-                              className={`proc-item-fill${complete ? ' is-complete' : ''}`}
-                              style={{ width: `${pct}%` }}
-                            />
+          {lineItems.length === 0 ? (
+            <div className="proc-timeline-wrap">
+              <p className="proc-timeline-empty">Belum ada daftar produk pada pesanan ini.</p>
+            </div>
+          ) : (
+            <div className="proc-table-scroll">
+              <table className={`proc-items-table${hasPricing ? ' has-pricing' : ''}`}>
+                <thead>
+                  <tr>
+                    <th className="col-product">Produk</th>
+                    <th className="col-sku">SKU</th>
+                    <th className="col-progress">Penerimaan</th>
+                    <th className="col-num">Jumlah</th>
+                    {hasPricing && (
+                      <>
+                        <th className="col-price">Harga</th>
+                        <th className="col-price">Subtotal</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {lineItems.map((item) => {
+                    const pct =
+                      item.quantity > 0
+                        ? Math.min(100, Math.round((item.received / item.quantity) * 100))
+                        : 0
+                    const complete = item.received >= item.quantity && item.quantity > 0
+                    const lineSubtotal =
+                      item.subtotal ??
+                      (item.unitPrice !== undefined ? item.unitPrice * item.quantity : undefined)
+
+                    return (
+                      <tr key={item.sku}>
+                        <td className="proc-item-name col-product">{item.product}</td>
+                        <td className="proc-item-sku col-sku">{item.sku}</td>
+                        <td className="col-progress">
+                          <div className="proc-item-bar-wrap">
+                            <div className="proc-item-track">
+                              <span
+                                className={`proc-item-fill${complete ? ' is-complete' : ''}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span>
+                              {item.received}/{item.quantity}
+                            </span>
                           </div>
-                          <span>
-                            {item.received}/{item.quantity}
-                          </span>
-                        </div>
+                        </td>
+                        <td className="col-num">{item.quantity}</td>
+                        {hasPricing && (
+                          <>
+                            <td className="col-price proc-item-price">
+                              {item.unitPrice !== undefined ? formatRupiah(item.unitPrice) : '—'}
+                            </td>
+                            <td className="col-price">
+                              {lineSubtotal !== undefined ? formatRupiah(lineSubtotal) : '—'}
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+                {hasPricing && (
+                  <tfoot>
+                    <tr>
+                      <td colSpan={5} className="proc-items-foot-label">
+                        Total nilai PO
                       </td>
-                      <td className="col-num">{item.quantity}</td>
+                      <td className="col-price proc-items-foot-value">
+                        {formatRupiah(order.total)}
+                      </td>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+          )}
         </div>
 
         <div className="proc-card">

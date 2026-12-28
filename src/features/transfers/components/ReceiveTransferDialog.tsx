@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Check, LoaderCircle, PackageCheck } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import {
   Dialog,
@@ -10,6 +10,10 @@ import {
 } from '../../../components/ui/dialog'
 import type { StockTransfer } from '../../../types/models'
 import { getTransferTotalUnits } from '../transfers-utils'
+
+function shortRef(id: string) {
+  return /^tr-\d+$/i.test(id) ? id.toUpperCase() : `TR-${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`
+}
 
 export function ReceiveTransferDialog({
   transfer,
@@ -28,49 +32,47 @@ export function ReceiveTransferDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            Konfirmasi transfer diterima{transfer ? ` · ${transfer.id}` : ''}
-          </DialogTitle>
-          <DialogDescription>
-            Pastikan jumlah barang sesuai sebelum stok cabang diperbarui.
-          </DialogDescription>
+      <DialogContent className="rcv-dialog">
+        <DialogHeader className="rcv-head">
+          <span className="rcv-icon" aria-hidden="true">
+            <PackageCheck size={26} />
+          </span>
+          <DialogTitle className="rcv-title">Barang sudah sampai?</DialogTitle>
+          <DialogDescription>Cek jumlahnya, lalu konfirmasi.</DialogDescription>
         </DialogHeader>
 
         {transfer && (
-          <div className="trf-confirm-box">
-            <div className="trf-confirm-route">
-              <b>{transfer.fromBranch}</b>
-              <ArrowRight size={14} aria-hidden="true" />
-              <b>{transfer.toBranch}</b>
+          <>
+            <div className="rcv-route">
+              <b>{shortRef(transfer.id)}</b>
+              <span>{transfer.fromBranch}</span>
+              <ArrowRight size={14} aria-label="ke" />
+              <span>{transfer.toBranch}</span>
             </div>
 
-            <ul className="trf-confirm-list">
+            <ul className="rcv-list">
               {transfer.items.map((item) => (
                 <li key={item.sku}>
-                  <div>
-                    <b>{item.product}</b>
-                    <small>{item.sku}</small>
-                  </div>
-                  <span>{item.quantity} unit</span>
+                  <span>{item.product}</span>
+                  <b>{item.quantity}</b>
                 </li>
               ))}
             </ul>
 
-            <div className="trf-confirm-total">
-              <span>Total diterima</span>
+            <div className="rcv-total">
+              <span>Total</span>
               <b>{totalUnits} unit</b>
             </div>
-          </div>
+          </>
         )}
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="rcv-actions">
+          <Button variant="outline" className="rcv-btn" onClick={() => onOpenChange(false)}>
             Batal
           </Button>
-          <Button disabled={pending || !transfer} onClick={onConfirm}>
-            {pending ? 'Menyimpan…' : 'Konfirmasi diterima'}
+          <Button className="rcv-btn rcv-confirm" disabled={pending || !transfer} onClick={onConfirm}>
+            {pending ? <LoaderCircle size={16} className="rcv-spin" /> : <Check size={16} />}
+            {pending ? 'Menyimpan…' : 'Ya, terima'}
           </Button>
         </DialogFooter>
       </DialogContent>

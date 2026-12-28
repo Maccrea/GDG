@@ -8,16 +8,16 @@
 }
 
 .app-shell {
-  --canvas: #090f1d;
-  --sidebar: #0c1322;
-  --surface: #111a2b;
-  --surface-soft: #151f32;
-  --border: #26334a;
-  --text: #f1f5f9;
-  --muted: #8d9bb0;
   --emerald: #12b981;
   --badge-approval: #e5484d;
   --badge-transfer: #3b82f6;
+  --canvas: #111111;
+  --sidebar: #151515;
+  --surface: #1b1b1b;
+  --surface-soft: #1f1f1f;
+  --border: #2c2c2c;
+  --text: #ededed;
+  --muted: #8e8e8e;
   min-height: 100vh;
   display: flex;
   color: var(--text);
@@ -36,9 +36,9 @@
   overflow-x: hidden;
   overflow-y: auto;
   background: var(--sidebar);
-  border-right: 1px solid #1c2739;
+  border-right: 1px solid var(--border);
   scrollbar-width: thin;
-  scrollbar-color: #26334a transparent;
+  scrollbar-color: var(--border) transparent;
 }
 
 .brand, .profile, .system-card, .nav-item, .topbar,
@@ -66,10 +66,10 @@
 }
 .brand strong, .brand span, .profile b, .profile small { display: block; }
 .brand strong { font-size: 16px; letter-spacing: -.03em; }
-.brand span { margin-top: 2px; color: #8190a7; font-size: 11px; }
+.brand span { margin-top: 2px; color: var(--muted); font-size: 11px; }
 
 .nav-caption, .eyebrow, .section-kicker, .domain-label {
-  color: #8190a7;
+  color: var(--muted);
   font-size: 9px;
   font-weight: 750;
   letter-spacing: .12em;
@@ -95,7 +95,7 @@
   gap: 11px;
   height: 38px;
   padding: 0 12px;
-  color: #96a2b5;
+  color: #b3b3b3;
   font: inherit;
   text-align: left;
   background: transparent;
@@ -105,8 +105,8 @@
   transition: background .18s ease, color .18s ease, border-color .18s ease;
 }
 .nav-item:hover {
-  color: #e6edf6;
-  background: #ffffff09;
+  color: #ededed;
+  background: #262626;
 }
 .nav-item span {
   flex: 1;
@@ -158,15 +158,15 @@
   display: grid;
   gap: 2px;
   padding: 10px 8px 8px;
-  background: #101a2b;
-  border: 1px solid #1e2b40;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
 }
 .ai-team > span,
 .ai-team-title {
   display: block;
   margin: 0 6px 6px;
-  color: #8190a7;
+  color: var(--muted);
   font-size: 9px;
   font-weight: 750;
   letter-spacing: .12em;
@@ -189,7 +189,7 @@
   transition: background .18s ease;
 }
 .ai-member:hover {
-  background: #ffffff09;
+  background: #262626;
 }
 .ai-avatar {
   display: block;
@@ -198,7 +198,7 @@
   height: 32px;
   overflow: hidden;
   background: var(--surface-soft);
-  border: 1px solid #26334a;
+  border: 1px solid var(--border);
   border-radius: 50%;
 }
 .ai-avatar-svg {
@@ -211,7 +211,7 @@
 }
 .ai-member b, .ai-member small { display: block; }
 .ai-member b { font-size: 11.5px; font-weight: 650; }
-.ai-member small { margin-top: 2px; color: #8390a4; font-size: 9.5px; }
+.ai-member small { margin-top: 2px; color: var(--muted); font-size: 9.5px; }
 
 .sidebar-footer {
   margin-top: auto;
@@ -221,8 +221,8 @@
   gap: 9px;
   margin: 0 2px 12px;
   padding: 11px 9px;
-  background: #101a2b;
-  border: 1px solid #1e2b40;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 9px;
 }
 .system-shield, .avatar {
@@ -238,7 +238,7 @@
 .system-card div, .profile > span:nth-child(2) { flex: 1; }
 .system-card b, .system-card small { display: block; }
 .system-card b { font-size: 10px; font-weight: 650; }
-.system-card small, .profile small { margin-top: 3px; color: #8390a4; font-size: 9px; }
+.system-card small, .profile small { margin-top: 3px; color: var(--muted); font-size: 9px; }
 .online-dot {
   display: inline-block;
   flex: 0 0 7px;
@@ -251,8 +251,8 @@
 .profile {
   gap: 10px;
   padding: 10px;
-  background: #101a2b;
-  border: 1px solid #1e2b40;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
 }
 .avatar {
@@ -271,14 +271,14 @@
 }
 .profile b { font-size: 11.5px; font-weight: 680; }
 .profile small { font-size: 9.5px; margin-top: 2px; }
-.profile > svg { color: #8390a4; }
+.profile > svg { color: var(--muted); }
 .logout-btn {
   display: grid;
   flex: 0 0 30px;
   width: 30px;
   height: 30px;
   place-items: center;
-  color: #8390a4;
+  color: var(--muted);
   background: transparent;
   border: 0;
   border-radius: 8px;
@@ -286,6 +286,6 @@
   transition: background .18s ease, color .18s ease;
 }
 .logout-btn:hover {
-  color: #f1f5f9;
-  background: #ffffff0d;
+  color: #ededed;
+  background: #262626;
 }

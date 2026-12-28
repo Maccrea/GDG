@@ -2,11 +2,6 @@ import data from './data.json'
 import { ApiError } from '../types/api'
 import type { AgentRun, AgentRunStatus } from '../types/agent'
 
-/**
- * Seed dummy sementara (src/mocks/data.json).
- * Semua fixture endpoint dihasilkan dari file ini supaya backend asli tinggal menggantikan
- * lapisan HTTP (VITE_USE_MOCK=false) tanpa mengubah service maupun komponen.
- */
 type Rec = Record<string, unknown>
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
@@ -61,12 +56,9 @@ function buildOrderDetail(po: Rec, items: Rec[], timeline: Rec[]) {
   return { po: clone(po), items: clone(items), timeline: clone(timeline) }
 }
 
-/** ============ Inventory seed ============ */
 type SeedItem = { product_id: string; location_id: string; on_hand: number; on_order?: number; min: number; max: number; safety: number; rop: number; avg_daily: number; sigma: number }
 
-// Rak cabang + gudang pusat untuk 7 produk: 5 rentan + 2 + gudang pusat
 const SEED_STOCK: SeedItem[] = [
-  // Cabang A
   { product_id: 'p-mie', location_id: 'loc-sh-A-1', on_hand: 18, min: 18, max: 104, safety: 7, rop: 36, avg_daily: 9.7, sigma: 2.5 },
   { product_id: 'p-kopi', location_id: 'loc-sh-A-1', on_hand: 84, min: 26, max: 154, safety: 10, rop: 53, avg_daily: 14.4, sigma: 3.5 },
   { product_id: 'p-susu', location_id: 'loc-sh-A-1', on_hand: 9, min: 16, max: 90, safety: 6, rop: 32, avg_daily: 8.2, sigma: 2.1 },
@@ -74,7 +66,6 @@ const SEED_STOCK: SeedItem[] = [
   { product_id: 'p-gula', location_id: 'loc-sh-A-1', on_hand: 6, min: 12, max: 72, safety: 5, rop: 24, avg_daily: 6.1, sigma: 1.5 },
   { product_id: 'p-sabun', location_id: 'loc-sh-A-1', on_hand: 22, min: 6, max: 42, safety: 3, rop: 14, avg_daily: 3.4, sigma: 0.9 },
   { product_id: 'p-minyak', location_id: 'loc-sh-A-1', on_hand: 70, min: 12, max: 84, safety: 5, rop: 25, avg_daily: 6.6, sigma: 1.6 },
-  // Cabang B
   { product_id: 'p-mie', location_id: 'loc-sh-B-1', on_hand: 22, min: 15, max: 93, safety: 5, rop: 31, avg_daily: 8.8, sigma: 1.7 },
   { product_id: 'p-kopi', location_id: 'loc-sh-B-1', on_hand: 0, min: 24, max: 142, safety: 9, rop: 50, avg_daily: 13.1, sigma: 3.2 },
   { product_id: 'p-susu', location_id: 'loc-sh-B-1', on_hand: 36, min: 16, max: 92, safety: 6, rop: 33, avg_daily: 8.5, sigma: 2.0 },
@@ -82,7 +73,6 @@ const SEED_STOCK: SeedItem[] = [
   { product_id: 'p-gula', location_id: 'loc-sh-B-1', on_hand: 26, min: 12, max: 70, safety: 5, rop: 23, avg_daily: 5.9, sigma: 1.4 },
   { product_id: 'p-sabun', location_id: 'loc-sh-B-1', on_hand: 9, min: 6, max: 42, safety: 3, rop: 15, avg_daily: 3.3, sigma: 0.9 },
   { product_id: 'p-minyak', location_id: 'loc-sh-B-1', on_hand: 58, min: 12, max: 84, safety: 5, rop: 26, avg_daily: 6.8, sigma: 1.7 },
-  // Cabang C
   { product_id: 'p-mie', location_id: 'loc-sh-C-1', on_hand: 48, min: 15, max: 88, safety: 5, rop: 30, avg_daily: 8.3, sigma: 1.7 },
   { product_id: 'p-kopi', location_id: 'loc-sh-C-1', on_hand: 30, min: 25, max: 146, safety: 9, rop: 51, avg_daily: 13.6, sigma: 3.1 },
   { product_id: 'p-susu', location_id: 'loc-sh-C-1', on_hand: 12, min: 16, max: 94, safety: 6, rop: 34, avg_daily: 8.1, sigma: 2.2 },
@@ -90,7 +80,6 @@ const SEED_STOCK: SeedItem[] = [
   { product_id: 'p-gula', location_id: 'loc-sh-C-1', on_hand: 31, min: 12, max: 72, safety: 5, rop: 24, avg_daily: 6.2, sigma: 1.6 },
   { product_id: 'p-sabun', location_id: 'loc-sh-C-1', on_hand: 14, min: 6, max: 42, safety: 3, rop: 15, avg_daily: 3.5, sigma: 0.8 },
   { product_id: 'p-minyak', location_id: 'loc-sh-C-1', on_hand: 10, min: 12, max: 86, safety: 5, rop: 27, avg_daily: 6.5, sigma: 1.7 },
-  // Cabang D
   { product_id: 'p-mie', location_id: 'loc-sh-D-1', on_hand: 102, min: 13, max: 77, safety: 5, rop: 27, avg_daily: 7.2, sigma: 1.7 },
   { product_id: 'p-kopi', location_id: 'loc-sh-D-1', on_hand: 62, min: 22, max: 130, safety: 8, rop: 45, avg_daily: 12.0, sigma: 2.9 },
   { product_id: 'p-susu', location_id: 'loc-sh-D-1', on_hand: 0, min: 15, max: 86, safety: 6, rop: 30, avg_daily: 8.0, sigma: 2.0 },
@@ -98,7 +87,6 @@ const SEED_STOCK: SeedItem[] = [
   { product_id: 'p-gula', location_id: 'loc-sh-D-1', on_hand: 18, min: 12, max: 70, safety: 5, rop: 23, avg_daily: 5.7, sigma: 1.5 },
   { product_id: 'p-sabun', location_id: 'loc-sh-D-1', on_hand: 65, min: 6, max: 42, safety: 3, rop: 14, avg_daily: 3.6, sigma: 0.9 },
   { product_id: 'p-minyak', location_id: 'loc-sh-D-1', on_hand: 12, min: 12, max: 86, safety: 5, rop: 27, avg_daily: 6.9, sigma: 1.6 },
-  // Gudang pusat (sumber transfer)
   { product_id: 'p-mie', location_id: 'loc-wh-1', on_hand: 120, min: 40, max: 240, safety: 20, rop: 80, avg_daily: 10.0, sigma: 2.5 },
   { product_id: 'p-kopi', location_id: 'loc-wh-1', on_hand: 90, min: 40, max: 220, safety: 20, rop: 80, avg_daily: 14.0, sigma: 3.0 },
   { product_id: 'p-susu', location_id: 'loc-wh-1', on_hand: 52, min: 30, max: 180, safety: 16, rop: 64, avg_daily: 8.4, sigma: 2.0 },
@@ -276,7 +264,6 @@ export function getState(): MockStateShape {
 
 export { clone, DATA, findProduct, findLocation, findBranch, nextId, now, daysAgo, toWib, rupiah, isoNow }
 
-// ===== Status/transform util =====
 
 export function updateRunStatus(runId: string, status: AgentRunStatus) {
   const run = state.runs.find((item) => item.id === runId)

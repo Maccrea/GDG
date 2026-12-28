@@ -3,6 +3,7 @@ import { DEFAULT_API_BASE_URL } from '../services/jagarak/http'
 import { useAuthStore } from '../stores/auth-store'
 import type {
   AgentEvent,
+  BriefEvidence,
   ConflictItem,
   DivisionKey,
   DivisionReport,
@@ -19,7 +20,6 @@ const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
 
 const DIVISION_STATUSES: DivisionStatus[] = ['pending', 'running', 'done', 'failed']
 const TASK_STATUSES: FieldTaskStatus[] = ['open', 'done', 'expired', 'cancelled', 'pending', 'in_progress']
-/** task type/kind dari backend (field_tasks.type) */
 const KNOWN_TASK_KINDS: readonly FieldTask['kind'][] = [
   'ship_transfer',
   'receive_transfer',
@@ -100,6 +100,38 @@ function toConflict(value: unknown, fallbackId: string): ConflictItem | null {
   }
 }
 
+function toEvidence(value: unknown): BriefEvidence[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const list: BriefEvidence[] = []
+  for (const entry of value) {
+    if (typeof entry === 'string') {
+      const text = entry.trim()
+      if (!text) continue
+      const sep = text.indexOf(':')
+      if (sep > 0 && /^[a-z][a-z0-9_]*$/i.test(text.slice(0, sep).trim())) {
+        list.push({ tool: text.slice(0, sep).trim(), summary: text.slice(sep + 1).trim() })
+      } else {
+        list.push({ summary: text })
+      }
+      continue
+    }
+    if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      const rec = entry as Record<string, unknown>
+      const tool = typeof rec.tool === 'string' ? rec.tool : typeof rec.name === 'string' ? rec.name : undefined
+      const summary =
+        typeof rec.summary === 'string'
+          ? rec.summary
+          : typeof rec.detail === 'string'
+            ? rec.detail
+            : typeof rec.message === 'string'
+              ? rec.message
+              : ''
+      if (tool || summary) list.push({ tool, summary })
+    }
+  }
+  return list
+}
+
 function toBrief(value: unknown, runId: string): RunBrief {
   const data =
     value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
@@ -135,7 +167,7 @@ function toBrief(value: unknown, runId: string): RunBrief {
           plan: planRaw && typeof planRaw === 'object' && !Array.isArray(planRaw)
             ? (planRaw as Record<string, unknown>)
             : undefined,
-          evidence: Array.isArray(evidenceRaw) ? evidenceRaw.map(String) : undefined,
+          evidence: toEvidence(evidenceRaw),
         }
       }),
     recommendations: Array.isArray(data.recommendations) ? data.recommendations.map(String) : undefined,
@@ -252,7 +284,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
               ? data.snapshotId
               : undefined,
       }
-    // Event SSE backend (dokumen 5.2): snapshot.created
     case 'snapshot.created':
     case 'snapshot.frozen':
       return {
@@ -298,7 +329,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
         agent: typeof data.agent === 'string' ? data.agent : undefined,
         snapshotId: typeof data.snapshot_id === 'string' ? data.snapshot_id : undefined,
       }
-    // Event SSE backend (dokumen 5.2): division.report (division, jumlah temuan)
     case 'division.report':
     case 'division.reported':
       return {
@@ -352,14 +382,12 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
         detail: String(data.summary ?? data.detail ?? ''),
         duration: typeof data.duration_ms === 'number' ? `${data.duration_ms} ms` : '—',
       }
-    // Event SSE backend (dokumen 5.2): synthesis.conflict (product_id, branch_id, note)
     case 'synthesis.conflict':
     case 'conflict.detected': {
       const conflict = toConflict(data.conflict ?? data, `${runId}-conflict-${String(data.product_id ?? data.note ?? '').slice(0, 24)}`)
       if (!conflict) return null
       return { type: eventName === 'synthesis.conflict' ? 'synthesis.conflict' : 'conflict.detected', runId, conflict }
     }
-    // Event SSE backend (dokumen 5.2): brief.ready (brief_id)
     case 'brief.ready': {
       const brief = toBrief(data.brief ?? data, runId)
       const briefId = String(data.brief_id ?? data.id ?? brief.id ?? '')
@@ -382,8 +410,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
               .filter((item: ConflictItem | null): item is ConflictItem => Boolean(item))
           : undefined,
       }
-    // waiting_approval (status run menunggu keputusan)
-    // v2 lifecycle events
     case 'run.planning':
     case 'run.synthesizing':
       return {
@@ -405,7 +431,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
               ? data.pending_approvals
               : undefined,
       }
-    // v2: approval.created (satu usulan baru menunggu keputusan)
     case 'approval.created':
       return {
         type: 'approval.created',
@@ -413,7 +438,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
         approvalId: String(data.approval_id ?? data.id ?? ''),
         detail: String(data.title ?? data.action_type ?? data.message ?? 'Usulan menunggu persetujuan'),
       }
-    // v2: run.resuming (keputusan diproses → run kembali executing)
     case 'run.resuming':
     case 'run.resumed':
       return {
@@ -422,7 +446,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
         approvalId: String(data.approval_id ?? data.approvalId ?? ''),
         decision: String(data.decision ?? 'approved'),
       }
-    // step.created adalah timeline internal (args_json) — tidak mengubah status divisi.
     case 'step.created':
       return null
     case 'waiting_approval':
@@ -447,7 +470,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
         approvalId: String(data.approval_id ?? data.approvalId ?? ''),
         decision: String(data.decision ?? ''),
       }
-    // v2: run.executing (jumlah tugas lapangan yang dibuat)
     case 'run.executing': {
       const raw = Array.isArray(data.tasks) ? data.tasks : Array.isArray(data.field_tasks) ? data.field_tasks : []
       return {
@@ -474,7 +496,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
           .filter((item: FieldTask | null): item is FieldTask => Boolean(item)),
       }
     }
-    // v2: field_task.created (satu tugas lapangan dibuat)
     case 'field_task.created': {
       const task = toFieldTask(data.task ?? data, 0)
       if (!task) return null
@@ -485,7 +506,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
       if (!task) return null
       return { type: 'field_task.updated', runId, task }
     }
-    // Event SSE backend (dokumen 5.2): task.completed (task_id, type)
     case 'task.completed': {
       const task = toFieldTask(data.task ?? { ...data, status: 'done' }, 0)
       return {
@@ -503,7 +523,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
         closedAt: String(data.closed_at ?? data.closedAt ?? new Date().toISOString()),
         completionReason: toCompletionReason(data.completion_reason ?? data.completionReason),
       }
-    // Event SSE backend (dokumen 5.2): telegram.sent (status)
     case 'telegram.sent':
       return {
         type: 'telegram.sent',
@@ -513,8 +532,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
       }
     case 'notification':
       return { type: 'notification', title: String(data.title ?? ''), message: String(data.message ?? '') }
-    // v2: run.completed bisa berarti run selesai normal ATAU ditutup manual oleh manajer
-    // (completion_reason=closed_by_manager, ringkasan "Run ditutup manual oleh …").
     case 'run.completed': {
       const completionReason = toCompletionReason(data.completion_reason ?? data.completionReason)
       const summary = typeof data.summary === 'string' ? data.summary : undefined
@@ -534,13 +551,6 @@ export function parseAgentEvent(eventName: string, value: unknown): AgentEvent |
 
 const TERMINAL_EVENTS = new Set(['run.completed', 'run.failed', 'run.cancelled'])
 
-/**
- * Stream SSE /agent/runs/:id/stream.
- * - Menyertakan Bearer JWT.
- * - onConnected dipanggil saat koneksi stream pertama kali terbuka (200 + text/event-stream).
- * - Reconnect otomatis (backoff) jika koneksi putus sebelum event terminal; setelah 3x gagal
- *   menyerah dan memanggil onDisconnect dengan pesan "periksa koneksi backend".
- */
 export async function connectAgentStream(
   runId: string,
   onEvent: (event: AgentEvent) => void,
@@ -554,7 +564,6 @@ export async function connectAgentStream(
 
   let terminal = false
   let connected = false
-  // Jika server tidak bisa dihubungi (mis. belum deploy), jangan terus reconnect tanpa kabar.
   let failures = 0
   const streamUrl = `${apiBaseUrl.replace(/\/$/, '')}/agent/runs/${encodeURIComponent(runId)}/stream`
 
@@ -582,7 +591,6 @@ export async function connectAgentStream(
         if (typeof nested?.message === 'string') detail = nested.message
         else if (typeof body?.detail === 'string') detail = body.detail
       } catch {
-        // abaikan
       }
       onDisconnect?.(`Gagal membuka stream (${response.status}): ${detail || 'cek koneksi backend'}`)
       throw new Error('stream_rejected')
@@ -603,7 +611,6 @@ export async function connectAgentStream(
     },
     onerror(error) {
       if (signal.aborted) return
-      // Error dari onopen (status ditolak / unauthorized) jangan diretry.
       if (error instanceof Error && (error.message === 'stream_rejected' || error.message === 'unauthorized')) {
         throw error
       }
@@ -616,12 +623,10 @@ export async function connectAgentStream(
         )
         throw new Error('stream_unreachable')
       }
-      // reconnect dengan backoff (jarak 1,5 dtk) sebelum menyerah
       return 1500
     },
     async onclose() {
       if (!terminal && !signal.aborted) {
-        // koneksi ditutup server tanpa event terminal -> biarkan fetchEventSource reconnect
         throw new Error('stream_closed')
       }
     },

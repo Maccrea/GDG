@@ -9,6 +9,7 @@ export interface AgentConfig {
   role: string
   color: string
   tools: string
+  toolLabel: string
   idleActivities: string[]
   stageActivities: string[]
   activeStages: number[]
@@ -68,6 +69,7 @@ export const AGENTS: AgentConfig[] = [
     role: 'Inventory',
     color: '#2E9E6B',
     tools: 'get_inventory_snapshot, forecast_demand',
+    toolLabel: 'membaca snapshot stok dan menghitung perkiraan kebutuhan',
     idleActivities: ['Standby', 'Memantau stok 4 cabang', 'Mengecek tren 28 hari'],
     stageActivities: [
       'Memindai stok pada snapshot yang sama',
@@ -89,6 +91,7 @@ export const AGENTS: AgentConfig[] = [
     role: 'Gudang',
     color: '#3B7DDD',
     tools: 'get_warehouse_stock, propose_stock_transfer',
+    toolLabel: 'memeriksa stok gudang dan mengusulkan transfer antar lokasi',
     idleActivities: ['Standby', 'Menghitung pallet di gudang', 'Menyiapkan jadwal transfer'],
     stageActivities: [
       'Memeriksa stok gudang pusat',
@@ -110,6 +113,7 @@ export const AGENTS: AgentConfig[] = [
     role: 'Procurement',
     color: '#E5732B',
     tools: 'get_supplier_options, draft_purchase_order',
+    toolLabel: 'membandingkan supplier dan menyusun draft purchase order',
     idleActivities: ['Standby', 'Membandingkan harga supplier', 'Memantau PO berjalan'],
     stageActivities: [
       'Menunggu hasil scan',
@@ -131,6 +135,7 @@ export const AGENTS: AgentConfig[] = [
     role: 'Toko',
     color: '#8A5CE0',
     tools: 'get_sales_history, propose_shelf_replenishment',
+    toolLabel: 'melihat riwayat penjualan dan mengusulkan pengisian rak',
     idleActivities: ['Standby', 'Mencatat penjualan harian', 'Mengisi rak dari backroom'],
     stageActivities: [
       'Menarik data penjualan (paralel)',
@@ -211,7 +216,7 @@ export const buildInitialChats = (): ChatMessage[][] =>
           {
             id: 'wiro-a1',
             sender: 'agent',
-            text: `Aku ${a.name}, agen ${a.role}. Alat yang boleh kupakai: ${a.tools}.`,
+            text: `Aku ${a.name}, agen ${a.role}. Tugasku ${a.toolLabel}.`,
           },
           { id: 'wiro-u2', sender: 'user', text: 'Cek kapasitas gudang' },
           { id: 'wiro-a2', sender: 'agent', text: 'Selesai! Ini hasilnya:', widget: 'cap' },
@@ -271,7 +276,7 @@ export function buildAgentReply(
     }
   }
   if (/siapa|nama|tugas|kenal/.test(q)) {
-    return { text: `Aku ${agent.name}, agen ${agent.role}. Alat yang boleh kupakai: ${agent.tools}.` }
+    return { text: `Aku ${agent.name}, agen ${agent.role}. Tugasku ${agent.toolLabel}.` }
   }
   if (/order|approve|setuju|po\b|izin|manusia/.test(q)) {
     return {

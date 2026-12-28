@@ -18,11 +18,9 @@ export type InventoryItemOut = {
   on_order: number
   min_level?: number
   max_level?: number
-  /** alias lama (mock) */
   min?: number
   max?: number
   safety_stock?: number
-  /** alias lama (mock) */
   safety?: number
   rop: number
   avg_daily?: number
@@ -45,7 +43,6 @@ export type MovementOut = {
   actor_type?: string | null
   actor_id?: string | null
   created_at: string
-  /** alias lama (mock) */
   movement_type?: string
   qty_delta?: number
   balance_after?: number
@@ -89,31 +86,6 @@ export type InventoryDetailOut = {
 
 export type SalesDailyPoint = { date: string; qty: number; was_stockout?: boolean }
 
-export type StockCountOut = {
-  id: string
-  location_id: string
-  status: string
-  created_at?: string
-}
-
-export type StockCountItemOut = {
-  count_id?: string
-  product_id: string
-  system_qty: number
-  counted_qty: number
-  variance: number
-}
-
-export type StockCountSubmitOut = {
-  id: string
-  status: string
-  items_count?: number
-  pending_action_ids?: string[]
-  /** alias lama (mock) */
-  pending_actions?: Array<Record<string, unknown>>
-}
-
-/** GET /inventory */
 export function listInventory(filters: {
   branch_id?: string
   category_id?: string
@@ -127,14 +99,12 @@ export function listInventory(filters: {
   return http<ListResponse<InventoryItemOut>>(`/inventory?${qs({ limit: 100, ...filters })}`)
 }
 
-/** GET /inventory/:product_id/:location_id */
 export function getInventoryDetail(productId: string, locationId: string) {
   return http<InventoryDetailOut>(
     `/inventory/${encodeURIComponent(productId)}/${encodeURIComponent(locationId)}`,
   )
 }
 
-/** GET /stock-movements */
 export function listStockMovements(filters: {
   product_id?: string
   location_id?: string
@@ -147,28 +117,6 @@ export function listStockMovements(filters: {
   return http<ListResponse<MovementOut>>(`/stock-movements?${qs({ limit: 100, ...filters })}`)
 }
 
-/** GET /sales/daily */
 export function getSalesDaily(filters: { product_id?: string; branch_id?: string; days?: number } = {}) {
   return http<{ data: SalesDailyPoint[] }>(`/sales/daily?${qs({ days: 28, ...filters })}`)
-}
-
-/** POST /stock-counts (M, I) — buat sesi hitung fisik */
-export function createStockCount(locationId: string) {
-  return http<StockCountOut>('/stock-counts', {
-    method: 'POST',
-    body: { location_id: locationId },
-  })
-}
-
-/** POST /stock-counts/:id/items (M, I) */
-export function addStockCountItem(countId: string, productId: string, countedQty: number) {
-  return http<StockCountItemOut>(`/stock-counts/${encodeURIComponent(countId)}/items`, {
-    method: 'POST',
-    body: { product_id: productId, counted_qty: countedQty },
-  })
-}
-
-/** POST /stock-counts/:id/submit (M, I) — selisih membuat pending approval stock_adjustment */
-export function submitStockCount(countId: string) {
-  return http<StockCountSubmitOut>(`/stock-counts/${encodeURIComponent(countId)}/submit`, { method: 'POST' })
 }

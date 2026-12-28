@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useOutletContext } from 'react-router'
 import { Check, CircleCheck, Clock, Loader2 } from 'lucide-react'
-import { toast } from 'sonner'
+
 import { getDashboardSummary } from './api'
 import { getAllInventory } from '../inventory/api'
 import { useAuthStore } from '../../stores/auth-store'
 import { useUiStore } from '../../stores/ui-store'
 import { canDo, DIVISION_OWNER, ROLE_LABEL } from '../../lib/permission'
+import { alertRoleRequired } from '../../lib/role-alert'
+import { RoleLockButton } from '../../components/shared/RoleLockButton'
 import type { AgentController } from './hooks/useAgentStream'
 import type { DivisionKey, FieldTask } from '../../types/agent'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
@@ -18,10 +20,26 @@ import { BranchHeatmap } from './components/BranchHeatmap'
 type StockStatus = 'stockout' | 'critical' | 'low' | 'ok' | 'overstock'
 type ActivityTone = 'done' | 'waiting' | 'active' | 'pending'
 type Rec = Record<string, unknown>
-type StockCell = { key: string; branch: string; branchIndex: number; skuShort: string; skuFull: string; skuIndex: number; qty: number; rop: number; daysLeft: number; status: StockStatus }
-type ActivityEntry = { id: string; title: string; detail: string; durationMs?: number; tone: ActivityTone }
+type StockCell = {
+  key: string
+  branch: string
+  branchIndex: number
+  skuShort: string
+  skuFull: string
+  skuIndex: number
+  qty: number
+  rop: number
+  daysLeft: number
+  status: StockStatus
+}
+type ActivityEntry = {
+  id: string
+  title: string
+  detail: string
+  durationMs?: number
+  tone: ActivityTone
+}
 
-/** Tahapan alur 10 langkah (diringkas untuk stepper). */
 const STAGES = [
   'Snapshot dibekukan',
   'Bagi tugas 4 divisi',
@@ -54,40 +72,91 @@ const ACTIVITY_LABELS: Record<string, string> = {
 }
 
 const BRANCH_LIST = ['Cabang A', 'Cabang B', 'Cabang C', 'Cabang D']
-// [short, full, avgDaily, sigmaDaily, leadTime, category]
 const SKUS = [
-  ['Mie', 'Mie Goreng', 9, 4.9, 3, 'Makanan Instan'], ['Kopi', 'Kopi Sachet', 14, 5, 2, 'Minuman'], ['Susu', 'Susu UHT', 11, 4, 3, 'Minuman'],
-  ['Teh', 'Teh Botol', 10, 3, 2, 'Minuman'], ['Gula', 'Gula 1 kg', 8, 3, 4, 'Bahan Pokok'], ['Sabun', 'Sabun Cair', 6, 2, 3, 'Perawatan Rumah'], ['Minyak', 'Minyak Goreng', 7, 3, 3, 'Bahan Pokok'],
+  ['Mie', 'Mie Goreng', 9, 4.9, 3, 'Makanan Instan'],
+  ['Kopi', 'Kopi Sachet', 14, 5, 2, 'Minuman'],
+  ['Susu', 'Susu UHT', 11, 4, 3, 'Minuman'],
+  ['Teh', 'Teh Botol', 10, 3, 2, 'Minuman'],
+  ['Gula', 'Gula 1 kg', 8, 3, 4, 'Bahan Pokok'],
+  ['Sabun', 'Sabun Cair', 6, 2, 3, 'Perawatan Rumah'],
+  ['Minyak', 'Minyak Goreng', 7, 3, 3, 'Bahan Pokok'],
 ] as const
-const FALLBACK_OH = [[18, 120, 40, 200, 0, 55, 70], [0, 30, 15, 90, 100, 10, 25], [45, 70, 60, 30, 150, 40, 200], [30, 0, 6, 40, 60, 100, 35]]
-const FALLBACK_ACTIVITY: ActivityEntry[] = [
-  { id: 'wait-approval', title: 'Menunggu persetujuan', detail: 'Manajer Operasional / Staf Procurement memutuskan Setuju, Ubah, atau Tolak.', tone: 'waiting' },
-  { id: 'synthesis', title: 'Menyintesis laporan & brief', detail: 'AI Manager mendeteksi konflik antar divisi dan menyusun Brief.', tone: 'done' },
-  { id: 'parallel', title: '4 divisi bekerja paralel', detail: 'Ino, Wiro, Prima, Tari membaca snapshot yang sama.', tone: 'done' },
-  { id: 'snapshot', title: 'Snapshot dibekukan', detail: 'Manajer menekan Mulai analisis; snapshot_id dibekukan.', tone: 'done' },
+
+const FALLBACK_OH = [
+  [18, 120, 40, 200, 0, 55, 70],
+  [0, 30, 15, 90, 100, 10, 25],
+  [45, 70, 60, 30, 150, 40, 200],
+  [30, 0, 6, 40, 60, 100, 35],
 ]
-const STATUS_LABEL: Record<StockStatus, string> = { stockout: 'Habis', critical: 'Hampir habis', low: 'Mulai menipis', ok: 'Aman', overstock: 'Berlebih' }
-const SEVERITY_RANK: Record<StockStatus, number> = { stockout: 0, critical: 1, low: 2, ok: 3, overstock: 4 }
+
+const FALLBACK_ACTIVITY: ActivityEntry[] = [
+  {
+    id: 'wait-approval',
+    title: 'Menunggu persetujuan',
+    detail: 'Manajer Operasional / Staf Procurement memutuskan Setuju, Ubah, atau Tolak.',
+    tone: 'waiting',
+  },
+  {
+    id: 'synthesis',
+    title: 'Menyintesis laporan & brief',
+    detail: 'AI Manager mendeteksi konflik antar divisi dan menyusun Brief.',
+    tone: 'done',
+  },
+  {
+    id: 'parallel',
+    title: '4 divisi bekerja paralel',
+    detail: 'Ino, Wiro, Prima, Tari membaca snapshot yang sama.',
+    tone: 'done',
+  },
+  {
+    id: 'snapshot',
+    title: 'Snapshot dibekukan',
+    detail: 'Manajer menekan Mulai analisis; snapshot_id dibekukan.',
+    tone: 'done',
+  },
+]
+
+const DIVISION_BADGE: Record<DivisionKey, string> = {
+  inventory: 'Inventory',
+  warehouse: 'Gudang',
+  procurement: 'Procurement',
+  store: 'Toko',
+}
+
+const STATUS_LABEL: Record<StockStatus, string> = {
+  stockout: 'Habis',
+  critical: 'Hampir habis',
+  low: 'Mulai menipis',
+  ok: 'Aman',
+  overstock: 'Berlebih',
+}
+const SEVERITY_RANK: Record<StockStatus, number> = {
+  stockout: 0,
+  critical: 1,
+  low: 2,
+  ok: 3,
+  overstock: 4,
+}
 const DEFAULT_GOAL = 'Cek stok kritis semua cabang dan usulkan PO terbaik'
 
-const calcRop = (i: number) => Math.round(SKUS[i][2] * SKUS[i][4] + Math.round(1.65 * SKUS[i][3] * Math.sqrt(SKUS[i][4])))
+const calcRop = (i: number) =>
+  Math.round(SKUS[i][2] * SKUS[i][4] + Math.round(1.65 * SKUS[i][3] * Math.sqrt(SKUS[i][4])))
 const classifyStock = (qty: number, rop: number): StockStatus =>
   qty <= 0 ? 'stockout' : qty < rop / 2 ? 'critical' : qty < rop ? 'low' : qty > rop * 3.5 ? 'overstock' : 'ok'
 const asRec = (v: unknown): Rec | null => (v && typeof v === 'object' ? (v as Rec) : null)
-const pickStr = (r: Rec, keys: string[]) => keys.map((k) => r[k]).find((v): v is string => typeof v === 'string' && v.trim() !== '')?.trim()
+const pickStr = (r: Rec, keys: string[]) =>
+  keys.map((k) => r[k]).find((v): v is string => typeof v === 'string' && v.trim() !== '')?.trim()
 const pickNum = (r: Rec, keys: string[]) => {
   for (const k of keys) {
     const v = r[k]
-    if ((typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v))) return Number(v)
+    if ((typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v))) {
+      return Number(v)
+    }
   }
 }
 const matchesCell = (c: StockCell, branch: string, q: string) =>
-  (!branch || branch === 'Semua cabang' || c.branch === branch) && (!q || [c.skuFull, c.skuShort, c.branch].some((s) => s.toLowerCase().includes(q)))
-
-function getGreeting() {
-  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date()))
-  return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam'
-}
+  (!branch || branch === 'Semua cabang' || c.branch === branch) &&
+  (!q || [c.skuFull, c.skuShort, c.branch].some((s) => s.toLowerCase().includes(q)))
 
 function normalizeStatus(raw: string | undefined, qty: number, rop: number): StockStatus {
   const v = raw?.toLowerCase() ?? ''
@@ -100,30 +169,57 @@ function normalizeStatus(raw: string | undefined, qty: number, rop: number): Sto
 }
 
 const buildFallbackCells = (): StockCell[] =>
-  FALLBACK_OH.flatMap((row, bIdx) => row.map((qty, sIdx) => {
-    const rop = calcRop(sIdx)
-    return { key: `${bIdx}-${sIdx}`, branch: BRANCH_LIST[bIdx], branchIndex: bIdx, skuShort: SKUS[sIdx][0], skuFull: SKUS[sIdx][1], skuIndex: sIdx, qty, rop, daysLeft: Math.round(qty / SKUS[sIdx][2]), status: classifyStock(qty, rop) }
-  }))
+  FALLBACK_OH.flatMap((row, bIdx) =>
+    row.map((qty, sIdx) => {
+      const rop = calcRop(sIdx)
+      return {
+        key: `${bIdx}-${sIdx}`,
+        branch: BRANCH_LIST[bIdx],
+        branchIndex: bIdx,
+        skuShort: SKUS[sIdx][0],
+        skuFull: SKUS[sIdx][1],
+        skuIndex: sIdx,
+        qty,
+        rop,
+        daysLeft: Math.round(qty / SKUS[sIdx][2]),
+        status: classifyStock(qty, rop),
+      }
+    }),
+  )
 
 function normalizeInventory(rawItems: unknown): StockCell[] {
   if (!Array.isArray(rawItems) || rawItems.length === 0) return buildFallbackCells()
   const parsed = rawItems.reduce<StockCell[]>((acc, item, idx) => {
     const rec = asRec(item)
     if (!rec) return acc
-    const skuRaw = pickStr(rec, ['productName', 'skuName', 'name', 'product', 'itemName']) ?? pickStr(asRec(rec.product) ?? {}, ['name'])
-    const branchRaw = pickStr(rec, ['branchName', 'branch', 'storeName', 'location']) ?? pickStr(asRec(rec.branch) ?? {}, ['name'])
+    const skuRaw =
+      pickStr(rec, ['productName', 'skuName', 'name', 'product', 'itemName']) ??
+      pickStr(asRec(rec.product) ?? {}, ['name'])
+    const branchRaw =
+      pickStr(rec, ['branchName', 'branch', 'storeName', 'location']) ??
+      pickStr(asRec(rec.branch) ?? {}, ['name'])
     const qty = pickNum(rec, ['onHand', 'stock', 'qty', 'quantity', 'currentStock', 'available'])
     if (!skuRaw || !branchRaw || qty === undefined) return acc
     const sLow = skuRaw.toLowerCase()
-    const mSku = SKUS.findIndex(([short, full]) => sLow.includes(full.toLowerCase()) || sLow.includes(short.toLowerCase()))
+    const mSku = SKUS.findIndex(
+      ([short, full]) => sLow.includes(full.toLowerCase()) || sLow.includes(short.toLowerCase()),
+    )
     const skuIndex = mSku >= 0 ? mSku : idx % SKUS.length
     const mBranch = BRANCH_LIST.findIndex((b) => branchRaw.toLowerCase().includes(b.toLowerCase()))
     const rop = pickNum(rec, ['rop', 'reorderPoint', 'reorder_point']) ?? calcRop(skuIndex)
     const avg = pickNum(rec, ['avgDaily', 'dailyDemand', 'avg_daily_demand']) ?? SKUS[skuIndex][2]
     acc.push({
-      key: `${branchRaw}-${skuRaw}`, branch: branchRaw, branchIndex: mBranch >= 0 ? mBranch : 0,
-      skuShort: mSku >= 0 ? SKUS[mSku][0] : skuRaw.split(' ')[0], skuFull: skuRaw, skuIndex, qty, rop,
-      daysLeft: pickNum(rec, ['daysLeft', 'daysOfCover', 'days_of_cover', 'doc']) ?? Math.round(qty / Math.max(1, avg)),
+      key: `${branchRaw}-${skuRaw}-${idx}`,
+      branch: branchRaw,
+      branchIndex: mBranch >= 0 ? mBranch : 0,
+      skuShort: mSku >= 0 ? SKUS[mSku][0] : skuRaw.split(' ')[0],
+      skuFull: skuRaw,
+      skuIndex,
+      qty,
+      rop,
+      daysLeft:
+        pickNum(rec, ['daysLeft', 'daysOfCover', 'days_of_cover', 'doc']) ??
+        Math.round(qty / Math.max(1, avg)),
       status: normalizeStatus(pickStr(rec, ['status', 'stockStatus']), qty, rop),
     })
     return acc
@@ -146,8 +242,20 @@ function normalizeActivities(rawSteps: unknown): ActivityEntry[] {
           : undefined
     if (!rec || !title) return acc
     const st = (pickStr(rec, ['status', 'state']) ?? '').toLowerCase()
-    const tone: ActivityTone = /wait|approv|pause/.test(st) ? 'waiting' : /run|active|progress/.test(st) ? 'active' : /pend|queue/.test(st) ? 'pending' : 'done'
-    acc.push({ id: pickStr(rec, ['id']) ?? `step-${idx}`, title, detail: isPlannedStage ? '' : detail ?? '', durationMs: pickNum(rec, ['durationMs', 'duration_ms', 'latencyMs', 'duration']), tone })
+    const tone: ActivityTone = /wait|approv|pause/.test(st)
+      ? 'waiting'
+      : /run|active|progress/.test(st)
+        ? 'active'
+        : /pend|queue/.test(st)
+          ? 'pending'
+          : 'done'
+    acc.push({
+      id: pickStr(rec, ['id']) ?? `step-${idx}`,
+      title,
+      detail: isPlannedStage ? '' : detail ?? '',
+      durationMs: pickNum(rec, ['durationMs', 'duration_ms', 'latencyMs', 'duration']),
+      tone,
+    })
     return acc
   }, [])
   return parsed.length > 0 ? parsed : FALLBACK_ACTIVITY
@@ -186,13 +294,6 @@ function usePacedStage(target: number, active: boolean) {
   return shown
 }
 
-const DIVISION_BADGE: Record<DivisionKey, string> = {
-  inventory: 'Inventory',
-  warehouse: 'Gudang',
-  procurement: 'Procurement',
-  store: 'Toko',
-}
-
 const TASK_KIND_LABEL: Record<FieldTask['kind'], string> = {
   ship_transfer: 'Kirim transfer',
   receive_transfer: 'Terima transfer',
@@ -212,10 +313,12 @@ export function CommandCenterPage() {
   const user = useAuthStore((s) => s.user)
   const agent = useOutletContext<AgentController>()
   const [goal, setGoal] = useState(DEFAULT_GOAL)
+  const [isStarting, setIsStarting] = useState(false)
   const setSearch = useUiStore((s) => s.setSearch)
   const summaryQuery = useQuery({ queryKey: ['dashboard'], queryFn: getDashboardSummary })
   const inventoryQuery = useQuery({ queryKey: ['inventory', branch], queryFn: () => getAllInventory() })
   const inventoryItems = useMemo(() => inventoryQuery.data?.data ?? [], [inventoryQuery.data?.data])
+
   const handleHeatmapJump = (status?: StockStatus | 'all', product?: string) => {
     if (product) setSearch(product)
     else if (status && status !== 'all') setSearch(STATUS_LABEL[status])
@@ -226,18 +329,35 @@ export function CommandCenterPage() {
   const searchLower = search.trim().toLowerCase()
   const stockCells = useMemo(() => normalizeInventory(inventoryQuery.data?.data), [inventoryQuery.data?.data])
   const branchNames = useMemo(() => Array.from(new Set(stockCells.map((c) => c.branch))), [stockCells])
-  const statusCounts = useMemo(() => stockCells.reduce((acc, c) => {
-    if (c.status === 'stockout' || c.status === 'critical' || c.status === 'low') acc[c.status] += 1
-    return acc
-  }, { stockout: 0, critical: 0, low: 0 }), [stockCells])
-  const urgentItems = useMemo(() => stockCells
-    .filter((c) => c.status !== 'ok' && c.status !== 'overstock' && matchesCell(c, branch, searchLower))
-    .sort((a, b) => SEVERITY_RANK[a.status] - SEVERITY_RANK[b.status] || a.daysLeft - b.daysLeft || a.branchIndex - b.branchIndex)
-    .slice(0, 4), [stockCells, branch, searchLower])
+  const statusCounts = useMemo(
+    () =>
+      stockCells.reduce(
+        (acc, c) => {
+          if (c.status === 'stockout' || c.status === 'critical' || c.status === 'low') acc[c.status] += 1
+          return acc
+        },
+        { stockout: 0, critical: 0, low: 0 },
+      ),
+    [stockCells],
+  )
+  const urgentItems = useMemo(
+    () =>
+      stockCells
+        .filter((c) => c.status !== 'ok' && c.status !== 'overstock' && matchesCell(c, branch, searchLower))
+        .sort(
+          (a, b) =>
+            SEVERITY_RANK[a.status] - SEVERITY_RANK[b.status] ||
+            a.daysLeft - b.daysLeft ||
+            a.branchIndex - b.branchIndex,
+        )
+        .slice(0, 4),
+    [stockCells, branch, searchLower],
+  )
 
   const activities = useMemo(() => normalizeActivities(agent.steps), [agent.steps])
   const lastStage = STAGES.length - 1
   const rawWaiting = agent.awaitingApproval
+
   const stageTarget = useMemo(() => {
     if (rawWaiting) return 4
     if (agent.executing) {
@@ -250,27 +370,54 @@ export function CommandCenterPage() {
     }
     if (agent.auditClosedAt) return agent.telegram ? lastStage : 8
     if (agent.brief) return 3
-    if (agent.running) return Math.min(resolveStage(agent.activeStep, true), 3)
+    if (agent.running || isStarting) return Math.min(resolveStage(agent.activeStep, true), 3)
     return lastStage
-  }, [rawWaiting, agent.executing, agent.fieldTasks, agent.auditClosedAt, agent.telegram, agent.brief, agent.running, agent.activeStep, lastStage])
-  const currentStage = usePacedStage(stageTarget, agent.running)
-  const busy = agent.running && !rawWaiting && !agent.executing
+  }, [
+    rawWaiting,
+    agent.executing,
+    agent.fieldTasks,
+    agent.auditClosedAt,
+    agent.telegram,
+    agent.brief,
+    agent.running,
+    isStarting,
+    agent.activeStep,
+    lastStage,
+  ])
+
+  const currentStage = usePacedStage(stageTarget, agent.running || isStarting)
+  const busy = (agent.running || isStarting) && !rawWaiting && !agent.executing
   const waiting = rawWaiting
   const executing = agent.executing
   const hasProposal = pendingCount > 0 || waiting
   const canStartRun = canDo(user?.role, 'run:start')
   const canCloseRun = canDo(user?.role, 'run:close')
   const canDecide = canDo(user?.role, 'approval:decide')
+  const canReceive = canDo(user?.role, 'transfer:receive')
   const canCompleteTask = canDo(user?.role, 'field_task:complete')
   const roleLabel = user?.role ? ROLE_LABEL[user.role] : ''
-  const handleAnalyze = () => void agent.startRun(goal.trim() || DEFAULT_GOAL, 'simulation')
+  const attentionCount = stockCells.filter(
+    (c) => c.status !== 'ok' && c.status !== 'overstock' && matchesCell(c, branch, ''),
+  ).length
+  const runActive =
+    agent.running || isStarting || executing || waiting || Boolean(agent.brief) || Boolean(agent.auditClosedAt)
+
+  const handleAnalyze = async () => {
+    if (isStarting || agent.running) return
+    setIsStarting(true)
+    try {
+      await agent.startRun(goal.trim() || DEFAULT_GOAL, 'simulation')
+    } finally {
+      setIsStarting(false)
+    }
+  }
 
   const handleStartClick = () => {
     if (!canStartRun) {
-      toast.info('Hanya Manajer Operasional yang dapat memulai analisis.')
+      alertRoleRequired(['ops_manager'], { action: 'run:start' })
       return
     }
-    handleAnalyze()
+    void handleAnalyze()
   }
 
   return (
@@ -278,35 +425,54 @@ export function CommandCenterPage() {
       <section className="cc-hero">
         <div className="cc-hero-top">
           <div className="cc-hero-copy">
-<span className="cc-greeting">
-  {roleLabel || 'Ringkasan operasional'}
-</span>            <h1>
+            <span className="cc-greeting">{roleLabel || 'Ringkasan operasional'}</span>
+            <h1>
               {executing
-                ? 'Usulan sedang dieksekusi & tugas lapangan dikerjakan'
-                : pendingCount > 0 || waiting
-                  ? `Ada ${Math.max(pendingCount, waiting ? 1 : 0)} usulan yang menunggu keputusan`
-                  : 'Semua stok cabang siap dipantau'}
-            </h1>
-            <p>
-              {executing
-                ? 'Staf Gudang & Staf Toko menyelesaikan tugas lapangan. Setelah semua selesai, audit ditutup dan laporan akhir dikirim ke Telegram.'
+                ? 'Tugas lapangan sedang dikerjakan'
                 : hasProposal
-                  ? 'Brief sudah disiapkan AI Manager. Manajer Operasional atau Staf Procurement memutuskan Setuju, Ubah, atau Tolak.'
-                  : agent.running
-                    ? 'Snapshot dibekukan. AI Manager membagi tugas ke 4 divisi yang bekerja paralel pada snapshot yang sama.'
-                    : 'Jalankan analisis tim AI untuk memindai stok dan menyusun rekomendasi.'}
-            </p>
+                  ? `${Math.max(pendingCount, waiting ? 1 : 0)} usulan menunggu keputusan`
+                  : inventoryQuery.isLoading
+                    ? 'Memuat stok…'
+                    : inventoryQuery.isError
+                      ? 'Stok belum bisa dimuat'
+                      : attentionCount > 0
+                        ? `${attentionCount} stok perlu ditindak`
+                        : 'Semua stok aman'}
+            </h1>
             <div className="cc-hero-controls">
-              <input type="text" className="cc-goal-input" value={goal} aria-label="Instruksi analisis AI" placeholder={DEFAULT_GOAL} disabled={!canStartRun} onChange={(e) => setGoal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !agent.running && canStartRun) handleStartClick() }} />
+              {canStartRun && (
+                <input
+                  type="text"
+                  className="cc-goal-input"
+                  value={goal}
+                  aria-label="Instruksi analisis AI"
+                  placeholder={DEFAULT_GOAL}
+                  disabled={busy || waiting}
+                  onChange={(e) => setGoal(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !busy && !waiting) handleStartClick()
+                  }}
+                />
+              )}
               <div className="cc-hero-actions">
                 {busy ? (
                   <>
-                    <button type="button" className="cc-btn cc-btn-primary" disabled><span className="cc-spinner" aria-hidden="true" />Menganalisis…</button>
-                    {canStartRun && <button type="button" className="cc-btn cc-btn-ghost" onClick={() => void agent.cancelRun()}>Batal</button>}
+                    <button type="button" className="cc-btn cc-btn-primary" disabled>
+                      <span className="cc-spinner" aria-hidden="true" />
+                      Menganalisis…
+                    </button>
+                    {canStartRun && (
+                      <button type="button" className="cc-btn cc-btn-ghost" onClick={() => void agent.cancelRun()}>
+                        Batal
+                      </button>
+                    )}
                   </>
                 ) : executing ? (
                   <>
-                    <button type="button" className="cc-btn cc-btn-primary" disabled><span className="cc-spinner" aria-hidden="true" />Mengeksekusi tugas lapangan…</button>
+                    <button type="button" className="cc-btn cc-btn-primary" disabled>
+                      <span className="cc-spinner" aria-hidden="true" />
+                      Mengeksekusi tugas lapangan…
+                    </button>
                     {canCloseRun && (
                       <button type="button" className="cc-btn cc-btn-ghost" onClick={() => void agent.closeRun()}>
                         Tutup run
@@ -315,17 +481,45 @@ export function CommandCenterPage() {
                   </>
                 ) : (
                   <>
-                    {hasProposal && canDecide && <button type="button" className="cc-btn cc-btn-primary" onClick={() => navigate('/approvals')}>Tinjau usulan</button>}
-                    {hasProposal && !canDecide && <span className="cc-chip">Menunggu keputusan Manajer/Procurement</span>}
-                    <button type="button" className={`cc-btn ${hasProposal ? 'cc-btn-ghost' : 'cc-btn-primary'}`} disabled={waiting || !canStartRun} title={!canStartRun ? 'Hanya Manajer Operasional' : waiting ? 'Selesaikan persetujuan dulu' : undefined} onClick={handleStartClick}>
-                      {waiting ? <><Clock size={14} strokeWidth={2.4} aria-hidden="true" />Menunggu persetujuan</> : 'Mulai analisis'}
-                    </button>
+                    {!canStartRun && !(hasProposal && canDecide) && (
+                      <button
+                        type="button"
+                        className="cc-btn cc-btn-primary"
+                        onClick={() => navigate(canReceive ? '/transfers' : '/inventory')}
+                      >
+                        {canReceive ? 'Terima barang' : 'Lihat stok'}
+                      </button>
+                    )}
+                    {hasProposal && canDecide && (
+                      <button type="button" className="cc-btn cc-btn-primary" onClick={() => navigate('/approvals')}>
+                        Tinjau usulan
+                      </button>
+                    )}
+                    {canStartRun ? (
+                      <button
+                        type="button"
+                        className={`cc-btn ${hasProposal ? 'cc-btn-ghost' : 'cc-btn-primary'}`}
+                        disabled={waiting}
+                        title={waiting ? 'Selesaikan persetujuan dulu' : undefined}
+                        onClick={handleStartClick}
+                      >
+                        {waiting ? (
+                          <>
+                            <Clock size={14} strokeWidth={2.4} aria-hidden="true" />
+                            Menunggu persetujuan
+                          </>
+                        ) : (
+                          'Mulai analisis'
+                        )}
+                      </button>
+                    ) : (
+                      <RoleLockButton action="run:start" className="cc-btn cc-btn-ghost">
+                        Mulai analisis
+                      </RoleLockButton>
+                    )}
                   </>
                 )}
               </div>
-              {!canStartRun && (
-                <small className="cc-role-hint">Hanya Manajer Operasional (ops_manager) yang dapat menekan Mulai analisis.</small>
-              )}
             </div>
           </div>
           <TeamAvatars
@@ -341,35 +535,60 @@ export function CommandCenterPage() {
             onInspectInventory={() => navigate('/inventory')}
           />
         </div>
-        <ol className="cc-stepper" aria-label="Tahap alur kerja AI">
-          {STAGES.map((label, idx) => {
-            const isDone = idx < currentStage || (idx === currentStage && (agent.auditClosedAt !== null || (agent.telegram && idx === lastStage)))
-            const isWaitingStep = waiting && idx === currentStage
-            const isLoadingStep = (busy || executing) && idx === currentStage
-            return (
-              <li className={`cc-step ${isDone ? 'is-done' : isWaitingStep ? 'is-waiting' : idx === currentStage ? 'is-active' : 'is-pending'}`} key={label}>
-                <span className="cc-step-node">{isDone ? <Check size={12} strokeWidth={3} /> : isWaitingStep ? <Clock size={12} strokeWidth={2.6} /> : isLoadingStep ? <Loader2 className="cc-step-spin" size={12} strokeWidth={2.8} /> : idx + 1}</span>
-                <span className="cc-step-label">{label}</span>
-                {idx < STAGES.length - 1 && <i className={`cc-step-line ${isDone ? 'is-filled' : ''}`} aria-hidden="true" />}
-              </li>
-            )
-          })}
-        </ol>
+
+        {runActive && (
+          <ol className="cc-stepper" aria-label="Tahap alur kerja AI">
+            {STAGES.map((label, idx) => {
+              const isDone =
+                idx < currentStage ||
+                (idx === currentStage &&
+                  (agent.auditClosedAt !== null || (agent.telegram && idx === lastStage)))
+              const isWaitingStep = waiting && idx === currentStage
+              const isLoadingStep = (busy || executing) && idx === currentStage
+              return (
+                <li
+                  className={`cc-step ${
+                    isDone
+                      ? 'is-done'
+                      : isWaitingStep
+                        ? 'is-waiting'
+                        : idx === currentStage
+                          ? 'is-active'
+                          : 'is-pending'
+                  }`}
+                  key={label}
+                >
+                  <span className="cc-step-node">
+                    {isDone ? (
+                      <Check size={12} strokeWidth={3} />
+                    ) : isWaitingStep ? (
+                      <Clock size={12} strokeWidth={2.6} />
+                    ) : isLoadingStep ? (
+                      <Loader2 className="cc-step-spin" size={12} strokeWidth={2.8} />
+                    ) : (
+                      idx + 1
+                    )}
+                  </span>
+                  <span className="cc-step-label">{label}</span>
+                  {idx < STAGES.length - 1 && (
+                    <i className={`cc-step-line ${isDone ? 'is-filled' : ''}`} aria-hidden="true" />
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+        )}
       </section>
 
-      {/* Langkah 1-4: snapshot, divisi paralel, brief, konflik */}
       {(agent.snapshotId || agent.divisions.some((d) => d.status !== 'pending') || agent.brief) && (
         <section className="cc-card" aria-label="Snapshot dan 4 divisi">
           <div className="cc-card-head">
-            <h2>Snapshot & 4 divisi paralel</h2>
-            <p>
-              {agent.snapshotId ? <>snapshot_id: <code>{agent.snapshotId}</code> — dibekukan saat Mulai analisis.</> : 'Menunggu snapshot.'}
-              {!agent.running && (agent.brief || agent.snapshotId) && canDecide && (
-                <button type="button" className="cc-btn cc-btn-ghost cc-brief-link" onClick={() => navigate('/brief')}>
-                  Buka Brief Manager
-                </button>
-              )}
-            </p>
+            <h2>Kerja 4 divisi</h2>
+            {!busy && (agent.brief || agent.snapshotId) && canDecide && (
+              <button type="button" className="cc-btn cc-btn-ghost cc-brief-link" onClick={() => navigate('/brief')}>
+                Buka Brief Manager
+              </button>
+            )}
           </div>
           <div className="cc-division-grid">
             {agent.divisions.map((division) => {
@@ -378,18 +597,28 @@ export function CommandCenterPage() {
                 <div key={division.division} className={`cc-division-card tone-${division.status}`}>
                   <div className="cc-division-head">
                     <b>{division.label || owner.label}</b>
-                    <small>{owner.role ? ROLE_LABEL[owner.role] : ''} · {division.agent || owner.agent}</small>
+                    <small>
+                      {owner.role ? ROLE_LABEL[owner.role] : ''} · {division.agent || owner.agent}
+                    </small>
                   </div>
-                  <span className={`cc-chip`}>{division.status === 'running' ? 'Bekerja' : division.status === 'done' ? 'Selesai' : division.status === 'failed' ? 'Gagal' : 'Menunggu'}</span>
+                  <span className="cc-chip">
+                    {division.status === 'running'
+                      ? 'Bekerja'
+                      : division.status === 'done'
+                        ? 'Selesai'
+                        : division.status === 'failed'
+                          ? 'Gagal'
+                          : 'Menunggu'}
+                  </span>
                   <p>{division.summary || '—'}</p>
                   {division.findings && division.findings.length > 0 && (
                     <ul>
-                      {division.findings.map((finding) => <li key={finding}>{finding}</li>)}
+                      {division.findings.map((finding) => (
+                        <li key={finding}>{finding}</li>
+                      ))}
                     </ul>
                   )}
-                  <small className="cc-division-meta">
-                    {DIVISION_BADGE[division.division]} · snapshot sama
-                  </small>
+                  <small className="cc-division-meta">{DIVISION_BADGE[division.division]}</small>
                 </div>
               )
             })}
@@ -419,12 +648,10 @@ export function CommandCenterPage() {
         </section>
       )}
 
-      {/* Langkah 7-8: tugas lapangan */}
       {agent.fieldTasks.length > 0 && (
         <section className="cc-card" aria-label="Tugas lapangan">
           <div className="cc-card-head">
-            <h2>Tugas lapangan (Staf Gudang & Staf Toko)</h2>
-            <p>Semua tugas harus selesai sebelum audit ditutup dan laporan akhir dikirim ke Telegram.</p>
+            <h2>Tugas lapangan</h2>
           </div>
           <ul className="cc-field-tasks">
             {agent.fieldTasks.map((task) => {
@@ -433,14 +660,23 @@ export function CommandCenterPage() {
                 <li key={task.id} className={`cc-field-task ${done ? 'is-done' : ''}`}>
                   <div>
                     <b>{task.label}</b>
-                    <small>{task.role === 'warehouse_staff' ? 'Staf Gudang' : 'Staf Toko'} · {TASK_KIND_LABEL[task.kind] ?? task.kind}</small>
+                    <small>
+                      {task.role === 'warehouse_staff' ? 'Staf Gudang' : 'Staf Toko'} ·{' '}
+                      {TASK_KIND_LABEL[task.kind] ?? task.kind}
+                    </small>
                     <p>{task.detail}</p>
                   </div>
                   <span className={`cc-chip ${done ? '' : 'tone-low'}`}>{done ? 'Selesai' : 'Menunggu'}</span>
-                  {!done && canCompleteTask && (task.role === 'warehouse_staff' || task.role === 'store_staff') && (
-                    <button type="button" className="cc-btn cc-btn-ghost" onClick={() => agent.reportFieldTask(task.id)}>
-                      Tandai selesai
-                    </button>
+                  {!done && (task.role === 'warehouse_staff' || task.role === 'store_staff') && (
+                    canCompleteTask && user?.role === task.role ? (
+                      <button type="button" className="cc-btn cc-btn-ghost" onClick={() => agent.reportFieldTask(task.id)}>
+                        Tandai selesai
+                      </button>
+                    ) : (
+                      <RoleLockButton action="field_task:complete" className="cc-btn cc-btn-ghost">
+                        Tandai selesai
+                      </RoleLockButton>
+                    )
                   )}
                 </li>
               )
@@ -449,7 +685,6 @@ export function CommandCenterPage() {
         </section>
       )}
 
-      {/* Langkah 9-10: audit ditutup + laporan Telegram di akhir */}
       {(agent.auditClosedAt || agent.telegram) && (
         <section className="cc-card" aria-label="Penutupan audit dan laporan akhir">
           <div className="cc-card-head">
@@ -460,7 +695,11 @@ export function CommandCenterPage() {
               <CircleCheck size={17} />
               <div>
                 <b>Audit ditutup</b>
-                <small>{agent.auditClosedAt ? `Ditutup pada ${new Date(agent.auditClosedAt).toLocaleString('id-ID')}` : 'Belum ditutup'}</small>
+                <small>
+                  {agent.auditClosedAt
+                    ? `Ditutup pada ${new Date(agent.auditClosedAt).toLocaleString('id-ID')}`
+                    : 'Belum ditutup'}
+                </small>
               </div>
             </div>
             <div className={`cc-closure-item ${agent.telegram?.status === 'sent' ? 'is-done' : ''}`}>
@@ -469,7 +708,13 @@ export function CommandCenterPage() {
                 <b>Laporan akhir dikirim ke Telegram</b>
                 <small>
                   {agent.telegram
-                    ? `${agent.telegram.status === 'sent' ? 'Terkirim' : agent.telegram.status}${agent.telegram.chat ? ` · ${agent.telegram.chat}` : ''}${agent.telegram.sentAt ? ` · ${new Date(agent.telegram.sentAt).toLocaleString('id-ID')}` : ''}`
+                    ? `${agent.telegram.status === 'sent' ? 'Terkirim' : agent.telegram.status}${
+                        agent.telegram.chat ? ` · ${agent.telegram.chat}` : ''
+                      }${
+                        agent.telegram.sentAt
+                          ? ` · ${new Date(agent.telegram.sentAt).toLocaleString('id-ID')}`
+                          : ''
+                      }`
                     : 'Dikirim di akhir setelah audit ditutup'}
                 </small>
                 {agent.telegram?.preview && <p>{agent.telegram.preview}</p>}
@@ -480,10 +725,17 @@ export function CommandCenterPage() {
       )}
 
       {summaryQuery.isError && <EmptyState title="Ringkasan gagal dimuat" description={summaryQuery.error.message} />}
-      {inventoryQuery.isError && <EmptyState title="Heatmap stok gagal dimuat" description={inventoryQuery.error.message} />}
+      {inventoryQuery.isError && (
+        <EmptyState title="Heatmap stok gagal dimuat" description={inventoryQuery.error.message} />
+      )}
 
       <div className="cc-grid">
-        {inventoryQuery.isLoading ? <><TableSkeleton rows={4} /><TableSkeleton rows={4} /></> : (
+        {inventoryQuery.isLoading ? (
+          <>
+            <TableSkeleton rows={4} />
+            <TableSkeleton rows={4} />
+          </>
+        ) : (
           <>
             <section className="cc-card cc-heatmap-card">
               <BranchHeatmap
@@ -496,13 +748,29 @@ export function CommandCenterPage() {
             </section>
 
             <section className="cc-card cc-action-card">
-              <div className="cc-card-head"><h2>Perlu tindakan</h2></div>
-              {urgentItems.length === 0 ? <p className="cc-empty-copy">Tidak ada stok kritis yang cocok dengan filter saat ini.</p> : (
+              <div className="cc-card-head">
+                <h2>Perlu tindakan</h2>
+              </div>
+              {urgentItems.length === 0 ? (
+                <p className="cc-empty-copy">Tidak ada stok kritis yang cocok dengan filter saat ini.</p>
+              ) : (
                 <div className="cc-action-list">
                   {urgentItems.map((item) => (
-                    <button type="button" key={item.key} className="cc-action-item" onClick={() => navigate('/inventory')}>
-                      <span className={`cc-action-letter tone-${item.status}`}>{item.skuFull.charAt(0).toUpperCase()}</span>
-                      <span className="cc-action-copy"><b>{item.skuFull}</b><small>{item.branch} · sisa {item.qty}, cukup {item.daysLeft} hari</small></span>
+                    <button
+                      type="button"
+                      key={item.key}
+                      className="cc-action-item"
+                      onClick={() => navigate('/inventory')}
+                    >
+                      <span className={`cc-action-letter tone-${item.status}`}>
+                        {item.skuFull.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="cc-action-copy">
+                        <b>{item.skuFull}</b>
+                        <small>
+                          {item.branch} · sisa {item.qty}, cukup {item.daysLeft} hari
+                        </small>
+                      </span>
                       <span className={`cc-chip tone-${item.status}`}>{STATUS_LABEL[item.status]}</span>
                     </button>
                   ))}
@@ -513,25 +781,35 @@ export function CommandCenterPage() {
         )}
       </div>
 
-      <section className="cc-card cc-activity-card">
-        <div className="cc-card-head"><h2>Aktivitas tim AI</h2></div>
-        <ul className="cc-activity-list">
-          {activities.map((item) => (
-            <li className="cc-activity-row" key={item.id}>
-              <span className={`cc-activity-icon is-${item.tone}`} aria-hidden="true">
-                {item.tone === 'waiting' ? <Clock size={17} strokeWidth={2} /> : <CircleCheck size={17} strokeWidth={2} />}
-              </span>
-              <div className="cc-activity-copy">
-                <div className="cc-activity-title">
-                  <b>{item.title}</b>
-                  {item.durationMs !== undefined && <span className="cc-duration">{Math.round(item.durationMs)} ms</span>}
+      {activities.length > 0 && (
+        <section className="cc-card cc-activity-card">
+          <div className="cc-card-head">
+            <h2>Aktivitas tim AI</h2>
+          </div>
+          <ul className="cc-activity-list">
+            {activities.map((item) => (
+              <li className="cc-activity-row" key={item.id}>
+                <span className={`cc-activity-icon is-${item.tone}`} aria-hidden="true">
+                  {item.tone === 'waiting' ? (
+                    <Clock size={17} strokeWidth={2} />
+                  ) : (
+                    <CircleCheck size={17} strokeWidth={2} />
+                  )}
+                </span>
+                <div className="cc-activity-copy">
+                  <div className="cc-activity-title">
+                    <b>{item.title}</b>
+                    {item.durationMs !== undefined && (
+                      <span className="cc-duration">{Math.round(item.durationMs)} ms</span>
+                    )}
+                  </div>
+                  {item.detail && <p>{item.detail}</p>}
                 </div>
-                {item.detail && <p>{item.detail}</p>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

@@ -24,13 +24,13 @@
 
 :root[data-theme='dark'] .topbar,
 .app-shell[data-theme='dark'] .topbar {
-  --tb-bg: #0f1726;
-  --tb-surface: #172236;
-  --tb-search-bg: #1e2b42;
-  --tb-soft: #253552;
-  --tb-border: rgba(148, 163, 184, 0.14);
-  --tb-ink: #f1f5f9;
-  --tb-muted: #94a3b8;
+  --tb-bg: #151515;
+  --tb-surface: #1b1b1b;
+  --tb-search-bg: #1f1f1f;
+  --tb-soft: #242424;
+  --tb-border: #2c2c2c;
+  --tb-ink: #ededed;
+  --tb-muted: #8e8e8e;
   --tb-badge-bg: #ef4444;
   --tb-badge-ink: #ffffff;
   --tb-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.65);
@@ -109,7 +109,6 @@
   flex-shrink: 0;
 }
 
-/* Search Pill */
 .top-search {
   display: inline-flex;
   align-items: center;
@@ -181,7 +180,6 @@
   color: var(--tb-ink);
 }
 
-/* Tombol Simulasi Lonjakan */
 .simulate-topbar {
   display: inline-flex;
   align-items: center;
@@ -215,12 +213,27 @@
   transform: none;
 }
 
+.simulate-topbar[data-role-locked='true'] {
+  border-style: dashed;
+  opacity: 0.7;
+}
+.simulate-topbar[data-role-locked='true']:hover {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  opacity: 1;
+}
+:root[data-theme='dark'] .simulate-topbar[data-role-locked='true']:hover {
+  border-color: #b45309;
+  background: #261d0c;
+  color: #fcd34d;
+}
+
 .simulate-topbar:active {
   transform: scale(0.99);
 }
 
-/* Pill status koneksi backend — dipertahankan untuk kompatibilitas;
-   UI kini memakai <BackendStatus /> (backend-status.css). */
+
 .conn-pill {
   display: inline-flex;
   align-items: center;
@@ -257,7 +270,6 @@
 :root[data-theme='dark'] .conn-pill.is-offline,
 .app-shell[data-theme='dark'] .conn-pill.is-offline { color: #fca5a5; background: rgba(220, 38, 38, 0.14); }
 
-/* Tombol Bulat Notifikasi & Tema */
 .icon-button {
   position: relative;
   display: inline-grid;
@@ -277,7 +289,6 @@
   background: var(--tb-soft);
 }
 
-/* Badge Merah di Pojok Kanan Atas Bell */
 .notification-wrap {
   position: relative;
 }
@@ -301,7 +312,6 @@
   line-height: 1;
 }
 
-/* Popover Notifikasi */
 .notification-popover {
   position: absolute;
   top: 50px;
@@ -422,8 +432,6 @@
     justify-content: center;
   }
 
-  /* Layar sempit: judul halaman di baris sendiri, aksi turun ke baris berikutnya.
-     Tanpa ini pill aksi (cabang, simulasi, notifikasi) menimpa judul halaman. */
   .topbar {
     flex-wrap: wrap;
     row-gap: 10px;
@@ -442,4 +450,31 @@
   .topbar .breadcrumb b {
     font-size: 20px;
   }
+}
+
+.topbar-branch-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--tb-soft);
+  color: var(--tb-ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.topbar .bs-chip.is-online {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  min-width: 0;
+  height: 42px;
+  padding: 0;
+}
+.topbar .bs-chip.is-online .bs-chip-copy,
+.topbar .bs-chip.is-online .bs-chevron {
+  display: none;
 }

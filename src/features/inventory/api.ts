@@ -20,7 +20,6 @@ function mapInventory(item: InventoryItemOut): InventoryItem {
     category: item.category_name ?? item.category ?? undefined,
     onHand: item.on_hand,
     onOrder: item.on_order,
-    // v2: safety_stock; fallback alias lama (safety)
     safetyStock: item.safety_stock ?? item.safety ?? 0,
     rop: item.rop,
     daysToStockout: item.days_to_stockout,
@@ -29,7 +28,6 @@ function mapInventory(item: InventoryItemOut): InventoryItem {
 }
 
 function mapMovement(item: MovementOut): StockMovement {
-  // v2: type + qty + ref_type/ref_id; fallback alias lama (movement_type, qty_delta, ...)
   const movement = String(item.type ?? item.movement_type ?? '').toLowerCase()
   const type: StockMovement['type'] =
     movement.includes('transfer') && movement.includes('in')
@@ -72,7 +70,6 @@ export async function getInventory(filters: {
     limit: filters.limit ?? 100,
   })
   const data = response.data.map(mapInventory)
-  // Fallback: sebagian backend hanya mengirim category_id, bukan category_name.
   if (data.some((item) => !item.category)) {
     try {
       const categories = await masterService.listCategories()
@@ -84,17 +81,11 @@ export async function getInventory(filters: {
         if (!item.category && item.productId) item.category = categoryByProduct.get(item.productId)
       })
     } catch {
-      // abaikan: kategori opsional
     }
   }
   return { ...response, data }
 }
 
-/**
- * Ambil SEMUA baris inventory (paging otomatis) — backend membatasi `limit` maks 200,
- * sedangkan data live punya 360 baris (4 cabang × 2 lokasi + gudang). Dipakai halaman
- * yang butuh agregasi lengkap (peta stok cabang, tabel inventory).
- */
 export async function getAllInventory(filters: { branchId?: string; locationType?: string } = {}) {
   const pageSize = 200
   const first = await getInventory({ ...filters, page: 1, limit: pageSize })
@@ -152,11 +143,4 @@ export async function getStockMovements(filters: {
   return { ...response, data: response.data.map(mapMovement) }
 }
 
-/** Buat sesi hitung fisik stok (ops_manager / inventory_staff). */
-export const createStockCount = inventoryService.createStockCount
 
-/** Isi suara hitung per produk. */
-export const addStockCountItem = inventoryService.addStockCountItem
-
-/** Submit hitung fisik; selisih otomatis membuat pending approval stock_adjustment. */
-export const submitStockCount = inventoryService.submitStockCount

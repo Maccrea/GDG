@@ -63,8 +63,7 @@ function mapRun(value: AgentRunOut): AgentRun {
   let telegram: TelegramDelivery | undefined
 
   rawSteps.filter(isRecord).forEach((step) => {
-    // v2: { division, tool, args_json, result_summary, ok, duration_ms, created_at };
-    // fallback lama: { event_type, payload }
+
     const args = isRecord(step.args_json) ? step.args_json : undefined
     const payload = args
       ? { ...(isRecord(step.payload) ? step.payload : {}), ...args }
@@ -111,7 +110,6 @@ function mapRun(value: AgentRunOut): AgentRun {
           })
         }
       } catch {
-        // abaikan event yang tidak bisa diparse
       }
     }
     if (eventType === 'brief.created') {
@@ -119,7 +117,6 @@ function mapRun(value: AgentRunOut): AgentRun {
         const parsed = parseAgentEvent(eventType, payload)
         if (parsed && parsed.type === 'brief.created') brief = parsed.brief
       } catch {
-        // abaikan
       }
     }
     if (eventType === 'field_tasks.created') {
@@ -127,7 +124,6 @@ function mapRun(value: AgentRunOut): AgentRun {
         const parsed = parseAgentEvent(eventType, payload)
         if (parsed && parsed.type === 'field_tasks.created') fieldTasks = parsed.tasks
       } catch {
-        // abaikan
       }
     }
     if (eventType === 'audit.closed' && typeof payload.closed_at === 'string') {
@@ -138,7 +134,6 @@ function mapRun(value: AgentRunOut): AgentRun {
         const parsed = parseAgentEvent(eventType, payload)
         if (parsed && parsed.type === 'telegram.sent') telegram = parsed.delivery
       } catch {
-        // abaikan
       }
     }
 

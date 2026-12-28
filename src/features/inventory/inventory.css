@@ -1,4 +1,3 @@
-/* ===== Inventory (Default: Light Blue) ===== */
 .inv-page,
 .inv-widget {
   --inv-surface: #ffffff;
@@ -14,7 +13,6 @@
   --inv-rop-line: #1f2937;
   --inv-shadow: 0 2px 6px rgba(27, 31, 41, 0.03), 0 12px 28px -18px rgba(27, 31, 41, 0.14);
 
-  /* Token warna status */
   --st-out-bar: #dc2626;
   --st-out-bg: #fdeaea;
   --st-out-ink: #c81e1e;
@@ -36,22 +34,27 @@
   --st-ok-ink: #15803d;
 }
 
+.dark .inv-page,
+.dark .inv-widget,
+.dark .inv-drawer,
 :root[data-theme='dark'] .inv-page,
 .app-shell[data-theme='dark'] .inv-page,
 :root[data-theme='dark'] .inv-widget,
-.app-shell[data-theme='dark'] .inv-widget {
-  --inv-surface: #111a2b;
-  --inv-soft: #1a263d;
-  --inv-hover: #162238;
-  --inv-track: #22304a;
-  --inv-border: #26334a;
-  --inv-outline: #33425c;
-  --inv-ink: #f1f5f9;
-  --inv-muted: #94a3b8;
+.app-shell[data-theme='dark'] .inv-widget,
+:root[data-theme='dark'] .inv-drawer,
+.app-shell[data-theme='dark'] .inv-drawer {
+  --inv-surface: #1b1b1b;
+  --inv-soft: #1f1f1f;
+  --inv-hover: #202020;
+  --inv-track: #242424;
+  --inv-border: #2c2c2c;
+  --inv-outline: #333333;
+  --inv-ink: #ededed;
+  --inv-muted: #8e8e8e;
   --inv-primary: #3b82f6;
   --inv-primary-hover: #2563eb;
-  --inv-rop-line: #e2e8f0;
-  --inv-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.7);
+  --inv-rop-line: #e5e5e5;
+  --inv-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.75);
 
   --st-out-bg: rgba(220, 38, 38, 0.2);
   --st-out-ink: #fca5a5;
@@ -59,13 +62,12 @@
   --st-crit-ink: #fdba74;
   --st-low-bg: rgba(245, 158, 11, 0.2);
   --st-low-ink: #fcd34d;
-  --st-over-bg: rgba(59, 130, 246, 0.22);
+  --st-over-bg: rgba(59, 130, 246, 0.2);
   --st-over-ink: #93c5fd;
-  --st-ok-bg: rgba(18, 185, 129, 0.18);
+  --st-ok-bg: rgba(16, 185, 129, 0.18);
   --st-ok-ink: #6ee7b7;
 }
 
-/* Mapping status ke variabel lokal */
 .is-stockout {
   --st-bar: var(--st-out-bar);
   --st-bg: var(--st-out-bg);
@@ -124,7 +126,6 @@
   line-height: 1.45;
 }
 
-/* Bar proporsi 5 status */
 .inv-meter {
   display: flex;
   gap: 3px;
@@ -153,7 +154,6 @@
   opacity: 0.25;
 }
 
-/* Baris filter pill + dropdown cabang */
 .inv-filters {
   display: flex;
   align-items: center;
@@ -205,7 +205,6 @@
   padding: 16px 24px 28px;
 }
 
-/* Tabel utama */
 .inv-table-scroll {
   overflow-x: auto;
 }
@@ -302,7 +301,6 @@
   width: 140px;
 }
 
-/* Bar Level stok + penanda ROP */
 .inv-level {
   display: flex;
   align-items: center;
@@ -344,7 +342,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Status Pill */
 .inv-pill {
   display: inline-flex;
   align-items: center;
@@ -357,27 +354,40 @@
   white-space: nowrap;
 }
 
-/* ===== Drawer Detail Inventory ===== */
 .inv-backdrop {
   position: fixed;
   inset: 0;
   z-index: 60;
   display: flex;
   justify-content: flex-end;
-  background: rgba(15, 23, 42, 0.32);
+  background: rgba(15, 23, 42, 0.36);
   backdrop-filter: blur(2px);
 }
 
+.dark .inv-backdrop,
+[data-theme='dark'] .inv-backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+
 .inv-drawer {
+  position: relative;
+  z-index: 61;
   display: flex;
   flex-direction: column;
   width: min(500px, 100vw);
   height: 100%;
   background: var(--inv-surface);
   color: var(--inv-ink);
+  border-left: 1px solid var(--inv-border);
   box-shadow: -12px 0 36px -18px rgba(15, 23, 42, 0.35);
   overflow-y: auto;
   padding: 24px;
+}
+
+.dark .inv-drawer,
+[data-theme='dark'] .inv-drawer {
+  background: #1b1b1b;
+  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.65);
 }
 
 .inv-drawer-head {
@@ -595,7 +605,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ===== Widget Perlu Tindakan (InventoryTable) ===== */
 .inv-widget {
   padding: 20px 22px;
   background: var(--inv-surface);

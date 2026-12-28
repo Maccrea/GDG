@@ -1,4 +1,3 @@
-/* ===== Command Center (Beranda) — Refined Micro-Interactions ===== */
 .cc-page {
   --cc-surface: #ffffff;
   --cc-hero-bg: linear-gradient(145deg, #f5f8ff 0%, #f9fbff 55%, #f1f6ff 100%);
@@ -33,13 +32,13 @@
 
 :root[data-theme='dark'] .cc-page,
 .app-shell[data-theme='dark'] .cc-page {
-  --cc-surface: #121c2e;
-  --cc-hero-bg: linear-gradient(145deg, #16243d 0%, #121c2e 60%, #182844 100%);
-  --cc-soft: #1a2740;
-  --cc-hover: #172339;
-  --cc-border: #24324a;
-  --cc-ink: #f1f5f9;
-  --cc-muted: #94a3b8;
+  --cc-surface: #1b1b1b;
+  --cc-hero-bg: linear-gradient(145deg, #212121 0%, #1b1b1b 60%, #232323 100%);
+  --cc-soft: #1f1f1f;
+  --cc-hover: #202020;
+  --cc-border: #2c2c2c;
+  --cc-ink: #ededed;
+  --cc-muted: #8e8e8e;
   --cc-primary: #3b82f6;
   --cc-primary-hover: #2563eb;
   --cc-glow: rgba(59, 130, 246, 0.18);
@@ -58,7 +57,6 @@
   --tone-overstock-fg: #7dd3fc;
 }
 
-/* Smooth Entrance */
 @keyframes ccEnter {
   from {
     opacity: 0;
@@ -75,7 +73,6 @@
   animation-delay: calc(var(--stagger, 0) * 65ms);
 }
 
-/* Hero Card */
 .cc-hero {
   position: relative;
   overflow: hidden;
@@ -176,7 +173,6 @@
   margin-top: 12px;
 }
 
-/* Tactile Buttons */
 .cc-btn {
   display: inline-flex;
   align-items: center;
@@ -242,7 +238,6 @@
   animation: ccSpin 0.7s linear infinite;
 }
 
-/* Team Avatar Pill */
 @keyframes ccGentleBob {
   0%, 100% {
     transform: translateY(0);
@@ -301,7 +296,6 @@
   display: none;
 }
 
-/* Stepper */
 .cc-stepper {
   position: relative;
   z-index: 1;
@@ -402,7 +396,6 @@
   transform: scaleX(1);
 }
 
-/* Main Grid */
 .cc-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -458,7 +451,6 @@
   color: var(--cc-muted);
 }
 
-/* Summary Chips */
 .cc-summary-pills {
   display: flex;
   flex-wrap: wrap;
@@ -481,7 +473,6 @@
   transform: translateY(-1px);
 }
 
-/* Heatmap */
 .cc-heatmap-scroll {
   margin-top: 16px;
   overflow-x: auto;
@@ -544,7 +535,6 @@
   opacity: 0.25;
 }
 
-/* Shared Status Tones */
 .tone-stockout {
   background: var(--tone-stockout-bg);
   color: var(--tone-stockout-fg);
@@ -566,7 +556,6 @@
   color: var(--tone-overstock-fg);
 }
 
-/* Action List */
 .cc-action-list {
   display: flex;
   flex-direction: column;
@@ -638,7 +627,6 @@
   color: var(--cc-muted);
 }
 
-/* Activity Feed */
 .cc-activity-list {
   list-style: none;
   margin: 14px 0 0;
@@ -736,7 +724,6 @@
   }
 }
 
-/* Aksi hero: input di baris sendiri, tombol rapi di bawahnya */
 .cc-hero-copy {
   flex: 1 1 380px;
   min-width: 0;
@@ -761,7 +748,6 @@
   opacity: 1;
 }
 
-/* Tahap "Persetujuan" saat tim AI menunggu keputusan manusia */
 @keyframes ccAmberHalo {
   0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.38); }
   50% { box-shadow: 0 0 0 7px rgba(217, 119, 6, 0); }
@@ -779,17 +765,15 @@
   font-weight: 700;
 }
 
-/* Tahap yang sedang diproses: spinner kecil di dalam node */
 .cc-step-spin {
   animation: ccSpin 0.8s linear infinite;
 }
-/* ===== Peta stok cabang (BranchHeatmap) — layout analisa ===== */
+
 .cc-heatmap-card {
   padding: 22px 24px 20px;
 }
 
-/* Matriks: kolom cabang & produk berlebar tetap supaya baris/kolom selalu sejajar
-   walau produk di-expand. Nama panjang dipotong 2 baris (judul lengkap via title). */
+
 .cc-matrix col.cc-col-branch { width: 148px; }
 .cc-matrix col.cc-col-product { width: 132px; }
 
@@ -999,7 +983,6 @@
   padding-left: 14px;
 }
 
-/* Label produk panjang: rapi 2 baris tanpa merusak lebar kolom. */
 .cc-matrix thead th span {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1248,8 +1231,6 @@
   .cc-heatmap-head {
     flex-direction: column;
   }
-  /* Adegan tim AI berukuran tetap (~1/2 lebar). Di layar sempit ia hanya menyisakan
-     ruang kosong besar di bawah header hero, jadi disembunyikan. */
   .cc-hero-top > .tv-scene {
     display: none;
   }

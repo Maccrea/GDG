@@ -6,7 +6,6 @@ export type UserProfile = {
   name: string
   username: string
   role: Role
-  /** Wajib terisi untuk store_staff; dipakai backend untuk memfilter /inventory, /transfers, /me/tasks. */
   branchId?: string | null
 }
 
@@ -20,7 +19,6 @@ export type InventoryItem = {
   sku: string
   product: string
   branch: string
-  /** Kategori retail produk (mis. Makanan Instan, Minuman, Bahan Pokok, Perawatan Rumah). */
   category?: string
   onHand: number
   onOrder: number

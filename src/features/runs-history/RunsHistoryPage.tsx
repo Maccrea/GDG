@@ -13,6 +13,7 @@ import {
   RUN_STATUS_META,
   RUN_STATUS_ORDER,
   normalizeRunStatus,
+  shortId,
   summarizeRunFlow,
   type RunStatusKey,
 } from './history-utils'
@@ -97,7 +98,6 @@ export function RunsHistoryPage() {
           </div>
         </div>
 
-        {/* Bar proporsi status run */}
         {!query.isLoading && !query.isError && searchedRuns.length > 0 && (
           <div className="his-ratio-bar" role="group" aria-label="Proporsi status run">
             {availableStatuses.map((key) => {
@@ -118,7 +118,6 @@ export function RunsHistoryPage() {
           </div>
         )}
 
-        {/* Filter pill status run */}
         {!query.isLoading && !query.isError && searchedRuns.length > 0 && (
           <div className="his-filters" role="tablist" aria-label="Filter status run">
             <button
@@ -198,8 +197,10 @@ export function RunsHistoryPage() {
                     >
                       <td className="his-cell-main">
                         <b>{run.goal || 'Run tanpa deskripsi'}</b>
-                        <small className="his-cell-meta">
-                          {flow.snapshotId ? `snapshot ${flow.snapshotId}` : 'snapshot belum tersedia'}
+                        <small className="his-cell-meta" title={flow.snapshotId ?? ''}>
+                          {flow.snapshotId
+                            ? `snapshot ${shortId(flow.snapshotId)}`
+                            : 'snapshot belum tersedia'}
                           {flow.divisionCount ? ` · ${flow.divisionCount} divisi paralel` : ''}
                           {flow.auditClosed ? ' · audit ditutup' : ''}
                           {flow.telegramStatus ? ` · Telegram ${flow.telegramStatus}` : ''}

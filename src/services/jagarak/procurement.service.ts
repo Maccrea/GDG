@@ -41,7 +41,6 @@ export type PurchaseOrderEventOut = {
   actor_type?: string
   note?: string
   created_at?: string
-  /** alias lama (mock) */
   at?: string
 }
 
@@ -49,7 +48,6 @@ export type PurchaseOrderDetailOut = {
   po: PurchaseOrderOut
   items: PurchaseOrderItemOut[]
   events?: PurchaseOrderEventOut[]
-  /** alias lama (mock) */
   timeline?: PurchaseOrderEventOut[]
 }
 
@@ -78,22 +76,18 @@ export type GoodsReceiptOut = {
 export type SupplierWebhookIn = { po_id: string; status: string }
 export type SupplierWebhookOut = { status: string; po_id?: string; po_status?: string; eta?: string | null }
 
-/** GET /purchase-requisitions (M, W, P) */
 export function listPurchaseRequisitions(filters: { status?: string; supplier_id?: string; page?: number; limit?: number } = {}) {
   return http<ListResponse<PurchaseRequisitionOut>>(`/purchase-requisitions?${qs({ limit: 100, ...filters })}`)
 }
 
-/** GET /purchase-orders (M, W, P) */
 export function listPurchaseOrders(filters: { status?: string; supplier_id?: string; page?: number; limit?: number } = {}) {
   return http<ListResponse<PurchaseOrderOut>>(`/purchase-orders?${qs({ limit: 100, ...filters })}`)
 }
 
-/** GET /purchase-orders/:id (M, W, P) — detail dan timeline */
 export function getPurchaseOrder(poId: string) {
   return http<PurchaseOrderDetailOut>(`/purchase-orders/${encodeURIComponent(poId)}`)
 }
 
-/** POST /purchase-orders/:id/goods-receipts (W) */
 export function createGoodsReceipt(poId: string, body: GoodsReceiptIn) {
   return http<GoodsReceiptOut>(`/purchase-orders/${encodeURIComponent(poId)}/goods-receipts`, {
     method: 'POST',
@@ -101,7 +95,6 @@ export function createGoodsReceipt(poId: string, body: GoodsReceiptIn) {
   })
 }
 
-/** POST /webhooks/supplier (simulator; header X-Signature) */
 export function supplierWebhook(body: SupplierWebhookIn, signature?: string) {
   return http<SupplierWebhookOut>('/webhooks/supplier', {
     method: 'POST',

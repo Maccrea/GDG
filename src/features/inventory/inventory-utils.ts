@@ -41,7 +41,6 @@ const DEFAULT_AVG_DAILY: Record<string, number> = {
 export const ROP_MARKER_PERCENT = 38
 
 export function normalizeStatus(status: string): StockStatusKey {
-  // 'low' (menipis) berada di bawah ROP seperti 'critical', jadi digabung ke bucket kritis.
   if (status === 'low') return 'critical'
   if (status in STATUS_META) return status as StockStatusKey
   return 'ok'

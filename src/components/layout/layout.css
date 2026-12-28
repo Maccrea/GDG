@@ -26,14 +26,14 @@
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  color: #9cacc0;
-  background: #111a2b;
-  border: 1px solid #263449;
+  color: #b3b3b3;
+  background: #1b1b1b;
+  border: 1px solid #2c2c2c;
   border-radius: 30px;
   font-size: 10px;
   white-space: nowrap;
 }
 .topbar-start { display: flex; align-items: center; gap: 12px; }
 .page-content { width: min(100%, 1600px); margin: 0 auto; padding: 29px 34px 22px; }
-.footer-note { display: flex; justify-content: space-between; padding: 19px 2px 0; color: #5e6d83; font-size: 8px; }
+.footer-note { display: flex; justify-content: space-between; padding: 19px 2px 0; color: #8e8e8e; font-size: 8px; }
 .footer-note span:first-child { letter-spacing: .1em; }

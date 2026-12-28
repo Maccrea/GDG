@@ -22,12 +22,6 @@ import {
   type Rec,
 } from './dummy-data'
 
-/**
- * Adapter dummy untuk mode VITE_USE_MOCK=true.
- * Semua response dibentuk dari src/mocks/data.json (+ state dinamis di memori)
- * mengikuti kontrak endpoint backend JagaRak (dokumen spesifikasi 4.x).
- */
-
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
 let sessionEmail = ''
@@ -78,8 +72,6 @@ function runToOut(run: AgentRun) {
     telegram: state.telegramLogs.find((log) => log.run_id === run.id) ?? null,
   }
 }
-
-
 
 function computeSummary() {
   const state = getState()
@@ -212,8 +204,6 @@ function buildTransferFromApproval(approval: Rec): Rec {
   return { transfer }
 }
 
-// ===== Handler utama =====
-
 export async function handleMockRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   await sleep(50)
   const [rawPath, rawQuery = ''] = path.split('?')
@@ -223,7 +213,6 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
   const state = getState()
   const ok = <V>(value: V) => clone(value) as unknown as T
 
-  // ---------- 4.1 Auth & health ----------
   if (method === 'GET' && (pathname === '/health' || rawPath === '/health')) {
     return ok({ status: 'ok', service: 'JagaRak Backend (dummy)' })
   }
@@ -245,7 +234,6 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
   const account = currentAccount()
   const isStore = account.role === 'store_staff'
 
-  // ---------- 4.1 Dashboard, tasks, notifications ----------
   if (method === 'GET' && pathname === '/dashboard/summary') {
     const summary = computeSummary()
     if (isStore && account.branch_id) {
@@ -292,7 +280,6 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
     return ok({ ok: true })
   }
 
-  // ---------- 4.2 Master data ----------
   if (method === 'GET' && pathname === '/branches') {
     return ok(pageMeta(filterByQuery(DATA.branches as Rec[], url, ['code', 'name', 'city']), url))
   }
@@ -351,7 +338,6 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
     return ok(supplier)
   }
 
-  // ---------- 4.3 Inventory & stock count ----------
   if (method === 'GET' && pathname === '/inventory') {
     let rows = state.inventory
     if (isStore && account.branch_id) rows = rows.filter((item) => item.branch_id === account.branch_id)
@@ -444,7 +430,6 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
     return ok({ ok: true, status: 'submitted', pending_actions: clone(approvals) })
   }
 
-  // ---------- 4.5 Approvals ----------
   if (method === 'GET' && pathname === '/approvals') {
     let rows = state.approvals
     const status = url.searchParams.get('status')
@@ -523,14 +508,12 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
       if (decision !== 'rejected') {
         const tasks = state.fieldTasks.filter((task) => task.run_id === runId)
         if (tasks.length === 0) {
-          // antaan field tasks dibuat mock-sse; tidak perlu di sini
         }
       }
     }
     return ok({ status: decision, result, approval, approval_id: approval.id })
   }
 
-  // ---------- 4.6 Procurement ----------
   if (method === 'GET' && pathname === '/purchase-requisitions') {
     let rows = state.purchaseRequisitions
     const status = url.searchParams.get('status')
@@ -626,7 +609,6 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
     return ok({ status: 'ok', po_id: order.id, po_status: order.status, eta: order.eta ?? null })
   }
 
-  // ---------- 4.6 Transfers ----------
   if (method === 'GET' && pathname === '/transfers') {
     let rows = state.transfers
     if (isStore && account.branch_id) {
@@ -679,7 +661,6 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
     })
   }
 
-  // ---------- 4.4 Agent, briefs, SSE support ----------
   if (method === 'GET' && pathname === '/agents') {
     return ok({ data: clone(state.agents) })
   }
@@ -735,7 +716,6 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
   }
 
   if (method === 'GET' && pathname === '/briefs/items/placeholder') {
-    // tidak dipakai; route item ditangani di bawah
   }
 
   if (method === 'GET' && /^\/briefs\/items\/[^/]+$/.test(pathname)) {
@@ -760,7 +740,6 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
     return ok({ status: 'sent', log: entry })
   }
 
-  // ---------- 4.7 Audit, Telegram, demo ----------
   if (method === 'GET' && pathname === '/audit-logs') {
     let rows = state.auditLogs
     const actor = url.searchParams.get('actor')
@@ -848,11 +827,9 @@ export async function handleMockRequest<T>(path: string, method = 'GET', body?: 
     return ok({ ok: true })
   }
 
-  // fallback: endpoint dummy tidak dikenal
   throw new ApiError(`Endpoint dummy belum tersedia: ${method} ${pathname}`, 404, 'mock_route_not_found')
 }
 
-// Ekspor untuk mock-sse & hook (pengganti handler lama)
 export function patchMockRun(runId: string, patch: Partial<AgentRun>) {
   const run = getState().runs.find((item) => item.id === runId)
   if (run) Object.assign(run, patch)
@@ -874,5 +851,4 @@ export function getMockSnapshotInventory(snapshotId: string) {
   return buildSnapshot(snapshotId)
 }
 
-// keep local state module alive on import
 createSeedState()

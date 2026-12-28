@@ -1,25 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { MapPin, Menu, Moon, Search, Sun, X, Zap } from 'lucide-react'
+import { Lock, MapPin, Menu, Moon, Search, Sun, X, Zap } from 'lucide-react'
 import type { Branch } from '../../types/models'
 import type { Role } from '../../types/roles'
+import { useAuthStore } from '../../stores/auth-store'
 import { FilterDropdown } from '../shared/FilterDropdown'
 import { BackendStatus } from './BackendStatus'
 import { NotificationBell } from './NotificationBell'
 import './topbar.css'
-
-const ROLE_GREETING: Record<Role, string> = {
-  ops_manager: 'Siap memimpin hari ini',
-  inventory_staff: 'Saatnya cocokin stok',
-  warehouse_staff: 'Siap gerak di gudang',
-  procurement_staff: 'PO nunggu di-review',
-  store_staff: 'Rak nunggu diisi',
-}
-const TIME_SLOT_GREETING: Record<'pagi' | 'siang' | 'sore' | 'malam', string[]> = {
-  pagi: ['Selamat pagi', 'Semangat pagi', 'Halo pagi'],
-  siang: ['Selamat siang', 'Tetap fokus siang ini', 'Halo siang'],
-  sore: ['Selamat sore', 'Sore, hampir selesai', 'Halo sore'],
-  malam: ['Selamat malam', 'Masih semangat malam ini', 'Halo malam'],
-}
 
 function getTimeSlot(): 'pagi' | 'siang' | 'sore' | 'malam' {
   const h = Number(
@@ -30,12 +17,10 @@ function getTimeSlot(): 'pagi' | 'siang' | 'sore' | 'malam' {
   return h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam'
 }
 
-function getGreeting(userName: string, role?: Role) {
-  const options = TIME_SLOT_GREETING[getTimeSlot()]
-  const pick = options[Math.floor(Math.random() * options.length)]
-  const roleLine = role ? ROLE_GREETING[role] : undefined
-  const headline = userName ? `${pick}, ${userName}` : pick
-  return [headline, roleLine].filter(Boolean).join(' · ')
+function getGreeting(userName: string) {
+  const firstName = userName.split(' ')[0]
+  const greeting = `Selamat ${getTimeSlot()}`
+  return firstName ? `${greeting}, ${firstName}` : greeting
 }
 
 export function Topbar({
@@ -72,7 +57,11 @@ export function Topbar({
   role?: Role
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [greeting] = useState(() => getGreeting(userName ?? '', role))
+  const [greeting] = useState(() => getGreeting(userName ?? ''))
+
+  const user = useAuthStore((s) => s.user) as { branchId?: string | null; branch_id?: string | null } | null
+  const userBranchId = user?.branchId ?? user?.branch_id
+  const userBranchName = branches.find((b) => b.id === userBranchId)?.name ?? 'Cabang saya'
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -150,18 +139,26 @@ export function Topbar({
           )}
         </div>
 
-        {showBranchSelect && (
-          <FilterDropdown
-            value={branch || 'Semua cabang'}
-            options={[
-              { value: 'Semua cabang', label: 'Semua cabang' },
-              ...branches.map((item) => ({ value: item.name, label: item.name })),
-            ]}
-            onChange={onBranchChange}
-            ariaLabel="Filter cabang"
-            icon={<MapPin size={14} strokeWidth={2} aria-hidden="true" />}
-            variant="topbar"
-          />
+        {role === 'store_staff' ? (
+          <span className="topbar-branch-locked" title="Akun ini hanya untuk satu cabang">
+            <MapPin size={14} aria-hidden="true" />
+            {userBranchName}
+            <Lock size={12} aria-hidden="true" />
+          </span>
+        ) : (
+          showBranchSelect && (
+            <FilterDropdown
+              value={branch || 'Semua cabang'}
+              options={[
+                { value: 'Semua cabang', label: 'Semua cabang' },
+                ...branches.map((item) => ({ value: item.name, label: item.name })),
+              ]}
+              onChange={onBranchChange}
+              ariaLabel="Filter cabang"
+              icon={<MapPin size={14} strokeWidth={2} aria-hidden="true" />}
+              variant="topbar"
+            />
+          )
         )}
 
         {onSimulate ? (
@@ -169,8 +166,15 @@ export function Topbar({
             type="button"
             className="simulate-topbar"
             disabled={simulateDisabled}
+            data-role-locked={role !== 'ops_manager' ? 'true' : undefined}
             aria-label="Simulasi lonjakan demand"
-            title={simulateDisabled ? 'Analisis masih berjalan' : undefined}
+            title={
+              role !== 'ops_manager'
+                ? 'Hanya Manajer Operasional yang dapat menjalankan simulasi'
+                : simulateDisabled
+                  ? 'Analisis masih berjalan'
+                  : undefined
+            }
             onClick={handleSimulateClick}
           >
             <Zap size={15} strokeWidth={2} aria-hidden="true" />

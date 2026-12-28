@@ -11,6 +11,8 @@ import {
   ACTOR_ORDER,
   classifyActor,
   formatActionText,
+  formatActorLabel,
+  formatAuditDetail,
   formatWibTime,
   type ActorKind,
 } from './history-utils'
@@ -91,7 +93,6 @@ export function AuditLogsPage() {
           </div>
         </div>
 
-        {/* Bar proporsi aktor */}
         {!query.isLoading && !query.isError && searchedRows.length > 0 && (
           <div className="his-ratio-bar" role="group" aria-label="Proporsi aktor aktivitas">
             {availableActors.map((kind) => {
@@ -112,7 +113,6 @@ export function AuditLogsPage() {
           </div>
         )}
 
-        {/* Filter pill per aktor */}
         {!query.isLoading && !query.isError && searchedRows.length > 0 && (
           <div className="his-filters" role="tablist" aria-label="Filter aktor">
             <button
@@ -166,18 +166,19 @@ export function AuditLogsPage() {
               const kind = classifyActor(row.actor)
               const meta = ACTOR_META[kind]
               const headline = formatActionText(row.action, row.entity, row.entityId)
+              const detailText = formatAuditDetail(row.detail)
 
               return (
                 <li key={row.id} className="his-feed-row">
                   <div className="his-feed-actor">
-                    <span className={`his-actor-pill tone-${meta.tone}`}>
-                      {row.actor || meta.label}
+                    <span className={`his-actor-pill tone-${meta.tone}`} title={row.actor}>
+                      {formatActorLabel(row.actor)}
                     </span>
                   </div>
 
                   <div className="his-feed-copy">
                     <b>{headline}</b>
-                    {row.detail && <small>{row.detail}</small>}
+                    {detailText && <small>{detailText}</small>}
                   </div>
 
                   <time

@@ -4,7 +4,7 @@
   aspect-ratio: 600 / 260;
   border-radius: 26px;
   overflow: hidden;
-  background: transparent;
+  background: #151515;
   user-select: none;
   touch-action: pan-y;
   -webkit-tap-highlight-color: transparent;
@@ -17,7 +17,6 @@
   height: 100%;
 }
 
-/* Karakter interaktif */
 .tv-char-hit {
   cursor: grab;
   outline: none;
@@ -27,7 +26,6 @@
   cursor: grabbing;
 }
 
-/* Napas organik */
 .tv-breath {
   transform-box: fill-box;
   transform-origin: center bottom;
@@ -43,7 +41,6 @@
   50% { transform: translateY(-1.8px); }
 }
 
-/* Kedip natural */
 .tv-eye-squash {
   transform-box: fill-box;
   transform-origin: center center;
@@ -55,7 +52,6 @@
   transform: scaleY(0.11);
 }
 
-/* Aura lembut di belakang karakter yang lagi giliran ngomong / disorot */
 .tv-focus-wash {
   opacity: 0;
   transition: opacity 320ms ease;
@@ -66,7 +62,6 @@
   opacity: 0.85;
 }
 
-/* Lengan melambai */
 .tv-arm-pivot {
   transform-box: view-box;
   opacity: 0;
@@ -108,8 +103,6 @@
   opacity: 0;
   transform: translateY(7px);
 }
-
-/* Mulut bicara */
 .tv-talk-mouth {
   transform-box: fill-box;
   transform-origin: center 22%;
@@ -122,7 +115,6 @@
   100% { transform: scaleY(1.2) scaleX(1.07); }
 }
 
-/* Properti & elemen gantung */
 .tv-prop-btn {
   cursor: pointer;
   outline: none;
@@ -179,7 +171,6 @@
   100% { transform: rotate(0deg); }
 }
 
-/* Tanaman kiri */
 .tv-plant {
   transform-box: fill-box;
   transform-origin: 50% 96%;
@@ -203,7 +194,6 @@
   100% { transform: rotate(0deg) scale(1); }
 }
 
-/* Uap kopi */
 .tv-steam {
   animation: tv-rise 2.7s ease-in-out infinite;
 }
@@ -216,7 +206,6 @@
   100% { opacity: 0; transform: translateY(-13px); }
 }
 
-/* Dus Wiro */
 .tv-box-lid {
   transform-box: fill-box;
   transform-origin: center bottom;
@@ -227,7 +216,6 @@
   transform: translateY(-6px) rotate(-5deg);
 }
 
-/* Grafik laptop Tari */
 .tv-bar {
   transform-box: fill-box;
   transform-origin: center bottom;
@@ -244,7 +232,6 @@
   to { transform: scaleY(1.22); }
 }
 
-/* Debu hangat */
 .tv-mote {
   animation: tv-float 6.8s ease-in-out infinite;
 }
@@ -256,7 +243,6 @@
   50% { transform: translate(6px, -11px); opacity: 0.72; }
 }
 
-/* Memo estafet di meja */
 .tv-memo {
   position: absolute;
   bottom: 9.8%;
@@ -294,7 +280,15 @@
   background: #cbd5e1;
 }
 
-/* Balon estafet tunggal (selalu 1 biar nggak rame) */
+:root[data-theme='dark'] .tv-memo {
+  background: #2a2a2a;
+  border-color: #3d3d3d;
+  box-shadow: 0 8px 16px -6px rgb(0 0 0 / 0.6);
+}
+:root[data-theme='dark'] .tv-memo::after {
+  background: #6b6b6b;
+}
+
 .tv-pop {
   position: absolute;
   top: 12px;
@@ -330,12 +324,23 @@
   transform: rotate(45deg);
 }
 
+:root[data-theme='dark'] .tv-pop {
+  background: rgb(38 38 38 / 0.95);
+  border-color: color-mix(in srgb, var(--c) 45%, #2c2c2c);
+  color: #ededed;
+  box-shadow: 0 10px 26px -8px rgb(0 0 0 / 0.65);
+}
+:root[data-theme='dark'] .tv-pop::after {
+  background: #262626;
+  border-right-color: color-mix(in srgb, var(--c) 45%, #2c2c2c);
+  border-bottom-color: color-mix(in srgb, var(--c) 45%, #2c2c2c);
+}
+
 @keyframes tv-pop-in {
   from { opacity: 0; transform: translate(-50%, 8px) scale(0.86); }
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
-/* Label nama tipis saat hover */
 .tv-name-chip {
   position: absolute;
   bottom: 10px;
@@ -360,12 +365,18 @@
   font-weight: 650;
 }
 
+:root[data-theme='dark'] .tv-name-chip {
+  background: rgb(27 27 27 / 0.92);
+  border-color: #2c2c2c;
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.6);
+  color: #b3b3b3;
+}
+
 @keyframes tv-chip-in {
   from { opacity: 0; transform: translate(-50%, 4px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
-/* Hati kecil saat karakter dielus */
 .tv-heart {
   position: absolute;
   width: 18px;
@@ -389,7 +400,6 @@
   100% { opacity: 0; transform: translateY(-26px) scale(0.9) rotate(8deg); }
 }
 
-/* Tag PO bersinar pelan saat ada usulan yang menunggu */
 .tv-hang-tag.is-waiting rect {
   animation: tv-tag-glow 2.6s ease-in-out infinite;
 }

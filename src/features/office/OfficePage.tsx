@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
 import { AgentCharacter } from './components/AgentCharacter'
 import { AnalysisCard } from './components/AnalysisCard'
+import { OfficeDecor, WallClock, WallPoster } from './components/OfficeDecor'
 import {
   AGENTS,
   DEFAULT_OH,
@@ -17,6 +18,7 @@ import {
   type RunMode,
 } from './office-data'
 import './office.css'
+import './office-decor.css' 
 
 const TABS: readonly [OfficeTab, string][] = [
   ['ana', 'Analisis'],
@@ -44,7 +46,7 @@ export function OfficePage({
             a.name.toLowerCase() === rawAgent.toLowerCase(),
         )
       : -1
-  const selectedAgent = matchedIdx >= 0 ? matchedIdx : 1 // Wiro aktif (default)
+  const selectedAgent = matchedIdx >= 0 ? matchedIdx : 1 
 
   const rawTab = searchParams.get('tab')
   const activeTab: OfficeTab =
@@ -63,8 +65,8 @@ export function OfficePage({
   }
 
   const [oh] = useState<number[][]>(DEFAULT_OH)
-  const [stage, setStage] = useState<number>(4) // Persetujuan (Prima melambai)
-  const [runMode, setRunMode] = useState<RunMode>(2) // waiting_approval
+  const [stage, setStage] = useState<number>(4) 
+  const [runMode, setRunMode] = useState<RunMode>(2) 
   const [busyAgent, setBusyAgent] = useState<number>(-1)
   const [talkingAgent, setTalkingAgent] = useState<number>(-1)
   const [tick, setTick] = useState<number>(0)
@@ -174,7 +176,6 @@ export function OfficePage({
     setRunMode(1)
     setStage(0)
 
-    // 4 divisi bekerja paralel pada snapshot yang sama, lalu AI Manager menyintesis Brief
     schedule(() => setStage(1), 1100)
     schedule(() => setStage(2), 2300)
     schedule(() => {
@@ -191,10 +192,10 @@ export function OfficePage({
   return (
     <section className="office-page">
       <div className="office-grid">
-        {/* Kiri: Ruang Kantor AI (setara tinggi dengan panel chat) */}
         <div className="office-room">
           <div className="office-wall">
             <div className="office-window" />
+            <WallPoster />
             <div className="office-board">
               <div className="office-board-head">
                 <b>Alur kerja</b>
@@ -207,10 +208,12 @@ export function OfficePage({
                 <u style={{ width: `${progress}%` }} />
               </i>
             </div>
+            <WallClock />
             <div className="office-window" />
           </div>
 
           <div className="office-floor">
+            <OfficeDecor />
             {AGENTS.map((agent, i) => {
               const working = isAgentWorking(i, busyAgent, runMode, stage) && stage !== 4
               const waiting = stage === 4 && i === 2 && runMode > 0
@@ -223,6 +226,7 @@ export function OfficePage({
                   key={agent.id}
                   role="button"
                   tabIndex={0}
+                  style={{ '--agent': agent.color } as CSSProperties}
                   className={`office-desk${working ? ' work' : ''}${waiting ? ' wait' : ''}${
                     talking ? ' talk' : ''
                   }${selected ? ' sel' : ''}`}
@@ -249,6 +253,9 @@ export function OfficePage({
                     </div>
                     <div className="office-kb" />
                     <span className="office-mug" />
+                    <span className="office-lamp" />
+                    <span className="office-papers" />
+                    <span className="office-pot" />
                   </div>
                   <div className="office-tag">
                     {agent.name}
@@ -274,7 +281,6 @@ export function OfficePage({
           </div>
         </div>
 
-        {/* Kanan: Panel Chat, Analisis & Tugas */}
         <div className="office-chat-card">
           <div className="office-chat-header">
             <AgentCharacter index={selectedAgent} color={active.color} variant="header" />

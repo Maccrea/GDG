@@ -9,7 +9,6 @@ type BackendPurchaseOrder = {
   delivery_location_id?: string | null
   delivery_location_name?: string | null
   status: string
-  /** v2: total; fallback lama: total_amount */
   total?: number
   total_amount?: number
   items_count?: number
@@ -20,7 +19,6 @@ type BackendPurchaseOrderItem = {
   product_id: string
   product_sku?: string
   product_name?: string
-  /** v2: qty; fallback lama: qty_ordered */
   qty?: number
   qty_ordered?: number
   qty_received?: number
@@ -35,7 +33,6 @@ export type GoodsReceiptResponse = {
     receipt_number?: string
     po_id: string
     po_status: string
-    /** v2: discrepancy; fallback lama: has_discrepancy */
     discrepancy?: boolean
     has_discrepancy?: boolean
     created_at?: string
@@ -149,7 +146,6 @@ export async function getPurchaseOrder(id: string) {
     quantity: item.qty ?? item.qty_ordered ?? 0,
     received: item.qty_received ?? 0,
   }))
-  // v2: events [{status, actor_type, note, created_at}]; fallback lama: timeline [{status, at, note}]
   const events = response.events ?? response.timeline ?? []
   return {
     data: order,

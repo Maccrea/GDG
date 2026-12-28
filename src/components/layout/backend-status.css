@@ -1,4 +1,3 @@
-/* ===== Indikator status backend di topbar ===== */
 .bs-wrap {
   position: relative;
 }
@@ -109,7 +108,6 @@
   to { transform: rotate(360deg); }
 }
 
-/* Popover detail */
 .bs-popover {
   position: absolute;
   top: calc(100% + 10px);
@@ -236,7 +234,6 @@
   cursor: not-allowed;
 }
 
-/* Dark theme */
 :root[data-theme='dark'] .bs-chip.is-online .bs-chip-copy b,
 .app-shell[data-theme='dark'] .bs-chip.is-online .bs-chip-copy b { color: #86efac; }
 :root[data-theme='dark'] .bs-dot.is-online,

@@ -5,7 +5,6 @@ export type RunStep = {
   done: boolean
 }
 
-/** Enum run_status backend (dokumen 3): queued, planning, running, synthesizing, waiting_approval, executing, completed, failed, cancelled */
 export type AgentRunStatus =
   | 'queued'
   | 'planning'
@@ -18,10 +17,8 @@ export type AgentRunStatus =
   | 'failed'
   | 'cancelled'
 
-/** completion_reason agent_runs: all_done, expired, closed_by_manager */
 export type RunCompletionReason = 'all_done' | 'expired' | 'closed_by_manager'
 
-/** 4 divisi paralel (langkah 2-3 pada flow). */
 export type DivisionKey = 'inventory' | 'warehouse' | 'procurement' | 'store'
 
 export type DivisionStatus = 'pending' | 'running' | 'done' | 'failed'
@@ -32,14 +29,12 @@ export type DivisionReport = {
   agent: string
   status: DivisionStatus
   summary: string
-  /** Waktu mulai/selesai relatif terhadap pembuatan snapshot (untuk bukti kerja paralel). */
   startedAt?: string
   finishedAt?: string
   findings?: string[]
   reportCount?: number
 }
 
-/** Konflik antar divisi yang terdeteksi AI Manager pada tahap sintesis (event synthesis.conflict). */
 export type ConflictItem = {
   id: string
   divisions: DivisionKey[]
@@ -51,7 +46,11 @@ export type ConflictItem = {
   severity?: 'low' | 'medium' | 'high'
 }
 
-/** Item brief per kategori/produk (tabel brief_items, endpoint /briefs/:run_id). */
+export type BriefEvidence = {
+  tool?: string
+  summary: string
+}
+
 export type BriefItem = {
   id: string
   productId?: string
@@ -62,10 +61,9 @@ export type BriefItem = {
   conflict: boolean
   conflictNote?: string
   plan?: Record<string, unknown>
-  evidence?: string[]
+  evidence?: BriefEvidence[]
 }
 
-/** Brief hasil sintesis AI Manager (langkah 4, event brief.ready). */
 export type RunBrief = {
   id?: string
   runId?: string
@@ -77,14 +75,12 @@ export type RunBrief = {
   createdAt?: string
 }
 
-/** field_tasks.type: ship_transfer, receive_transfer, fill_shelf, receive_po; status: open, done, expired, cancelled */
 export type FieldTaskStatus = 'open' | 'done' | 'expired' | 'cancelled' | 'pending' | 'in_progress'
 
 export type FieldTask = {
   id: string
   runId?: string
   actionId?: string
-  /** divisi pelaksana: gudang (warehouse_staff) atau toko (store_staff) */
   division: 'warehouse' | 'store'
   role: 'warehouse_staff' | 'store_staff'
   kind:
@@ -128,31 +124,18 @@ export type AgentRun = {
   startedAt: string
   finishedAt?: string
   steps: RunStep[]
-  /** snapshot_id yang dibekukan saat analisis dimulai (langkah 1). */
   snapshotId?: string
-  /** ID Brief (brief_items -> brief.ready). */
   briefId?: string
-  /** Laporan 4 divisi paralel (langkah 2-3). */
   divisions?: DivisionReport[]
-  /** Brief hasil sintesis + konflik (langkah 4). */
   brief?: RunBrief
-  /** Tugas lapangan yang dibuat setelah persetujuan (langkah 7-8). */
   fieldTasks?: FieldTask[]
-  /** Status penutupan audit (langkah 9). */
   auditClosedAt?: string
   completionReason?: RunCompletionReason
-  /** Status pengiriman laporan akhir ke Telegram (langkah 10 - di akhir). */
   telegram?: TelegramDelivery
-  /** Ringkasan akhir run. */
   summary?: string
   startedBy?: string
 }
 
-/**
- * Event SSE backend (dokumen 5.2), dipertahankan kompatibel dengan event lama:
- * snapshot.created, division.started, division.report, synthesis.conflict,
- * brief.ready, run.executing, task.completed, telegram.sent (+ waiting_approval).
- */
 export type AgentEvent =
   | { type: 'run.started'; runId: string; goal: string; snapshotId?: string; status?: AgentRunStatus }
   | { type: 'snapshot.created'; runId: string; snapshotId: string; takenAt?: string; positions?: number }

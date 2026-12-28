@@ -128,7 +128,6 @@ export function MasterDataPage() {
           </div>
         </div>
 
-        {/* Bar proporsi kategori pada tab Produk */}
         {tab === 'products' &&
           !productsQuery.isLoading &&
           !productsQuery.isError &&
@@ -152,7 +151,6 @@ export function MasterDataPage() {
             </div>
           )}
 
-        {/* Toolbar filter kategori + input pencarian */}
         <div className="md-toolbar">
           {tab === 'products' && categories.length > 0 ? (
             <div className="md-filter-group" role="tablist" aria-label="Filter kategori produk">
@@ -203,7 +201,6 @@ export function MasterDataPage() {
           </label>
         </div>
 
-        {/* Konten Tab Produk */}
         {tab === 'products' && (
           <MasterSection
             loading={productsQuery.isLoading}
@@ -226,7 +223,7 @@ export function MasterDataPage() {
                     <td className="md-code">{item.sku}</td>
                     <td className="md-main">{item.name}</td>
                     <td>
-                      <span className={`md-cat-pill pal-${idx % 5}`}>{item.category}</span>
+                      <span className={`md-cat-pill pal-${idx % 5}`}>{item.category || '—'}</span>
                     </td>
                     <td className="col-right md-muted">{item.unit}</td>
                   </tr>
@@ -236,7 +233,6 @@ export function MasterDataPage() {
           </MasterSection>
         )}
 
-        {/* Konten Tab Cabang */}
         {tab === 'branches' && (
           <MasterSection
             loading={branchesQuery.isLoading}
@@ -257,7 +253,7 @@ export function MasterDataPage() {
                   <tr key={item.id}>
                     <td className="md-code">{item.code ?? '—'}</td>
                     <td className="md-main">{item.name}</td>
-                    <td className="md-muted">{item.city}</td>
+                    <td className="md-muted">{item.city || '—'}</td>                  
                   </tr>
                 ))}
               </tbody>
@@ -265,7 +261,6 @@ export function MasterDataPage() {
           </MasterSection>
         )}
 
-        {/* Konten Tab Supplier */}
         {tab === 'suppliers' && (
           <MasterSection
             loading={suppliersQuery.isLoading}
@@ -299,8 +294,12 @@ export function MasterDataPage() {
                           <span className={`md-rel-label tone-${tone}`}>{pct}%</span>
                         </div>
                       </td>
-                      <td className="col-right md-muted">{item.leadTimeDays} hari</td>
-                      <td className="col-right md-num">{item.minimumOrder === undefined ? '—' : formatRupiah(item.minimumOrder)}</td>
+                      <td className="col-right md-muted">
+                        {item.leadTimeDays > 0 ? `${item.leadTimeDays} hari` : '—'}
+                      </td>
+                      <td className="col-right md-num">
+                        {item.minimumOrder && item.minimumOrder > 0 ? formatRupiah(item.minimumOrder) : '—'}
+                      </td>
                     </tr>
                   )
                 })}

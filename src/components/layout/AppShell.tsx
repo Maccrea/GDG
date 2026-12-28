@@ -13,6 +13,7 @@ import { useAuthStore } from '../../stores/auth-store'
 import { useNotificationStore } from '../../stores/notification-store'
 import { useUiStore } from '../../stores/ui-store'
 import { canDo, canSee } from '../../lib/permission'
+import { alertRoleRequired } from '../../lib/role-alert'
 import { EvidenceDrawer } from '../shared/EvidenceDrawer'
 import { useAgentStream } from '../../features/command-center/hooks/useAgentStream'
 
@@ -45,7 +46,6 @@ export function AppShell() {
   const theme = resolvedTheme === 'dark' ? 'dark' : 'light'
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark')
   const agent = useAgentStream()
-  // Hanya query endpoint yang boleh diakses role aktif (hindari 403 RBAC di console).
   const role = user?.role
   const approvalsQuery = useQuery({
     queryKey: ['approvals'],
@@ -116,14 +116,17 @@ export function AppShell() {
           onSearchChange={setSearch}
           onMenuOpen={() => setMenuOpen(true)}
           onNotify={notify}
-          onSimulate={
-            canDo(user?.role, 'run:start')
-              ? () => {
-                  navigate('/ai-office')
-                  void agent.simulateSpike()
-                }
-              : undefined
-          }
+          onSimulate={() => {
+            if (!canDo(user?.role, 'run:start')) {
+              alertRoleRequired(['ops_manager'], {
+                action: 'run:start',
+                message: 'Simulasi lonjakan demand hanya dapat dijalankan Manajer Operasional.',
+              })
+              return
+            }
+            navigate('/ai-office')
+            void agent.simulateSpike()
+          }}
           simulateDisabled={agent.running}
           showBranchSelect={
             activePage === 'Beranda' || activePage === 'Inventory' || activePage === 'Transfer'

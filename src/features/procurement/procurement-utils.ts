@@ -190,3 +190,127 @@ export function sortPurchaseOrders(orders: PurchaseOrder[]): PurchaseOrder[] {
     return b.id.localeCompare(a.id, 'id', { numeric: true })
   })
 }
+
+export type PoItemWithPrice = PurchaseOrder['items'][number] & {
+  unitPrice?: number
+  subtotal?: number
+}
+
+export type PurchaseOrderWithMeta = Omit<PurchaseOrder, 'items'> & {
+  items: PoItemWithPrice[]
+  deliveryLocationName?: string
+  createdAt?: string
+  requisitionId?: string
+}
+
+export const LOCATION_LABELS: Record<string, string> = {
+  'loc-wh': 'Gudang Pusat',
+  'loc-A-shelf': 'Cabang A - Rak Utama',
+  'loc-A-back': 'Cabang A - Backroom',
+  'loc-B-shelf': 'Cabang B - Rak Utama',
+  'loc-B-back': 'Cabang B - Backroom',
+  'loc-C-shelf': 'Cabang C - Rak Utama',
+  'loc-C-back': 'Cabang C - Backroom',
+  'loc-D-shelf': 'Cabang D - Rak Utama',
+  'loc-D-back': 'Cabang D - Backroom',
+}
+
+export function buildLocationMap(
+  locations?: Array<{ id: string; name: string }>,
+): Record<string, string> {
+  if (!locations?.length) return {}
+  return Object.fromEntries(locations.map((loc) => [loc.id, loc.name]))
+}
+
+export function formatPoRef(rawId?: string | null): string {
+  if (!rawId) return '—'
+  if (/^po-[a-z0-9]+$/i.test(rawId)) return rawId.toUpperCase()
+  const compact = rawId.replace(/^po-/i, '').replace(/-/g, '').slice(0, 6).toUpperCase()
+  return `PO-${compact}`
+}
+
+export function formatLocation(
+  rawLocation?: string | null,
+  explicitName?: string | null,
+  locationMap?: Record<string, string>,
+): string {
+  if (explicitName) return explicitName
+  if (!rawLocation) return '—'
+  return locationMap?.[rawLocation] ?? LOCATION_LABELS[rawLocation] ?? rawLocation
+}
+
+export function formatPoSubtitle(order: PurchaseOrderWithMeta, itemCount: number | null): string {
+  const parts: string[] = [order.supplier]
+
+  if (order.items.length === 1 && order.items[0]?.product) {
+    const first = order.items[0]
+    parts.push(`${first.product} (${first.quantity} unit)`)
+  } else if (order.items.length > 1 && order.items[0]?.product) {
+    parts.push(`${order.items[0].product} +${order.items.length - 1} produk`)
+  } else if (itemCount !== null) {
+    parts.push(`${itemCount} produk`)
+  }
+
+  if (order.requisitionId) {
+    const prShort = order.requisitionId.replace(/^pr-/i, '').replace(/-/g, '').slice(0, 6).toUpperCase()
+    parts.push(`PR-${prShort}`)
+  } else if (order.createdAt) {
+    const parsed = new Date(order.createdAt)
+    if (!Number.isNaN(parsed.getTime())) {
+      parts.push(
+        new Intl.DateTimeFormat('id-ID', {
+          day: '2-digit',
+          month: 'short',
+          timeZone: 'Asia/Jakarta',
+        }).format(parsed),
+      )
+    }
+  }
+
+  return parts.join(' · ')
+}
+
+const TIMELINE_STATUS_LABELS: Record<string, string> = {
+  draft: 'Draf dibuat',
+  pending_approval: 'Menunggu persetujuan',
+  approved: 'Disetujui',
+  sent: 'Dikirim ke supplier',
+  confirmed: 'Dikonfirmasi supplier',
+  shipped: 'Dalam pengiriman',
+  partially_received: 'Diterima sebagian',
+  partial: 'Diterima sebagian',
+  goods_receipt: 'Penerimaan barang dicatat',
+  received: 'Diterima lengkap',
+  cancelled: 'Dibatalkan',
+}
+
+export function formatTimelineStatus(status: string): string {
+  const key = status.trim().toLowerCase().replace(/\s+/g, '_')
+  return TIMELINE_STATUS_LABELS[key] ?? status.replaceAll('_', ' ')
+}
+
+export function formatTimelineDate(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  const datePart = new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(date)
+  const timePart = new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Jakarta',
+  }).format(date)
+  return `${datePart} · ${timePart} WIB`
+}
+
+export function formatPrRef(rawId?: string | null): string {
+  if (!rawId) return '—'
+  const trimmed = rawId.trim()
+  if (/^(pr|req)-[a-z0-9-]{1,12}$/i.test(trimmed)) return trimmed.toUpperCase()
+  const compact = trimmed.replace(/^(pr|req)-/i, '').replace(/-/g, '').slice(0, 6).toUpperCase()
+  return `PR-${compact}`
+}

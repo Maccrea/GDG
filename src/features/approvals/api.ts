@@ -7,7 +7,6 @@ function isRecord(value: unknown): value is RecordValue {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** Ambil payload efektif: payload_json (v2) → modified_payload → payload (legacy). */
 function approvalPayload(value: RecordValue): RecordValue {
   if (isRecord(value.modified_payload)) return value.modified_payload
   if (isRecord(value.payload_json)) return value.payload_json
@@ -67,7 +66,6 @@ function mapApproval(value: ApprovalOut): Approval {
       .filter(Boolean)
     : undefined
 
-  // Judul & detail v2: tidak ada field title/reasoning — turunkan dari payload.
   const productName =
     typeof firstItem.product_name === 'string'
       ? firstItem.product_name

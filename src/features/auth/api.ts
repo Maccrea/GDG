@@ -14,10 +14,7 @@ function mapUser(user: BackendUser): UserProfile {
   }
 }
 
-/**
- * Cek koneksi backend: GET /api/v1/health (fallback GET /health).
- * Dipakai di halaman login dan status koneksi global.
- */
+
 export function checkHealth(): Promise<HealthResponse> {
   return authService.checkConnection()
 }
