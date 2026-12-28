@@ -6,7 +6,8 @@ from .backend_client import (
     get_inventory,
     get_suppliers,
     get_agent_run,
-    start_agent_run
+    start_agent_run,
+    get_latest_run
 )
 from .explainer import explain_approval
 from urllib.error import HTTPError
@@ -59,6 +60,19 @@ def answer_run(agent: Agent, token: str) -> str:
     summary = run["summary"] or "Masih diproses."
     return f"Tim sudah mulai bekerja. Status: {run['status']}. {summary}"
 
+def answer_activity(agent: Agent, token: str) -> str:
+    run = get_latest_run(token)
+    if run is None:
+        return "Aku lagi standby."
+    return f"Pekerjaan terakhir tim: {run['goal']}. {run['summary'] or 'Masih diproses.'}"
+
+
+def answer_warehouse(agent: Agent, token: str) -> str:
+    items = [item for item in get_inventory(token) if item["location_id"] == "loc-wh"]
+    units = sum(item["on_hand"] for item in items)
+    critical = sum(item["status"] in ("critical", "stockout") for item in items)
+    return f"Gudang Pusat menyimpan {units} unit dari {len(items)} produk, {critical} di antaranya kritis."
+
 HANDLERS = {
     "identitas": answer_identity,
     "stok_kritis": answer_critical_stock,
@@ -66,6 +80,8 @@ HANDLERS = {
     "supplier": answer_suppliers,
     "alasan": answer_reason,
     "jalankan": answer_run,
+    "aktivitas": answer_activity,
+    "gudang": answer_warehouse,
 }
 
 classifier = IntentClassifier()

@@ -48,3 +48,8 @@ def start_agent_run(token: str, goal: str) -> str:
 
 def get_agent_run(token: str, run_id: str) -> dict:
     return get_json(f"/api/v1/agent/runs/{run_id}", token, {})
+
+
+def get_latest_run(token: str) -> dict | None:
+    body = get_json("/api/v1/agent/runs", token, {"page": 1, "limit": 1})
+    return body["data"][0] if body["data"] else None

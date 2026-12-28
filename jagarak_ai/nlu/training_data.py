@@ -35,4 +35,16 @@ INTENT_EXAMPLES = {
         "mulai kerja",
         "buat rencana restock",
     ],
+    "aktivitas": [
+        "kamu lagi ngapain",
+        "lagi ngapain",
+        "sedang kerja apa",
+        "status tim sekarang",
+    ],
+    "gudang": [
+        "cek kapasitas gudang",
+        "kondisi gudang",
+        "isi gudang berapa",
+        "gudang pusat gimana",
+    ],
 }
