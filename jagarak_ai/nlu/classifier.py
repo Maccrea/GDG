@@ -14,8 +14,9 @@ class IntentClassifier:
         self.vocabulary = set().union(*self.counts.values())
 
     def predict(self, text: str) -> str | None:
-        words = [word for word in tokenize(text) if word in self.vocabulary]
-        if not words:
+        tokens = tokenize(text)
+        words = [word for word in tokens if word in self.vocabulary]
+        if not words or len(words) / len(tokens) < 0.5:
             return None
         return max(self.counts, key=lambda intent: self._score(intent, words))
 
