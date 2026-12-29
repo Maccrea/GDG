@@ -209,26 +209,13 @@ export function countStatus(oh: number[][]): Record<StockStatus, number> {
 }
 
 export const buildInitialChats = (): ChatMessage[][] =>
-  AGENTS.map((a) =>
-    a.id === 1
-      ? [
-          { id: 'wiro-u1', sender: 'user', text: 'Siapa kamu?' },
-          {
-            id: 'wiro-a1',
-            sender: 'agent',
-            text: `Aku ${a.name}, agen ${a.role}. Tugasku ${a.toolLabel}.`,
-          },
-          { id: 'wiro-u2', sender: 'user', text: 'Cek kapasitas gudang' },
-          { id: 'wiro-a2', sender: 'agent', text: 'Selesai! Ini hasilnya:', widget: 'cap' },
-        ]
-      : [
-          {
-            id: `init-${a.id}`,
-            sender: 'agent',
-            text: `Halo! Aku ${a.name}, ${a.role} di tim ini. Mau tanya apa?`,
-          },
-        ],
-  )
+  AGENTS.map((a) => [
+    {
+      id: `init-${a.id}`,
+      sender: 'agent',
+      text: `Halo! Aku ${a.name}, ${a.role} di tim ini. Mau tanya apa?`,
+    },
+  ])
 
 export function getActivityText(agentIdx: number, stage: number, tick: number) {
   const agent = AGENTS[agentIdx]

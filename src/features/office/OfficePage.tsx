@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
+import { chatWithAgent, type AgentId } from '../../services/jagarak/agent.service'
 import { AgentCharacter } from './components/AgentCharacter'
 import { AnalysisCard } from './components/AnalysisCard'
 import { OfficeDecor, WallClock, WallPoster } from './components/OfficeDecor'
@@ -8,7 +9,6 @@ import {
   DEFAULT_OH,
   QUICK_QUESTIONS,
   STAGE_NAMES,
-  buildAgentReply,
   buildInitialChats,
   getActivityText,
   isAgentWorking,
@@ -16,15 +16,25 @@ import {
   type ChatMessage,
   type OfficeTab,
   type RunMode,
+  type WidgetType,
 } from './office-data'
 import './office.css'
-import './office-decor.css' 
+import './office-decor.css'
 
 const TABS: readonly [OfficeTab, string][] = [
   ['ana', 'Analisis'],
   ['chat', 'Obrolan'],
   ['tk', 'Tugas'],
 ]
+
+const AGENT_ID_MAP: readonly AgentId[] = ['ino', 'wiro', 'prima', 'tari']
+
+const INTENT_WIDGET_MAP: Partial<Record<string, WidgetType>> = {
+  stok_kritis: 'top',
+  gudang: 'cap',
+  supplier: 'sup',
+  alasan: 'rop-eq',
+}
 
 export function OfficePage({
   onNotify,
@@ -46,7 +56,7 @@ export function OfficePage({
             a.name.toLowerCase() === rawAgent.toLowerCase(),
         )
       : -1
-  const selectedAgent = matchedIdx >= 0 ? matchedIdx : 1 
+  const selectedAgent = matchedIdx >= 0 ? matchedIdx : 1
 
   const rawTab = searchParams.get('tab')
   const activeTab: OfficeTab =
@@ -65,8 +75,8 @@ export function OfficePage({
   }
 
   const [oh] = useState<number[][]>(DEFAULT_OH)
-  const [stage, setStage] = useState<number>(4) 
-  const [runMode, setRunMode] = useState<RunMode>(2) 
+  const [stage, setStage] = useState<number>(4)
+  const [runMode, setRunMode] = useState<RunMode>(2)
   const [busyAgent, setBusyAgent] = useState<number>(-1)
   const [talkingAgent, setTalkingAgent] = useState<number>(-1)
   const [tick, setTick] = useState<number>(0)
@@ -125,26 +135,40 @@ export function OfficePage({
     )
   }
 
-  const sendMessage = (preset?: string) => {
+  const sendMessage = async (preset?: string) => {
     const text = (preset ?? draft).trim()
-    if (!text) return
+    if (!text || talkingAgent === selectedAgent) return
     if (!preset) setDraft('')
 
     const targetIdx = selectedAgent
+    const agentId = AGENT_ID_MAP[targetIdx] ?? 'wiro'
     updateSelection(targetIdx, 'chat')
     setTalkingAgent(targetIdx)
     appendMessage(targetIdx, { id: makeId('u'), sender: 'user', text })
 
-    schedule(() => {
-      const reply = buildAgentReply(targetIdx, text, oh, stage, tick)
-      setTalkingAgent(-1)
+    try {
+      const res = await chatWithAgent({ agent_id: agentId, message: text })
+      const replyText =
+        typeof res.text === 'string' && res.text.trim()
+          ? res.text
+          : 'Maaf, aku belum punya jawaban untuk itu.'
+      const widget =
+        typeof res.intent === 'string' ? INTENT_WIDGET_MAP[res.intent] : undefined
       appendMessage(targetIdx, {
         id: makeId('a'),
         sender: 'agent',
-        text: reply.text,
-        widget: reply.widget,
+        text: replyText,
+        widget,
       })
-    }, 950)
+    } catch {
+      appendMessage(targetIdx, {
+        id: makeId('a'),
+        sender: 'agent',
+        text: 'Gagal terhubung ke layanan AI. Pastikan kamu sudah login dan VITE_AI_BASE_URL sudah diatur.',
+      })
+    } finally {
+      setTalkingAgent(-1)
+    }
   }
 
   const runTask = (taskIdx: number) => {
@@ -369,7 +393,7 @@ export function OfficePage({
                     key={q}
                     type="button"
                     className="office-quick"
-                    onClick={() => sendMessage(q)}
+                    onClick={() => void sendMessage(q)}
                   >
                     {q}
                   </button>
@@ -382,10 +406,15 @@ export function OfficePage({
                   aria-label="Pesan"
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') sendMessage()
+                    if (e.key === 'Enter') void sendMessage()
                   }}
                 />
-                <button type="button" className="office-btn" onClick={() => sendMessage()}>
+                <button
+                  type="button"
+                  className="office-btn"
+                  disabled={talkingAgent === selectedAgent}
+                  onClick={() => void sendMessage()}
+                >
                   Kirim
                 </button>
               </div>
