@@ -6,7 +6,7 @@ from app.database import get_db
 from app.exceptions import AppError
 from app.models.agent import PendingAction
 from app.models.inventory import Inventory
-from app.models.master import Branch, Category, Location, Product, Sector, Supplier, User
+from app.models.master import Branch, Category, Location, Product, Sector, Supplier, SupplierProduct, User
 from app.models.procurement import PurchaseOrder
 from app.schemas.master import (
     CategoryUpdateIn,
@@ -22,6 +22,37 @@ from app.services.inventory_svc import get_branch_sales_28d, recalculate_categor
 from app.utils import new_uuid, paginate_meta
 
 router = APIRouter(tags=["Master Data & Dashboard"])
+
+BRANCH_CITY_MAP = {
+    "b-A": "Jakarta Selatan",
+    "b-B": "Bandung",
+    "b-C": "Surabaya",
+    "b-D": "Semarang",
+}
+
+
+def _supplier_code(supplier_id: str) -> str:
+    return supplier_id.upper() if supplier_id.lower().startswith("sup-") else f"SUP-{supplier_id[:6].upper()}"
+
+
+def _get_supplier_stats(db: Session, supplier_ids: list[str]) -> dict[str, tuple[int, int]]:
+    if not supplier_ids:
+        return {}
+    rows = db.execute(
+        select(
+            SupplierProduct.supplier_id,
+            func.avg(SupplierProduct.lead_time_days),
+            func.min(SupplierProduct.moq),
+        )
+        .where(SupplierProduct.supplier_id.in_(supplier_ids))
+        .group_by(SupplierProduct.supplier_id)
+    ).all()
+    stats: dict[str, tuple[int, int]] = {}
+    for sup_id, avg_lt, min_moq in rows:
+        lt_val = int(round(float(avg_lt))) if avg_lt is not None else 3
+        moq_val = int(min_moq) if min_moq is not None else 24
+        stats[sup_id] = (lt_val, moq_val)
+    return stats
 
 
 @router.get("/dashboard/summary")
@@ -112,7 +143,15 @@ def list_branches(
     total = len(rows)
     sliced = rows[(page - 1) * limit : page * limit]
     return {
-        "data": [{"id": b.id, "code": b.code, "name": b.name} for b in sliced],
+        "data": [
+            {
+                "id": b.id,
+                "code": b.code,
+                "name": b.name,
+                "city": BRANCH_CITY_MAP.get(b.id, "Jakarta"),
+            }
+            for b in sliced
+        ],
         "meta": paginate_meta(page, limit, total),
     }
 
@@ -275,12 +314,13 @@ def update_category(
     return {**_serialize_category(cat), "recalculated_inventory": recalculated}
 
 
-def _serialize_product(p: Product) -> dict:
+def _serialize_product(p: Product, category_name: str | None = None) -> dict:
     return {
         "id": p.id,
         "sku": p.sku,
         "name": p.name,
         "category_id": p.category_id,
+        "category_name": category_name or "",
         "unit": p.unit,
         "cost_price": int(p.cost_price),
         "sell_price": int(p.sell_price),
@@ -305,7 +345,11 @@ def list_products(
     rows = db.execute(stmt.order_by(Product.sku.asc())).scalars().all()
     total = len(rows)
     sliced = rows[(page - 1) * limit : page * limit]
-    return {"data": [_serialize_product(p) for p in sliced], "meta": paginate_meta(page, limit, total)}
+    cat_map = {c.id: c.name for c in db.execute(select(Category)).scalars().all()}
+    return {
+        "data": [_serialize_product(p, cat_map.get(p.category_id, "")) for p in sliced],
+        "meta": paginate_meta(page, limit, total),
+    }
 
 
 @router.post("/products", status_code=status.HTTP_201_CREATED)
@@ -314,7 +358,8 @@ def create_product(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("ops_manager")),
 ):
-    if not db.get(Category, body.category_id):
+    cat = db.get(Category, body.category_id)
+    if not cat:
         raise AppError("NOT_FOUND", "Kategori tidak ditemukan", status_code=404)
     exists = db.execute(select(Product).where(Product.sku == body.sku)).scalar_one_or_none()
     if exists:
@@ -334,7 +379,7 @@ def create_product(
         meta_json={"sku": prod.sku, "name": prod.name},
     )
     db.commit()
-    return _serialize_product(prod)
+    return _serialize_product(prod, cat.name)
 
 
 @router.patch("/products/{product_id}")
@@ -363,11 +408,23 @@ def update_product(
         meta_json=updates,
     )
     db.commit()
-    return _serialize_product(prod)
+    cat = db.get(Category, prod.category_id)
+    return _serialize_product(prod, cat.name if cat else "")
 
 
-def _serialize_supplier(s: Supplier) -> dict:
-    return {"id": s.id, "name": s.name, "reliability_score": float(s.reliability_score)}
+def _serialize_supplier(
+    s: Supplier,
+    default_lead_time_days: int = 3,
+    minimum_order: int = 24,
+) -> dict:
+    return {
+        "id": s.id,
+        "code": _supplier_code(s.id),
+        "name": s.name,
+        "reliability_score": float(s.reliability_score),
+        "default_lead_time_days": default_lead_time_days,
+        "minimum_order": minimum_order,
+    }
 
 
 @router.get("/suppliers")
@@ -384,7 +441,14 @@ def list_suppliers(
     rows = db.execute(stmt.order_by(Supplier.id.asc())).scalars().all()
     total = len(rows)
     sliced = rows[(page - 1) * limit : page * limit]
-    return {"data": [_serialize_supplier(s) for s in sliced], "meta": paginate_meta(page, limit, total)}
+    stats_map = _get_supplier_stats(db, [s.id for s in sliced])
+    return {
+        "data": [
+            _serialize_supplier(s, *stats_map.get(s.id, (3, 24)))
+            for s in sliced
+        ],
+        "meta": paginate_meta(page, limit, total),
+    }
 
 
 @router.post("/suppliers", status_code=status.HTTP_201_CREATED)
@@ -411,7 +475,8 @@ def create_supplier(
         meta_json={"name": sup.name},
     )
     db.commit()
-    return _serialize_supplier(sup)
+    stats_map = _get_supplier_stats(db, [sup.id])
+    return _serialize_supplier(sup, *stats_map.get(sup.id, (3, 24)))
 
 
 @router.patch("/suppliers/{supplier_id}")
@@ -440,4 +505,5 @@ def update_supplier(
         meta_json=updates,
     )
     db.commit()
-    return _serialize_supplier(sup)
+    stats_map = _get_supplier_stats(db, [sup.id])
+    return _serialize_supplier(sup, *stats_map.get(sup.id, (3, 24)))
