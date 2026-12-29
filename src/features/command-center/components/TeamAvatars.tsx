@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { useTheme } from 'next-themes'
+import { chatWithAgent, type AgentId } from '../../../services/jagarak/agent.service'
 import './team-avatars.css'
 
-type CharacterId = 'ino' | 'wiro' | 'prima' | 'tari'
+type CharacterId = AgentId
 type Mood = 'idle' | 'happy' | 'surprised' | 'cozy'
 
 type Props = {
@@ -198,6 +199,12 @@ function getDayMood(hour: number) {
   return { wallA: '#EEF2F8', wallB: '#F8F4EE', winA: '#D1DCEA', winB: '#E7EDF6', sun: '#FFE6B8', sunOp: 0.3, lampOp: 0.52 }
 }
 
+type ChatMessage = {
+  sender: 'user' | 'ai'
+  text: string
+  agentName?: string
+}
+
 export function TeamAvatars({
   running,
   stage,
@@ -221,6 +228,11 @@ export function TeamAvatars({
   const [moodMap, setMoodMap] = useState<Partial<Record<CharacterId, Mood>>>({})
   const [wavingMap, setWavingMap] = useState<Partial<Record<CharacterId, boolean>>>({})
   const [heart, setHeart] = useState<{ idx: number; key: number } | null>(null)
+
+  const [selectedIdx, setSelectedIdx] = useState<number>(0)
+  const [chatInput, setChatInput] = useState('')
+  const [chatLoading, setChatLoading] = useState(false)
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
 
   const [plantRustle, setPlantRustle] = useState(false)
   const [mugHot, setMugHot] = useState(false)
@@ -278,7 +290,6 @@ export function TeamAvatars({
   const urgentCount = stockoutCount !== undefined && criticalCount !== undefined ? stockoutCount + criticalCount : 0
 
   const activeIdx = hoveredIdx !== null ? hoveredIdx : running ? stageCharIdx : relayIdx
-
   const speakerIdx = bubble ? bubble.idx : running ? stageCharIdx : null
 
   const speakerRef = useRef<number | null>(speakerIdx)
@@ -350,6 +361,31 @@ export function TeamAvatars({
       setBubble((b) => (b && b.id === seq ? null : b))
       if (moodSeqRef.current[idx] === seq) setMoodMap((m) => (m[charId] === mood ? { ...m, [charId]: 'idle' } : m))
     }, ms)
+  }
+
+  const handleSendChat = async () => {
+    const text = chatInput.trim()
+    if (!text || chatLoading) return
+    const target = CHARACTERS[selectedIdx]
+    setChatMessages((prev) => [...prev.slice(-5), { sender: 'user', text }])
+    setChatInput('')
+    setChatLoading(true)
+    impulseBounce(selectedIdx, 0.05, -2.5)
+    sayOnce(selectedIdx, 'Sebentar ya...', 'idle', 2500)
+
+    try {
+      const res = await chatWithAgent({ agent_id: target.id, message: text })
+      const replyText = typeof res.text === 'string' && res.text.trim() ? res.text : 'Oke, sudah dicek.'
+      setChatMessages((prev) => [...prev.slice(-5), { sender: 'ai', text: replyText, agentName: target.name }])
+      impulseBounce(selectedIdx, 0.07, -3.4)
+      sayOnce(selectedIdx, replyText, 'happy', 4500)
+    } catch {
+      const errText = 'Gagal terhubung ke layanan AI. Cek VITE_AI_BASE_URL atau backend.'
+      setChatMessages((prev) => [...prev.slice(-5), { sender: 'ai', text: errText, agentName: target.name }])
+      sayOnce(selectedIdx, 'Gagal konek ke AI.', 'surprised', 2600)
+    } finally {
+      setChatLoading(false)
+    }
   }
 
   const lineFor = (idx: number) => {
@@ -476,6 +512,7 @@ export function TeamAvatars({
   }, [])
 
   const handleClickChar = (idx: number) => {
+    setSelectedIdx(idx)
     const char = CHARACTERS[idx]
     const now = performance.now()
     const streak = clickStreakRef.current
@@ -723,606 +760,692 @@ export function TeamAvatars({
     bubbleStyle = { left: `${left}px`, maxWidth: `${maxW}px`, '--c': CHARACTERS[bubble.idx].accent, '--tail': `${tail}px` } as CSSProperties
   }
 
+  const activeChar = CHARACTERS[selectedIdx]
+
   return (
-    <div
-      ref={sceneRef}
-      className="tv-scene"
-      onMouseLeave={() => setHoveredIdx(null)}
-      aria-label="Tim AI JagaRak menyambut di Beranda"
-    >
-      <svg viewBox="0 0 600 260" className="tv-svg" role="img" aria-label="Animasi sambutan Ino, Wiro, Prima, dan Tari">
-        <defs>
-          <linearGradient id={`${uid}-wall`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={isDark ? '#1d1d1d' : dayMood.wallA} />
-            <stop offset="56%" stopColor={isDark ? '#151515' : '#FFFFFF'} />
-            <stop offset="100%" stopColor={isDark ? '#1a1a1a' : dayMood.wallB} />
-          </linearGradient>
-          <linearGradient id={`${uid}-win`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={isDark ? '#1f2a33' : dayMood.winA} />
-            <stop offset="100%" stopColor={isDark ? '#141a21' : dayMood.winB} />
-          </linearGradient>
-          <radialGradient id={`${uid}-sun`} cx="16%" cy="10%" r="60%">
-            <stop offset="0%" stopColor={isDark ? '#3b82f6' : dayMood.sun} stopOpacity={isDark ? 0.1 : dayMood.sunOp} />
-            <stop offset="100%" stopColor={isDark ? '#3b82f6' : dayMood.sun} stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={`${uid}-lamp`} cx="50%" cy="14%" r="60%">
-            <stop offset="0%" stopColor="#FFEAB5" stopOpacity={isDark ? 0.1 : lampBright ? Math.min(0.82, dayMood.lampOp + 0.3) : dayMood.lampOp} />
-            <stop offset="100%" stopColor="#FFEAB5" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id={`${uid}-dtop`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={isDark ? '#2a2a2a' : '#FAF5EE'} />
-            <stop offset="100%" stopColor={isDark ? '#1f1f1f' : '#EBE0D0'} />
-          </linearGradient>
-          <linearGradient id={`${uid}-dfront`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={isDark ? '#222222' : '#FAF6F0'} />
-            <stop offset="100%" stopColor={isDark ? '#1b1b1b' : '#FFFFFF'} />
-          </linearGradient>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: 'min(620px, 100%)' }}>
+      <div
+        ref={sceneRef}
+        className="tv-scene"
+        onMouseLeave={() => setHoveredIdx(null)}
+        aria-label="Tim AI JagaRak menyambut di Beranda"
+      >
+        <svg viewBox="0 0 600 260" className="tv-svg" role="img" aria-label="Animasi sambutan Ino, Wiro, Prima, dan Tari">
+          <defs>
+            <linearGradient id={`${uid}-wall`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={isDark ? '#1d1d1d' : dayMood.wallA} />
+              <stop offset="56%" stopColor={isDark ? '#151515' : '#FFFFFF'} />
+              <stop offset="100%" stopColor={isDark ? '#1a1a1a' : dayMood.wallB} />
+            </linearGradient>
+            <linearGradient id={`${uid}-win`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={isDark ? '#1f2a33' : dayMood.winA} />
+              <stop offset="100%" stopColor={isDark ? '#141a21' : dayMood.winB} />
+            </linearGradient>
+            <radialGradient id={`${uid}-sun`} cx="16%" cy="10%" r="60%">
+              <stop offset="0%" stopColor={isDark ? '#3b82f6' : dayMood.sun} stopOpacity={isDark ? 0.1 : dayMood.sunOp} />
+              <stop offset="100%" stopColor={isDark ? '#3b82f6' : dayMood.sun} stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id={`${uid}-lamp`} cx="50%" cy="14%" r="60%">
+              <stop offset="0%" stopColor="#FFEAB5" stopOpacity={isDark ? 0.1 : lampBright ? Math.min(0.82, dayMood.lampOp + 0.3) : dayMood.lampOp} />
+              <stop offset="100%" stopColor="#FFEAB5" stopOpacity="0" />
+            </radialGradient>
+            <linearGradient id={`${uid}-dtop`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={isDark ? '#2a2a2a' : '#FAF5EE'} />
+              <stop offset="100%" stopColor={isDark ? '#1f1f1f' : '#EBE0D0'} />
+            </linearGradient>
+            <linearGradient id={`${uid}-dfront`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={isDark ? '#222222' : '#FAF6F0'} />
+              <stop offset="100%" stopColor={isDark ? '#1b1b1b' : '#FFFFFF'} />
+            </linearGradient>
 
-          {CHARACTERS.map((c) => (
-            <g key={`defs-${c.id}`}>
-              <radialGradient id={`${uid}-${c.id}-skin`} cx="38%" cy="32%" r="72%">
-                <stop offset="0%" stopColor={c.skinA} />
-                <stop offset="100%" stopColor={c.skinB} />
-              </radialGradient>
-              <linearGradient id={`${uid}-${c.id}-hair`} x1="0" y1="0" x2="0.16" y2="1">
-                <stop offset="0%" stopColor={c.hairA} />
-                <stop offset="100%" stopColor={c.hairB} />
-              </linearGradient>
-              <linearGradient id={`${uid}-${c.id}-outfit`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={c.outfitA} />
-                <stop offset="100%" stopColor={c.outfitB} />
-              </linearGradient>
-              <radialGradient id={`${uid}-${c.id}-glow`} cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor={c.accent} stopOpacity="0.22" />
-                <stop offset="100%" stopColor={c.accent} stopOpacity="0" />
-              </radialGradient>
-            </g>
-          ))}
-        </defs>
+            {CHARACTERS.map((c) => (
+              <g key={`defs-${c.id}`}>
+                <radialGradient id={`${uid}-${c.id}-skin`} cx="38%" cy="32%" r="72%">
+                  <stop offset="0%" stopColor={c.skinA} />
+                  <stop offset="100%" stopColor={c.skinB} />
+                </radialGradient>
+                <linearGradient id={`${uid}-${c.id}-hair`} x1="0" y1="0" x2="0.16" y2="1">
+                  <stop offset="0%" stopColor={c.hairA} />
+                  <stop offset="100%" stopColor={c.hairB} />
+                </linearGradient>
+                <linearGradient id={`${uid}-${c.id}-outfit`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={c.outfitA} />
+                  <stop offset="100%" stopColor={c.outfitB} />
+                </linearGradient>
+                <radialGradient id={`${uid}-${c.id}-glow`} cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor={c.accent} stopOpacity="0.22" />
+                  <stop offset="100%" stopColor={c.accent} stopOpacity="0" />
+                </radialGradient>
+              </g>
+            ))}
+          </defs>
 
-        <rect width="600" height="260" fill={`url(#${uid}-wall)`} />
-        <rect width="600" height="218" fill={`url(#${uid}-sun)`} />
+          <rect width="600" height="260" fill={`url(#${uid}-wall)`} />
+          <rect width="600" height="218" fill={`url(#${uid}-sun)`} />
 
-        <g ref={bgParallaxRef}>
-          <path
-            d="M 28 216 L 28 70 C 28 32 54 16 98 16 C 142 16 168 32 168 70 L 168 216 Z"
-            fill={`url(#${uid}-win)`}
-            opacity="0.46"
-          />
-          <line x1="98" y1="18" x2="98" y2="214" stroke={isDark ? '#3a4a57' : '#FFFFFF'} strokeWidth="3.2" opacity={isDark ? 0.75 : 0.76} />
-          <line x1="30" y1="118" x2="166" y2="118" stroke={isDark ? '#3a4a57' : '#FFFFFF'} strokeWidth="3.2" opacity={isDark ? 0.75 : 0.76} />
-          <polygon points="46,24 152,24 268,214 114,214" fill={isDark ? '#3b82f6' : dayMood.sun} opacity={isDark ? 0.07 : dayMood.sunOp * 0.2} />
+          <g ref={bgParallaxRef}>
+            <path
+              d="M 28 216 L 28 70 C 28 32 54 16 98 16 C 142 16 168 32 168 70 L 168 216 Z"
+              fill={`url(#${uid}-win)`}
+              opacity="0.46"
+            />
+            <line x1="98" y1="18" x2="98" y2="214" stroke={isDark ? '#3a4a57' : '#FFFFFF'} strokeWidth="3.2" opacity={isDark ? 0.75 : 0.76} />
+            <line x1="30" y1="118" x2="166" y2="118" stroke={isDark ? '#3a4a57' : '#FFFFFF'} strokeWidth="3.2" opacity={isDark ? 0.75 : 0.76} />
+            <polygon points="46,24 152,24 268,214 114,214" fill={isDark ? '#3b82f6' : dayMood.sun} opacity={isDark ? 0.07 : dayMood.sunOp * 0.2} />
 
-          <circle className="tv-mote" cx="118" cy="76" r="2.6" fill={isDark ? '#6b7c8c' : '#FFFFFF'} />
-          <circle className="tv-mote m2" cx="242" cy="96" r="2" fill={isDark ? '#5c6b79' : '#FFF7DC'} />
-          <circle className="tv-mote m3" cx="426" cy="84" r="2.3" fill={isDark ? '#5c6b79' : '#FFF7DC'} />
+            <circle className="tv-mote" cx="118" cy="76" r="2.6" fill={isDark ? '#6b7c8c' : '#FFFFFF'} />
+            <circle className="tv-mote m2" cx="242" cy="96" r="2" fill={isDark ? '#5c6b79' : '#FFF7DC'} />
+            <circle className="tv-mote m3" cx="426" cy="84" r="2.3" fill={isDark ? '#5c6b79' : '#FFF7DC'} />
 
-          <g
-            className={`tv-hang-clip tv-prop-btn ${clipBoing ? 'is-boing' : ''}`}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation()
-              setClipBoing(false)
-              window.requestAnimationFrame(() => setClipBoing(true))
-              sayOnce(0, 'Cek rak dulu.', 'happy', 1400)
-              scheduleTimeout(() => setClipBoing(false), 780)
-            }}
-          >
-            <line x1="196" y1="0" x2="196" y2="28" stroke={isDark ? '#3d3d3d' : '#C6D0DE'} strokeWidth="1.2" />
-            <rect x="192" y="28" width="8" height="16" rx="4" fill="none" stroke={isDark ? '#6b6b6b' : '#8FA0B5'} strokeWidth="1.5" />
-          </g>
-
-          <g
-            className={`tv-hang-tag tv-prop-btn ${tagBoing ? 'is-boing' : ''} ${waitingApproval || pendingCount > 0 ? 'is-waiting' : ''}`}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation()
-              setTagBoing(false)
-              window.requestAnimationFrame(() => setTagBoing(true))
-              sayOnce(2, 'Draft PO siap.', 'happy', 1400)
-              scheduleTimeout(() => setTagBoing(false), 780)
-            }}
-          >
-            <line x1="316" y1="0" x2="316" y2="26" stroke={isDark ? '#3d3d3d' : '#C6D0DE'} strokeWidth="1.2" />
-            <circle cx="316" cy="28" r="2.2" fill={isDark ? '#6b6b6b' : '#94A3B8'} />
-            <rect x="303" y="30" width="26" height="18" rx="4" fill={isDark ? '#3a2f1b' : '#FFF3D6'} stroke={isDark ? '#7d5d24' : '#E5B96B'} strokeWidth="1" />
-            <text x="316" y="42.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fill={isDark ? '#f0c46b' : '#9A5B13'}>
-              PO
-            </text>
-          </g>
-
-          <g
-            className="tv-hang-lamp tv-prop-btn"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation()
-              setLampBright((b) => !b)
-              sayOnce(3, 'Aku pantau tokonya.', 'cozy', 1350)
-            }}
-          >
-            <ellipse cx="472" cy="96" rx="124" ry="82" fill={`url(#${uid}-lamp)`} />
-            <line x1="472" y1="0" x2="472" y2="28" stroke={isDark ? '#3a3a3a' : '#B6C0CE'} strokeWidth="1.5" />
-            <path d="M 452 44 C 454 30 462 25 472 25 C 482 25 490 30 492 44 Z" fill={isDark ? '#333333' : '#EAE3D8'} stroke={isDark ? '#4a4a4a' : '#D6CCBC'} strokeWidth="1" />
-            <ellipse cx="472" cy="44" rx="8.5" ry="3.6" fill={isDark ? '#ffd98a' : '#FFF7DC'} opacity={isDark ? (lampBright ? 1 : 0.55) : lampBright ? 1 : 0.78} />
-          </g>
-
-          <g
-            className="tv-prop-btn"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation()
-              setPlantRustle(false)
-              window.requestAnimationFrame(() => setPlantRustle(true))
-              impulseBounce(0, 0.04, -2)
-              sayOnce(0, 'Cek rak dulu.', 'happy', 1200)
-              scheduleTimeout(() => setPlantRustle(false), 540)
-            }}
-          >
-            <g className={`tv-plant ${plantRustle ? 'is-rustle' : ''}`}>
-              <path d="M 24 202 Q 8 174 4 156 Q 22 164 26 201 Z" fill={isDark ? '#3f6b55' : '#A6CBB5'} />
-              <path d="M 26 202 Q 28 162 20 140 Q 36 156 32 201 Z" fill={isDark ? '#315544' : '#88B29A'} />
-              <path d="M 28 202 Q 42 172 52 158 Q 40 182 32 202 Z" fill={isDark ? '#4a7a62' : '#B6D6C2'} />
-            </g>
-            <path d="M 16 194 L 38 194 L 35 214 L 19 214 Z" fill={isDark ? '#4a4037' : '#DECBB8'} />
-          </g>
-        </g>
-
-        {CHARACTERS.map((char, idx) => {
-          const isFocus = idx === (hoveredIdx ?? speakerIdx)
-          const isSpeaking = bubble?.idx === idx
-          const mood = moodMap[char.id] ?? 'idle'
-          const isHappy = mood === 'happy' || mood === 'cozy'
-          const isSurprised = mood === 'surprised'
-          const isBlinking = Boolean(blinkMap[char.id])
-          const isWaving = Boolean(wavingMap[char.id])
-          const isRight = char.waveSide === 'right'
-          const breathCls = `tv-breath${idx > 0 ? ` d${idx}` : ''}`
-
-          return (
             <g
-              key={char.id}
-              role="button"
-              tabIndex={0}
-              aria-label={`${char.name}, ${char.role}. Klik untuk menyapa.`}
-              className={['tv-char-hit', isFocus ? 'is-focus' : '', isBlinking ? 'is-blink' : ''].filter(Boolean).join(' ')}
-              onMouseEnter={() => {
-                setHoveredIdx(idx)
-                greetOnHover(idx)
-              }}
-              onPointerDown={(e) => handlePointerDownChar(e, idx)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  handleClickChar(idx)
-                }
+              className={`tv-hang-clip tv-prop-btn ${clipBoing ? 'is-boing' : ''}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                setClipBoing(false)
+                window.requestAnimationFrame(() => setClipBoing(true))
+                sayOnce(0, 'Cek rak dulu.', 'happy', 1400)
+                scheduleTimeout(() => setClipBoing(false), 780)
               }}
             >
-              <rect x={char.cx - 56} y="26" width="112" height="190" fill="transparent" />
+              <line x1="196" y1="0" x2="196" y2="28" stroke={isDark ? '#3d3d3d' : '#C6D0DE'} strokeWidth="1.2" />
+              <rect x="192" y="28" width="8" height="16" rx="4" fill="none" stroke={isDark ? '#6b6b6b' : '#8FA0B5'} strokeWidth="1.5" />
+            </g>
 
+            <g
+              className={`tv-hang-tag tv-prop-btn ${tagBoing ? 'is-boing' : ''} ${waitingApproval || pendingCount > 0 ? 'is-waiting' : ''}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                setTagBoing(false)
+                window.requestAnimationFrame(() => setTagBoing(true))
+                sayOnce(2, 'Draft PO siap.', 'happy', 1400)
+                scheduleTimeout(() => setTagBoing(false), 780)
+              }}
+            >
+              <line x1="316" y1="0" x2="316" y2="26" stroke={isDark ? '#3d3d3d' : '#C6D0DE'} strokeWidth="1.2" />
+              <circle cx="316" cy="28" r="2.2" fill={isDark ? '#6b6b6b' : '#94A3B8'} />
+              <rect x="303" y="30" width="26" height="18" rx="4" fill={isDark ? '#3a2f1b' : '#FFF3D6'} stroke={isDark ? '#7d5d24' : '#E5B96B'} strokeWidth="1" />
+              <text x="316" y="42.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fill={isDark ? '#f0c46b' : '#9A5B13'}>
+                PO
+              </text>
+            </g>
+
+            <g
+              className="tv-hang-lamp tv-prop-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                setLampBright((b) => !b)
+                sayOnce(3, 'Aku pantau tokonya.', 'cozy', 1350)
+              }}
+            >
+              <ellipse cx="472" cy="96" rx="124" ry="82" fill={`url(#${uid}-lamp)`} />
+              <line x1="472" y1="0" x2="472" y2="28" stroke={isDark ? '#3a3a3a' : '#B6C0CE'} strokeWidth="1.5" />
+              <path d="M 452 44 C 454 30 462 25 472 25 C 482 25 490 30 492 44 Z" fill={isDark ? '#333333' : '#EAE3D8'} stroke={isDark ? '#4a4a4a' : '#D6CCBC'} strokeWidth="1" />
+              <ellipse cx="472" cy="44" rx="8.5" ry="3.6" fill={isDark ? '#ffd98a' : '#FFF7DC'} opacity={isDark ? (lampBright ? 1 : 0.55) : lampBright ? 1 : 0.78} />
+            </g>
+
+            <g
+              className="tv-prop-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                setPlantRustle(false)
+                window.requestAnimationFrame(() => setPlantRustle(true))
+                impulseBounce(0, 0.04, -2)
+                sayOnce(0, 'Cek rak dulu.', 'happy', 1200)
+                scheduleTimeout(() => setPlantRustle(false), 540)
+              }}
+            >
+              <g className={`tv-plant ${plantRustle ? 'is-rustle' : ''}`}>
+                <path d="M 24 202 Q 8 174 4 156 Q 22 164 26 201 Z" fill={isDark ? '#3f6b55' : '#A6CBB5'} />
+                <path d="M 26 202 Q 28 162 20 140 Q 36 156 32 201 Z" fill={isDark ? '#315544' : '#88B29A'} />
+                <path d="M 28 202 Q 42 172 52 158 Q 40 182 32 202 Z" fill={isDark ? '#4a7a62' : '#B6D6C2'} />
+              </g>
+              <path d="M 16 194 L 38 194 L 35 214 L 19 214 Z" fill={isDark ? '#4a4037' : '#DECBB8'} />
+            </g>
+          </g>
+
+          {CHARACTERS.map((char, idx) => {
+            const isFocus = idx === (hoveredIdx ?? speakerIdx ?? selectedIdx)
+            const isSpeaking = bubble?.idx === idx
+            const mood = moodMap[char.id] ?? 'idle'
+            const isHappy = mood === 'happy' || mood === 'cozy'
+            const isSurprised = mood === 'surprised'
+            const isBlinking = Boolean(blinkMap[char.id])
+            const isWaving = Boolean(wavingMap[char.id])
+            const isRight = char.waveSide === 'right'
+            const breathCls = `tv-breath${idx > 0 ? ` d${idx}` : ''}`
+
+            return (
               <g
-                ref={(el) => {
-                  rigRefs.current[idx] = el
+                key={char.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`${char.name}, ${char.role}. Klik untuk memilih dan menyapa.`}
+                className={['tv-char-hit', isFocus ? 'is-focus' : '', isBlinking ? 'is-blink' : ''].filter(Boolean).join(' ')}
+                onMouseEnter={() => {
+                  setHoveredIdx(idx)
+                  greetOnHover(idx)
                 }}
-                transform={`translate(${char.cx}, ${char.dy + 52})`}
+                onPointerDown={(e) => handlePointerDownChar(e, idx)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    handleClickChar(idx)
+                  }
+                }}
               >
-                <g className={breathCls}>
-                  <circle cx="0" cy="118" r="62" fill={`url(#${uid}-${char.id}-glow)`} className="tv-focus-wash" />
+                <rect x={char.cx - 56} y="26" width="112" height="190" fill="transparent" />
 
-                  <g transform={`translate(${isRight ? 28 : -28}, 168)`}>
-                    <g className={`tv-arm-pivot ${isRight ? 'right' : 'left'} ${isWaving ? 'is-up' : ''}`}>
-                      <path
-                        d={isRight ? 'M 0 0 Q 12 -11 16 -28' : 'M 0 0 Q -12 -11 -16 -28'}
-                        fill="none"
-                        stroke={`url(#${uid}-${char.id}-outfit)`}
-                        strokeWidth="14"
-                        strokeLinecap="round"
-                      />
-                      <g transform={`translate(${isRight ? 17.5 : -17.5}, -35)`}>
-                        <ellipse cx="0" cy="1" rx="6.4" ry="7.4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.65" />
-                        <ellipse
-                          cx={isRight ? -5.4 : 5.4}
-                          cy="2.8"
-                          rx="2.6"
-                          ry="4"
-                          transform={`rotate(${isRight ? -32 : 32} ${isRight ? -5.4 : 5.4} 2.8)`}
-                          fill={char.skinA}
-                          stroke={char.skinShadow}
-                          strokeWidth="0.6"
+                <g
+                  ref={(el) => {
+                    rigRefs.current[idx] = el
+                  }}
+                  transform={`translate(${char.cx}, ${char.dy + 52})`}
+                >
+                  <g className={breathCls}>
+                    <circle cx="0" cy="118" r="62" fill={`url(#${uid}-${char.id}-glow)`} className="tv-focus-wash" />
+
+                    <g transform={`translate(${isRight ? 28 : -28}, 168)`}>
+                      <g className={`tv-arm-pivot ${isRight ? 'right' : 'left'} ${isWaving ? 'is-up' : ''}`}>
+                        <path
+                          d={isRight ? 'M 0 0 Q 12 -11 16 -28' : 'M 0 0 Q -12 -11 -16 -28'}
+                          fill="none"
+                          stroke={`url(#${uid}-${char.id}-outfit)`}
+                          strokeWidth="14"
+                          strokeLinecap="round"
                         />
+                        <g transform={`translate(${isRight ? 17.5 : -17.5}, -35)`}>
+                          <ellipse cx="0" cy="1" rx="6.4" ry="7.4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.65" />
+                          <ellipse
+                            cx={isRight ? -5.4 : 5.4}
+                            cy="2.8"
+                            rx="2.6"
+                            ry="4"
+                            transform={`rotate(${isRight ? -32 : 32} ${isRight ? -5.4 : 5.4} 2.8)`}
+                            fill={char.skinA}
+                            stroke={char.skinShadow}
+                            strokeWidth="0.6"
+                          />
+                        </g>
                       </g>
                     </g>
-                  </g>
 
-                  {char.id === 'wiro' && (
-                    <g fill={`url(#${uid}-wiro-hair)`}>
-                      <circle cx="-23" cy="96" r="12" />
-                      <circle cx="23" cy="96" r="12" />
-                      <circle cx="-13.5" cy="83" r="13" />
-                      <circle cx="13.5" cy="83" r="13" />
-                      <circle cx="0" cy="79" r="14" />
-                      <circle cx="-6" cy="75" r="6" fill={char.hairHi} opacity="0.28" />
-                      <circle cx="10" cy="80" r="5" fill={char.hairHi} opacity="0.2" />
-                    </g>
-                  )}
-
-                  {char.id === 'tari' && (
-                    <path
-                      d="M -32 117 C -33 83 -19 72 0 72 C 19 72 33 83 32 117 C 33 137 36 150 30 164 L -30 164 C -36 150 -33 137 -32 117 Z"
-                      fill={`url(#${uid}-tari-hair)`}
-                    />
-                  )}
-
-                  {char.id === 'prima' && (
-                    <path
-                      d="M -33 115 C -34 82 -20 72 0 72 C 20 72 34 82 33 115 C 35 135 37 156 28 169 C 16 177 -16 177 -28 169 C -37 156 -35 135 -33 115 Z"
-                      fill={`url(#${uid}-prima-hair)`}
-                      stroke="#E0D0BC"
-                      strokeWidth="1"
-                    />
-                  )}
-
-                  <path
-                    d="M -40 264 L -39 182 C -38 162 -22 152 0 152 C 22 152 38 162 39 182 L 40 264 Z"
-                    fill={`url(#${uid}-${char.id}-outfit)`}
-                  />
-                  <path d="M -12 152 L 0 170 L 12 152 Z" fill="#FFFFFF" />
-                  <path d="M -12.5 152 L 0 171 L 12.5 152" fill="none" stroke={char.outfitB} strokeWidth="1.5" strokeLinejoin="round" opacity="0.5" />
-
-                  {char.id === 'prima' && (
-                    <g>
-                      <path
-                        d="M -30 150 C -27 165 -14 173 0 173 C 14 173 27 165 30 150 L 29 140 C 23 152 -23 152 -29 140 Z"
-                        fill={`url(#${uid}-prima-hair)`}
-                        stroke="#DFCEB8"
-                        strokeWidth="0.9"
-                      />
-                      <path d="M -20 155 Q 0 165 20 155" fill="none" stroke="#DBC7AE" strokeWidth="1.2" strokeLinecap="round" />
-                      <circle cx="15" cy="159" r="2.7" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="0.9" />
-                    </g>
-                  )}
-
-                  <rect x="-8.5" y="136" width="17" height="20" rx="8" fill={char.skinB} />
-                  <ellipse cx="0" cy="143.5" rx="9.5" ry="4.5" fill={char.skinShadow} opacity="0.34" />
-
-                  <g ref={(el) => { headRefs.current[idx] = el }}>
-                    {char.id !== 'prima' && (
-                      <>
-                        <ellipse cx="-26.5" cy="117.5" rx="4.8" ry="5.8" fill={char.skinB} />
-                        <ellipse cx="26.5" cy="117.5" rx="4.8" ry="5.8" fill={char.skinB} />
-                      </>
+                    {char.id === 'wiro' && (
+                      <g fill={`url(#${uid}-wiro-hair)`}>
+                        <circle cx="-23" cy="96" r="12" />
+                        <circle cx="23" cy="96" r="12" />
+                        <circle cx="-13.5" cy="83" r="13" />
+                        <circle cx="13.5" cy="83" r="13" />
+                        <circle cx="0" cy="79" r="14" />
+                        <circle cx="-6" cy="75" r="6" fill={char.hairHi} opacity="0.28" />
+                        <circle cx="10" cy="80" r="5" fill={char.hairHi} opacity="0.2" />
+                      </g>
                     )}
 
-                    <ellipse cx="0" cy="115.5" rx="27.2" ry="26.5" fill={`url(#${uid}-${char.id}-skin)`} />
+                    {char.id === 'tari' && (
+                      <path
+                        d="M -32 117 C -33 83 -19 72 0 72 C 19 72 33 83 32 117 C 33 137 36 150 30 164 L -30 164 C -36 150 -33 137 -32 117 Z"
+                        fill={`url(#${uid}-tari-hair)`}
+                      />
+                    )}
 
-                    <g ref={(el) => { faceRefs.current[idx] = el }}>
-                      <ellipse cx="-14.8" cy="125.2" rx="5.6" ry="2.9" fill="#FF7B89" opacity={isHappy ? 0.44 : 0.28} />
-                      <ellipse cx="14.8" cy="125.2" rx="5.6" ry="2.9" fill="#FF7B89" opacity={isHappy ? 0.44 : 0.28} />
-                      {char.id === 'ino' && (
-                        <g fill={char.skinShadow} opacity="0.5">
-                          <circle cx="-17" cy="122.6" r="0.7" /><circle cx="-13.4" cy="123.6" r="0.7" /><circle cx="-15.4" cy="121" r="0.6" />
-                          <circle cx="17" cy="122.6" r="0.7" /><circle cx="13.4" cy="123.6" r="0.7" /><circle cx="15.4" cy="121" r="0.6" />
-                        </g>
+                    {char.id === 'prima' && (
+                      <path
+                        d="M -33 115 C -34 82 -20 72 0 72 C 20 72 34 82 33 115 C 35 135 37 156 28 169 C 16 177 -16 177 -28 169 C -37 156 -35 135 -33 115 Z"
+                        fill={`url(#${uid}-prima-hair)`}
+                        stroke="#E0D0BC"
+                        strokeWidth="1"
+                      />
+                    )}
+
+                    <path
+                      d="M -40 264 L -39 182 C -38 162 -22 152 0 152 C 22 152 38 162 39 182 L 40 264 Z"
+                      fill={`url(#${uid}-${char.id}-outfit)`}
+                    />
+                    <path d="M -12 152 L 0 170 L 12 152 Z" fill="#FFFFFF" />
+                    <path d="M -12.5 152 L 0 171 L 12.5 152" fill="none" stroke={char.outfitB} strokeWidth="1.5" strokeLinejoin="round" opacity="0.5" />
+
+                    {char.id === 'prima' && (
+                      <g>
+                        <path
+                          d="M -30 150 C -27 165 -14 173 0 173 C 14 173 27 165 30 150 L 29 140 C 23 152 -23 152 -29 140 Z"
+                          fill={`url(#${uid}-prima-hair)`}
+                          stroke="#DFCEB8"
+                          strokeWidth="0.9"
+                        />
+                        <path d="M -20 155 Q 0 165 20 155" fill="none" stroke="#DBC7AE" strokeWidth="1.2" strokeLinecap="round" />
+                        <circle cx="15" cy="159" r="2.7" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="0.9" />
+                      </g>
+                    )}
+
+                    <rect x="-8.5" y="136" width="17" height="20" rx="8" fill={char.skinB} />
+                    <ellipse cx="0" cy="143.5" rx="9.5" ry="4.5" fill={char.skinShadow} opacity="0.34" />
+
+                    <g ref={(el) => { headRefs.current[idx] = el }}>
+                      {char.id !== 'prima' && (
+                        <>
+                          <ellipse cx="-26.5" cy="117.5" rx="4.8" ry="5.8" fill={char.skinB} />
+                          <ellipse cx="26.5" cy="117.5" rx="4.8" ry="5.8" fill={char.skinB} />
+                        </>
                       )}
 
-                      <g
-                        fill="none"
-                        stroke={char.id === 'prima' ? '#4A3931' : char.hairB}
-                        strokeWidth="1.95"
-                        strokeLinecap="round"
-                        transform={`translate(0, ${isSurprised ? -3 : isHappy ? -1.8 : isFocus ? -0.8 : 0})`}
-                      >
-                        <path d="M -14.2 107.2 Q -10.2 105.2 -6 107.2" />
-                        <path d="M 6 107.2 Q 10.2 105.2 14.2 107.2" />
+                      <ellipse cx="0" cy="115.5" rx="27.2" ry="26.5" fill={`url(#${uid}-${char.id}-skin)`} />
+
+                      <g ref={(el) => { faceRefs.current[idx] = el }}>
+                        <ellipse cx="-14.8" cy="125.2" rx="5.6" ry="2.9" fill="#FF7B89" opacity={isHappy ? 0.44 : 0.28} />
+                        <ellipse cx="14.8" cy="125.2" rx="5.6" ry="2.9" fill="#FF7B89" opacity={isHappy ? 0.44 : 0.28} />
+                        {char.id === 'ino' && (
+                          <g fill={char.skinShadow} opacity="0.5">
+                            <circle cx="-17" cy="122.6" r="0.7" /><circle cx="-13.4" cy="123.6" r="0.7" /><circle cx="-15.4" cy="121" r="0.6" />
+                            <circle cx="17" cy="122.6" r="0.7" /><circle cx="13.4" cy="123.6" r="0.7" /><circle cx="15.4" cy="121" r="0.6" />
+                          </g>
+                        )}
+
+                        <g
+                          fill="none"
+                          stroke={char.id === 'prima' ? '#4A3931' : char.hairB}
+                          strokeWidth="1.95"
+                          strokeLinecap="round"
+                          transform={`translate(0, ${isSurprised ? -3 : isHappy ? -1.8 : isFocus ? -0.8 : 0})`}
+                        >
+                          <path d="M -14.2 107.2 Q -10.2 105.2 -6 107.2" />
+                          <path d="M 6 107.2 Q 10.2 105.2 14.2 107.2" />
+                        </g>
+
+                        {isHappy ? (
+                          <g fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round">
+                            <path d="M -14.5 117.6 Q -10.2 111.8 -5.8 117.6" />
+                            <path d="M 5.8 117.6 Q 10.2 111.8 14.5 117.6" />
+                          </g>
+                        ) : (
+                          <g ref={(el) => { pupilRefs.current[idx] = el }}>
+                            {[-10.2, 10.2].map((ex) => (
+                              <g key={ex} transform={`translate(${ex}, 116.4)`}>
+                                <g className="tv-eye-squash">
+                                  <ellipse cx="0" cy="0" rx={isSurprised ? 3.9 : 3.6} ry={isSurprised ? 4.8 : 4.3} fill={INK} />
+                                  <ellipse cx="0" cy="1.5" rx={isSurprised ? 3.2 : 2.9} ry={isSurprised ? 3 : 2.6} fill="#6B4A3A" opacity="0.65" />
+                                  <circle cx="-1.2" cy="-1.5" r="1.45" fill="#FFFFFF" />
+                                  <circle cx="1.3" cy="1.6" r="0.65" fill="#FFFFFF" opacity="0.85" />
+                                  <path
+                                    d="M -4.2 -2.7 Q 0 -5.7 4.2 -2.7"
+                                    fill="none"
+                                    stroke={INK}
+                                    strokeWidth={char.id === 'tari' || char.id === 'prima' ? 1.7 : 1.2}
+                                    strokeLinecap="round"
+                                  />
+                                </g>
+                              </g>
+                            ))}
+                          </g>
+                        )}
+
+                        {char.id === 'tari' && (
+                          <g>
+                            <circle cx="-10.2" cy="116.4" r="8.6" fill="#FFFFFF" fillOpacity="0.14" stroke="#2F2622" strokeWidth="1.9" />
+                            <circle cx="10.2" cy="116.4" r="8.6" fill="#FFFFFF" fillOpacity="0.14" stroke="#2F2622" strokeWidth="1.9" />
+                            <path d="M -1.6 115.6 Q 0 114.2 1.6 115.6" fill="none" stroke="#2F2622" strokeWidth="1.75" />
+                            <line x1="-18.8" y1="115.4" x2="-25.8" y2="113.6" stroke="#2F2622" strokeWidth="1.6" strokeLinecap="round" />
+                            <line x1="18.8" y1="115.4" x2="25.8" y2="113.6" stroke="#2F2622" strokeWidth="1.6" strokeLinecap="round" />
+                            <path d="M -13.8 112.4 L -11.2 115" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity="0.54" />
+                            <path d="M 6.4 112.4 L 9 115" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity="0.54" />
+                          </g>
+                        )}
+
+                        <path d="M -0.8 122.4 Q 0.4 123.6 1.6 122.4" fill="none" stroke={char.skinShadow} strokeWidth="1.15" strokeLinecap="round" opacity="0.65" />
+
+                        {isSurprised ? (
+                          <ellipse cx="0" cy="130.5" rx="3.1" ry="3.8" fill="#8A443C" />
+                        ) : isHappy ? (
+                          <g>
+                            <path d="M -7.2 128.4 Q 0 137.8 7.2 128.4 Q 0 130.2 -7.2 128.4 Z" fill="#8D443C" />
+                            <ellipse cx="0" cy="132.8" rx="3.5" ry="1.6" fill="#E38078" />
+                          </g>
+                        ) : isSpeaking ? (
+                          <ellipse className="tv-talk-mouth" cx="0" cy="130.2" rx="4.5" ry="2.9" fill="#8A443C" />
+                        ) : (
+                          <path d="M -5.2 129.2 Q 0.6 133.6 5.8 128.6" fill="none" stroke="#7E3F33" strokeWidth="2" strokeLinecap="round" />
+                        )}
                       </g>
 
-                      {isHappy ? (
-                        <g fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round">
-                          <path d="M -14.5 117.6 Q -10.2 111.8 -5.8 117.6" />
-                          <path d="M 5.8 117.6 Q 10.2 111.8 14.5 117.6" />
-                        </g>
-                      ) : (
-                        <g ref={(el) => { pupilRefs.current[idx] = el }}>
-                          {[-10.2, 10.2].map((ex) => (
-                            <g key={ex} transform={`translate(${ex}, 116.4)`}>
-                              <g className="tv-eye-squash">
-                                <ellipse cx="0" cy="0" rx={isSurprised ? 3.9 : 3.6} ry={isSurprised ? 4.8 : 4.3} fill={INK} />
-                                <ellipse cx="0" cy="1.5" rx={isSurprised ? 3.2 : 2.9} ry={isSurprised ? 3 : 2.6} fill="#6B4A3A" opacity="0.65" />
-                                <circle cx="-1.2" cy="-1.5" r="1.45" fill="#FFFFFF" />
-                                <circle cx="1.3" cy="1.6" r="0.65" fill="#FFFFFF" opacity="0.85" />
-                                <path
-                                  d="M -4.2 -2.7 Q 0 -5.7 4.2 -2.7"
-                                  fill="none"
-                                  stroke={INK}
-                                  strokeWidth={char.id === 'tari' || char.id === 'prima' ? 1.7 : 1.2}
-                                  strokeLinecap="round"
-                                />
-                              </g>
+                      <g ref={(el) => { hairRefs.current[idx] = el }}>
+                        {char.id === 'ino' && (
+                          <>
+                            <path
+                              d="M -28.2 111 C -30.5 88 -16.5 77 0 77 C 16.5 77 30.5 88 28.2 111 C 22.8 101 10.5 96 -2 96 C -12.5 96 -21.8 100 -28.2 111 Z"
+                              fill={`url(#${uid}-ino-hair)`}
+                            />
+                            <path d="M -11.5 84.5 Q 2 79.5 15.5 86.5" fill="none" stroke={char.hairHi} strokeWidth="2.6" strokeLinecap="round" opacity="0.55" />
+                            <path d="M -2 78.5 Q 1 71.5 7.5 73.5" fill="none" stroke={char.hairA} strokeWidth="2.6" strokeLinecap="round" />
+                          </>
+                        )}
+                        {char.id === 'wiro' && (
+                          <path
+                            d="M -27 102 C -24 90 -12.5 83.5 0 83.5 C 12.5 83.5 24 90 27 102 C 19.5 95 9.5 92 0 92 C -9.5 92 -19.5 95 -27 102 Z"
+                            fill={`url(#${uid}-wiro-hair)`}
+                          />
+                        )}
+                        {char.id === 'prima' && (
+                          <>
+                            <path d="M -21 101 C -18 89 -9.5 84 0 84 C 9.5 84 18 89 21 101 C 12.5 93.5 6.5 90.5 0 90.5 C -6.5 90.5 -12.5 93.5 -21 101 Z" fill="#CDB89C" opacity="0.55" />
+                            <path
+                              d="M -27.5 112 C -27.5 90 -15 79 0 79 C 15 79 27.5 90 27.5 112 C 27.5 133 15.5 144 0 144 C -15.5 144 -27.5 133 -27.5 112 M -33.2 115 C -34 82 -20 72 0 72 C 20 72 34 82 33.2 115 C 34.8 134 36.4 154 27.5 167 L -27.5 167 C -36.4 154 -34.8 134 -33.2 115 Z"
+                              fill={`url(#${uid}-prima-hair)`}
+                              fillRule="evenodd"
+                              stroke="#E0D0BC"
+                              strokeWidth="0.9"
+                            />
+                          </>
+                        )}
+                        {char.id === 'tari' && (
+                          <>
+                            <path
+                              d="M -28 114 C -29 88 -16.5 77 0 77 C 16.5 77 29 88 28 114 C 22.8 101 15.5 96 7.2 95 C -1 94 -8.2 97 -15.5 100 C -21.8 102 -24.8 107 -28 114 Z"
+                              fill={`url(#${uid}-tari-hair)`}
+                            />
+                            <path d="M -11.5 85 Q 3 80.5 15.5 87.5" fill="none" stroke={char.hairHi} strokeWidth="2.4" strokeLinecap="round" opacity="0.48" />
+                            <g transform="translate(19, 90) rotate(26)">
+                              <rect x="-5.5" y="-1.7" width="11" height="3.4" rx="1.7" fill="#C4B5FD" />
+                              <circle cx="-3.2" cy="0" r="1.1" fill="#FFFFFF" />
                             </g>
-                          ))}
-                        </g>
-                      )}
-
-                      {char.id === 'tari' && (
-                        <g>
-                          <circle cx="-10.2" cy="116.4" r="8.6" fill="#FFFFFF" fillOpacity="0.14" stroke="#2F2622" strokeWidth="1.9" />
-                          <circle cx="10.2" cy="116.4" r="8.6" fill="#FFFFFF" fillOpacity="0.14" stroke="#2F2622" strokeWidth="1.9" />
-                          <path d="M -1.6 115.6 Q 0 114.2 1.6 115.6" fill="none" stroke="#2F2622" strokeWidth="1.75" />
-                          <line x1="-18.8" y1="115.4" x2="-25.8" y2="113.6" stroke="#2F2622" strokeWidth="1.6" strokeLinecap="round" />
-                          <line x1="18.8" y1="115.4" x2="25.8" y2="113.6" stroke="#2F2622" strokeWidth="1.6" strokeLinecap="round" />
-                          <path d="M -13.8 112.4 L -11.2 115" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity="0.54" />
-                          <path d="M 6.4 112.4 L 9 115" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity="0.54" />
-                        </g>
-                      )}
-
-                      <path d="M -0.8 122.4 Q 0.4 123.6 1.6 122.4" fill="none" stroke={char.skinShadow} strokeWidth="1.15" strokeLinecap="round" opacity="0.65" />
-
-                      {isSurprised ? (
-                        <ellipse cx="0" cy="130.5" rx="3.1" ry="3.8" fill="#8A443C" />
-                      ) : isHappy ? (
-                        <g>
-                          <path d="M -7.2 128.4 Q 0 137.8 7.2 128.4 Q 0 130.2 -7.2 128.4 Z" fill="#8D443C" />
-                          <ellipse cx="0" cy="132.8" rx="3.5" ry="1.6" fill="#E38078" />
-                        </g>
-                      ) : isSpeaking ? (
-                        <ellipse className="tv-talk-mouth" cx="0" cy="130.2" rx="4.5" ry="2.9" fill="#8A443C" />
-                      ) : (
-                        <path d="M -5.2 129.2 Q 0.6 133.6 5.8 128.6" fill="none" stroke="#7E3F33" strokeWidth="2" strokeLinecap="round" />
-                      )}
-                    </g>
-
-                    <g ref={(el) => { hairRefs.current[idx] = el }}>
-                      {char.id === 'ino' && (
-                        <>
-                          <path
-                            d="M -28.2 111 C -30.5 88 -16.5 77 0 77 C 16.5 77 30.5 88 28.2 111 C 22.8 101 10.5 96 -2 96 C -12.5 96 -21.8 100 -28.2 111 Z"
-                            fill={`url(#${uid}-ino-hair)`}
-                          />
-                          <path d="M -11.5 84.5 Q 2 79.5 15.5 86.5" fill="none" stroke={char.hairHi} strokeWidth="2.6" strokeLinecap="round" opacity="0.55" />
-                          <path d="M -2 78.5 Q 1 71.5 7.5 73.5" fill="none" stroke={char.hairA} strokeWidth="2.6" strokeLinecap="round" />
-                        </>
-                      )}
-                      {char.id === 'wiro' && (
-                        <path
-                          d="M -27 102 C -24 90 -12.5 83.5 0 83.5 C 12.5 83.5 24 90 27 102 C 19.5 95 9.5 92 0 92 C -9.5 92 -19.5 95 -27 102 Z"
-                          fill={`url(#${uid}-wiro-hair)`}
-                        />
-                      )}
-                      {char.id === 'prima' && (
-                        <>
-                          <path d="M -21 101 C -18 89 -9.5 84 0 84 C 9.5 84 18 89 21 101 C 12.5 93.5 6.5 90.5 0 90.5 C -6.5 90.5 -12.5 93.5 -21 101 Z" fill="#CDB89C" opacity="0.55" />
-                          <path
-                            d="M -27.5 112 C -27.5 90 -15 79 0 79 C 15 79 27.5 90 27.5 112 C 27.5 133 15.5 144 0 144 C -15.5 144 -27.5 133 -27.5 112 M -33.2 115 C -34 82 -20 72 0 72 C 20 72 34 82 33.2 115 C 34.8 134 36.4 154 27.5 167 L -27.5 167 C -36.4 154 -34.8 134 -33.2 115 Z"
-                            fill={`url(#${uid}-prima-hair)`}
-                            fillRule="evenodd"
-                            stroke="#E0D0BC"
-                            strokeWidth="0.9"
-                          />
-                        </>
-                      )}
-                      {char.id === 'tari' && (
-                        <>
-                          <path
-                            d="M -28 114 C -29 88 -16.5 77 0 77 C 16.5 77 29 88 28 114 C 22.8 101 15.5 96 7.2 95 C -1 94 -8.2 97 -15.5 100 C -21.8 102 -24.8 107 -28 114 Z"
-                            fill={`url(#${uid}-tari-hair)`}
-                          />
-                          <path d="M -11.5 85 Q 3 80.5 15.5 87.5" fill="none" stroke={char.hairHi} strokeWidth="2.4" strokeLinecap="round" opacity="0.48" />
-                          <g transform="translate(19, 90) rotate(26)">
-                            <rect x="-5.5" y="-1.7" width="11" height="3.4" rx="1.7" fill="#C4B5FD" />
-                            <circle cx="-3.2" cy="0" r="1.1" fill="#FFFFFF" />
-                          </g>
-                        </>
-                      )}
+                          </>
+                        )}
+                      </g>
                     </g>
                   </g>
                 </g>
               </g>
-            </g>
-          )
-        })}
+            )
+          })}
 
-        <rect x="0" y="220" width="600" height="40" fill={`url(#${uid}-dfront)`} />
-        <rect x="0" y="212" width="600" height="8" fill={`url(#${uid}-dtop)`} />
-        <line x1="0" y1="212" x2="600" y2="212" stroke={isDark ? '#333333' : '#DFD2C0'} strokeWidth="1" />
-        <line x1="0" y1="220" x2="600" y2="220" stroke={isDark ? '#2c2c2c' : '#E7DCD0'} strokeWidth="1" opacity="0.7" />
+          <rect x="0" y="220" width="600" height="40" fill={`url(#${uid}-dfront)`} />
+          <rect x="0" y="212" width="600" height="8" fill={`url(#${uid}-dtop)`} />
+          <line x1="0" y1="212" x2="600" y2="212" stroke={isDark ? '#333333' : '#DFD2C0'} strokeWidth="1" />
+          <line x1="0" y1="220" x2="600" y2="220" stroke={isDark ? '#2c2c2c' : '#E7DCD0'} strokeWidth="1" opacity="0.7" />
 
-        <g
-          className={`tv-mug tv-prop-btn ${mugHot ? 'is-hot' : ''}`}
-          transform="translate(154, 197)"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation()
-            setMugHot(true)
-            impulseBounce(1, 0.05, -2.5)
-            sayOnce(1, 'Ngopi bentar.', 'cozy', 1350)
-            scheduleTimeout(() => setMugHot(false), 2200)
-          }}
-        >
-          <ellipse cx="9.5" cy="18.2" rx="10" ry="2.2" fill="#000000" opacity="0.3" />
-          <path className="tv-steam" d="M 6.5 -1 Q 4 -6 7.5 -10" fill="none" stroke={isDark ? '#5c5c5c' : '#CBD5E1'} strokeWidth="1.5" strokeLinecap="round" />
-          <path className="tv-steam s2" d="M 12.5 0 Q 15 -5 11.5 -10" fill="none" stroke={isDark ? '#5c5c5c' : '#CBD5E1'} strokeWidth="1.4" strokeLinecap="round" />
-          <rect x="1.5" y="2.5" width="16" height="15" rx="3.5" fill={isDark ? '#2a2a2a' : '#FFFDF9'} stroke={isDark ? '#4a4a4a' : '#D7CCBC'} strokeWidth="1" />
-          <path d="M 17.5 6.5 C 22 6.5 22 13.5 17.5 13.5" fill="none" stroke={isDark ? '#4a4a4a' : '#D7CCBC'} strokeWidth="1.8" strokeLinecap="round" />
-          <rect x="3.5" y="6.8" width="12" height="2.2" rx="1.1" fill="#C98A60" opacity="0.52" />
-        </g>
+          <g
+            className={`tv-mug tv-prop-btn ${mugHot ? 'is-hot' : ''}`}
+            transform="translate(154, 197)"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              setMugHot(true)
+              impulseBounce(1, 0.05, -2.5)
+              sayOnce(1, 'Ngopi bentar.', 'cozy', 1350)
+              scheduleTimeout(() => setMugHot(false), 2200)
+            }}
+          >
+            <ellipse cx="9.5" cy="18.2" rx="10" ry="2.2" fill="#000000" opacity="0.3" />
+            <path className="tv-steam" d="M 6.5 -1 Q 4 -6 7.5 -10" fill="none" stroke={isDark ? '#5c5c5c' : '#CBD5E1'} strokeWidth="1.5" strokeLinecap="round" />
+            <path className="tv-steam s2" d="M 12.5 0 Q 15 -5 11.5 -10" fill="none" stroke={isDark ? '#5c5c5c' : '#CBD5E1'} strokeWidth="1.4" strokeLinecap="round" />
+            <rect x="1.5" y="2.5" width="16" height="15" rx="3.5" fill={isDark ? '#2a2a2a' : '#FFFDF9'} stroke={isDark ? '#4a4a4a' : '#D7CCBC'} strokeWidth="1" />
+            <path d="M 17.5 6.5 C 22 6.5 22 13.5 17.5 13.5" fill="none" stroke={isDark ? '#4a4a4a' : '#D7CCBC'} strokeWidth="1.8" strokeLinecap="round" />
+            <rect x="3.5" y="6.8" width="12" height="2.2" rx="1.1" fill="#C98A60" opacity="0.52" />
+          </g>
 
-        <g transform="translate(566, 199)">
-          <ellipse cx="9" cy="16.2" rx="9" ry="2" fill="#000000" opacity="0.28" />
-          <path d="M 3 15.5 L 15 15.5 L 13.5 8 L 4.5 8 Z" fill={isDark ? '#4a4037' : '#E4D7C8'} />
-          <ellipse cx="9" cy="7" rx="5.2" ry="3" fill={isDark ? '#3f6b55' : '#8CB49C'} />
-          <ellipse cx="9" cy="5.2" rx="3.2" ry="2.4" fill={isDark ? '#4a7a62' : '#A6CBB5'} />
-        </g>
+          <g transform="translate(566, 199)">
+            <ellipse cx="9" cy="16.2" rx="9" ry="2" fill="#000000" opacity="0.28" />
+            <path d="M 3 15.5 L 15 15.5 L 13.5 8 L 4.5 8 Z" fill={isDark ? '#4a4037' : '#E4D7C8'} />
+            <ellipse cx="9" cy="7" rx="5.2" ry="3" fill={isDark ? '#3f6b55' : '#8CB49C'} />
+            <ellipse cx="9" cy="5.2" rx="3.2" ry="2.4" fill={isDark ? '#4a7a62' : '#A6CBB5'} />
+          </g>
 
-        {CHARACTERS.map((char, idx) => {
-          const isWaving = Boolean(wavingMap[char.id])
-          const isRight = char.waveSide === 'right'
-          const laptopLive = (idx === activeIdx && running) || tabletBoost
+          {CHARACTERS.map((char, idx) => {
+            const isWaving = Boolean(wavingMap[char.id])
+            const isRight = char.waveSide === 'right'
+            const laptopLive = (idx === activeIdx && running) || tabletBoost
 
-          return (
-            <g key={`desk-${char.id}`} transform={`translate(${char.cx}, 26)`}>
-              {char.id === 'ino' && (
-                <>
-                  <ellipse cx="-21" cy="191.5" rx="16" ry="2.4" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.3 : 0.16} />
-                  <g
-                    className="tv-prop-btn"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (onInspectInventory) onInspectInventory()
-                      else handleClickChar(idx)
-                    }}
-                  >
-                    <g className="tv-prop-lift" transform="translate(-35, 160) rotate(-4)">
-                      <rect x="0" y="2" width="27" height="31" rx="4" fill={isDark ? '#4a3b2b' : '#C99A6A'} stroke={isDark ? '#33291e' : '#B08152'} strokeWidth="0.9" />
-                      <rect x="8.5" y="-1" width="10" height="5" rx="2" fill="#64748B" />
-                      <rect x="3" y="6" width="21" height="23" rx="2" fill={isDark ? '#2a2a2a' : '#FFFFFF'} />
-                      <path d="M 6 12.5 L 7.8 14.3 L 11 10.5" fill="none" stroke="#2E9E6B" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                      <line x1="13.5" y1="12.5" x2="20.5" y2="12.5" stroke={isDark ? '#4a4a4a' : '#CBD5E1'} strokeWidth="1.7" strokeLinecap="round" />
-                      <path d="M 6 19 L 7.8 20.8 L 11 17" fill="none" stroke="#2E9E6B" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                      <line x1="13.5" y1="19" x2="19.5" y2="19" stroke={isDark ? '#4a4a4a' : '#CBD5E1'} strokeWidth="1.7" strokeLinecap="round" />
-                    </g>
-                    {urgentCount > 0 && (
-                      <g transform="translate(-8, 161)">
-                        <rect x="-8" y="-8" width="16" height="16" rx="8" fill="#DC2626" stroke={isDark ? '#1b1b1b' : '#FFFFFF'} strokeWidth="1.6" />
-                        <text x="0" y="3.1" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#FFFFFF">
-                          {urgentCount > 9 ? '9+' : urgentCount}
-                        </text>
+            return (
+              <g key={`desk-${char.id}`} transform={`translate(${char.cx}, 26)`}>
+                {char.id === 'ino' && (
+                  <>
+                    <ellipse cx="-21" cy="191.5" rx="16" ry="2.4" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.3 : 0.16} />
+                    <g
+                      className="tv-prop-btn"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (onInspectInventory) onInspectInventory()
+                        else handleClickChar(idx)
+                      }}
+                    >
+                      <g className="tv-prop-lift" transform="translate(-35, 160) rotate(-4)">
+                        <rect x="0" y="2" width="27" height="31" rx="4" fill={isDark ? '#4a3b2b' : '#C99A6A'} stroke={isDark ? '#33291e' : '#B08152'} strokeWidth="0.9" />
+                        <rect x="8.5" y="-1" width="10" height="5" rx="2" fill="#64748B" />
+                        <rect x="3" y="6" width="21" height="23" rx="2" fill={isDark ? '#2a2a2a' : '#FFFFFF'} />
+                        <path d="M 6 12.5 L 7.8 14.3 L 11 10.5" fill="none" stroke="#2E9E6B" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                        <line x1="13.5" y1="12.5" x2="20.5" y2="12.5" stroke={isDark ? '#4a4a4a' : '#CBD5E1'} strokeWidth="1.7" strokeLinecap="round" />
+                        <path d="M 6 19 L 7.8 20.8 L 11 17" fill="none" stroke="#2E9E6B" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                        <line x1="13.5" y1="19" x2="19.5" y2="19" stroke={isDark ? '#4a4a4a' : '#CBD5E1'} strokeWidth="1.7" strokeLinecap="round" />
                       </g>
-                    )}
-                  </g>
-                  <ellipse cx="-8" cy="186" rx="5.2" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
-                  <g className={`tv-rest-hand ${isWaving && isRight ? 'is-hidden' : ''}`}>
-                    <ellipse cx="22" cy="186" rx="5.2" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
-                  </g>
-                </>
-              )}
+                      {urgentCount > 0 && (
+                        <g transform="translate(-8, 161)">
+                          <rect x="-8" y="-8" width="16" height="16" rx="8" fill="#DC2626" stroke={isDark ? '#1b1b1b' : '#FFFFFF'} strokeWidth="1.6" />
+                          <text x="0" y="3.1" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#FFFFFF">
+                            {urgentCount > 9 ? '9+' : urgentCount}
+                          </text>
+                        </g>
+                      )}
+                    </g>
+                    <ellipse cx="-8" cy="186" rx="5.2" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
+                    <g className={`tv-rest-hand ${isWaving && isRight ? 'is-hidden' : ''}`}>
+                      <ellipse cx="22" cy="186" rx="5.2" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
+                    </g>
+                  </>
+                )}
 
-              {char.id === 'wiro' && (
-                <>
-                  <ellipse cx="-8" cy="191.5" rx="23" ry="2.6" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.32 : 0.18} />
-                  <g
-                    className={`tv-box tv-prop-btn ${boxOpen ? 'is-open' : ''}`}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setBoxOpen(true)
-                      impulseBounce(1, 0.055, -2.8)
-                      sayOnce(1, 'Dus aman, bos.', 'happy', 1250)
-                      scheduleTimeout(() => setBoxOpen(false), 950)
-                    }}
-                  >
-                    <g transform="translate(-29, 167)">
-                      <rect x="0" y="0" width="40" height="24" rx="2.5" fill="#DFB888" stroke="#C49763" strokeWidth="0.9" />
-                      <g className="tv-box-lid">
-                        <path d="M 0 0 L 5.5 -4.5 L 45.5 -4.5 L 40 0 Z" fill="#EDD3B0" stroke="#C49763" strokeWidth="0.85" />
+                {char.id === 'wiro' && (
+                  <>
+                    <ellipse cx="-8" cy="191.5" rx="23" ry="2.6" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.32 : 0.18} />
+                    <g
+                      className={`tv-box tv-prop-btn ${boxOpen ? 'is-open' : ''}`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setBoxOpen(true)
+                        impulseBounce(1, 0.055, -2.8)
+                        sayOnce(1, 'Dus aman, bos.', 'happy', 1250)
+                        scheduleTimeout(() => setBoxOpen(false), 950)
+                      }}
+                    >
+                      <g transform="translate(-29, 167)">
+                        <rect x="0" y="0" width="40" height="24" rx="2.5" fill="#DFB888" stroke="#C49763" strokeWidth="0.9" />
+                        <g className="tv-box-lid">
+                          <path d="M 0 0 L 5.5 -4.5 L 45.5 -4.5 L 40 0 Z" fill="#EDD3B0" stroke="#C49763" strokeWidth="0.85" />
+                        </g>
+                        <path d="M 40 0 L 45.5 -4.5 L 45.5 19.5 L 40 24 Z" fill="#CA9E6B" />
+                        <rect x="16" y="-4.5" width="7.5" height="16" fill="#F8ECDA" opacity="0.9" />
                       </g>
-                      <path d="M 40 0 L 45.5 -4.5 L 45.5 19.5 L 40 24 Z" fill="#CA9E6B" />
-                      <rect x="16" y="-4.5" width="7.5" height="16" fill="#F8ECDA" opacity="0.9" />
                     </g>
-                  </g>
-                  <ellipse cx="-29" cy="182.5" rx="5.3" ry="4.2" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
-                  <g className={`tv-rest-hand ${isWaving && isRight ? 'is-hidden' : ''}`}>
-                    <ellipse cx="14" cy="182.5" rx="5.3" ry="4.2" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
-                  </g>
-                </>
-              )}
+                    <ellipse cx="-29" cy="182.5" rx="5.3" ry="4.2" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
+                    <g className={`tv-rest-hand ${isWaving && isRight ? 'is-hidden' : ''}`}>
+                      <ellipse cx="14" cy="182.5" rx="5.3" ry="4.2" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
+                    </g>
+                  </>
+                )}
 
-              {char.id === 'prima' && (
-                <>
-                  <ellipse cx="-16" cy="191.5" rx="18" ry="2.4" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.3 : 0.16} />
-                  <g
-                    className="tv-prop-btn"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (pendingCount > 0 && onReview) onReview()
-                      else handleClickChar(idx)
-                    }}
-                  >
-                    <g className="tv-prop-lift" transform="translate(-33, 165) rotate(-3)">
-                      <rect x="3" y="-3" width="25" height="11" rx="2" fill={isDark ? '#2a2a2a' : '#FFFFFF'} stroke={isDark ? '#3d3d3d' : '#E2E8F0'} strokeWidth="0.9" />
-                      <rect x="0" y="2" width="32" height="25" rx="4" fill="#E5732B" stroke="#C85D1B" strokeWidth="0.9" />
-                      <rect x="5" y="8.5" width="14" height="2.8" rx="1.4" fill="#FFF7F2" opacity="0.9" />
-                    </g>
-                    {pendingCount > 0 && (
-                      <g transform="translate(-1, 165)">
-                        <rect x="-8.5" y="-8.5" width="17" height="17" rx="8.5" fill="#D97706" stroke={isDark ? '#1b1b1b' : '#FFFFFF'} strokeWidth="1.7" />
-                        <text x="0" y="3.2" textAnchor="middle" fontSize="9" fontWeight="700" fill="#FFFFFF">
-                          {pendingCount > 9 ? '9+' : pendingCount}
-                        </text>
+                {char.id === 'prima' && (
+                  <>
+                    <ellipse cx="-16" cy="191.5" rx="18" ry="2.4" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.3 : 0.16} />
+                    <g
+                      className="tv-prop-btn"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (pendingCount > 0 && onReview) onReview()
+                        else handleClickChar(idx)
+                      }}
+                    >
+                      <g className="tv-prop-lift" transform="translate(-33, 165) rotate(-3)">
+                        <rect x="3" y="-3" width="25" height="11" rx="2" fill={isDark ? '#2a2a2a' : '#FFFFFF'} stroke={isDark ? '#3d3d3d' : '#E2E8F0'} strokeWidth="0.9" />
+                        <rect x="0" y="2" width="32" height="25" rx="4" fill="#E5732B" stroke="#C85D1B" strokeWidth="0.9" />
+                        <rect x="5" y="8.5" width="14" height="2.8" rx="1.4" fill="#FFF7F2" opacity="0.9" />
                       </g>
-                    )}
-                  </g>
-                  <ellipse cx="-5" cy="186" rx="5.1" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
-                  <g className={`tv-rest-hand ${isWaving && isRight ? 'is-hidden' : ''}`}>
-                    <ellipse cx="22" cy="186" rx="5.1" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
-                  </g>
-                </>
-              )}
-
-              {char.id === 'tari' && (
-                <>
-                  <ellipse cx="14" cy="191.5" rx="20" ry="2.4" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.3 : 0.16} />
-                  <g
-                    className={`tv-tablet tv-prop-btn ${laptopLive ? 'is-live' : ''}`}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setTabletBoost(true)
-                      sayOnce(3, 'Aku pantau tokonya.', 'happy', 1250)
-                      scheduleTimeout(() => setTabletBoost(false), 1700)
-                    }}
-                  >
-                    <g className="tv-prop-lift" transform="translate(-4, 167)">
-                      <rect x="0" y="0" width="36" height="24" rx="4.5" fill="#232D3F" />
-                      <rect x="2.6" y="2.6" width="30.8" height="18.8" rx="2.5" fill={isDark ? '#1f1f1f' : '#F8FAFC'} />
-                      <rect className="tv-bar b1" x="7" y="13" width="4.8" height="5.8" rx="1.2" fill="#C4B5FD" />
-                      <rect className="tv-bar b2" x="15.5" y="9.5" width="4.8" height="9.3" rx="1.2" fill="#A78BFA" />
-                      <rect className="tv-bar b3" x="24" y="6" width="4.8" height="12.8" rx="1.2" fill="#8A5CE0" />
+                      {pendingCount > 0 && (
+                        <g transform="translate(-1, 165)">
+                          <rect x="-8.5" y="-8.5" width="17" height="17" rx="8.5" fill="#D97706" stroke={isDark ? '#1b1b1b' : '#FFFFFF'} strokeWidth="1.7" />
+                          <text x="0" y="3.2" textAnchor="middle" fontSize="9" fontWeight="700" fill="#FFFFFF">
+                            {pendingCount > 9 ? '9+' : pendingCount}
+                          </text>
+                        </g>
+                      )}
                     </g>
-                  </g>
-                  <g className={`tv-rest-hand ${isWaving && !isRight ? 'is-hidden' : ''}`}>
-                    <ellipse cx="-24" cy="186" rx="5.1" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
-                  </g>
-                  <ellipse cx="32" cy="186" rx="5.1" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
-                </>
-              )}
-            </g>
-          )
-        })}
-      </svg>
+                    <ellipse cx="-5" cy="186" rx="5.1" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
+                    <g className={`tv-rest-hand ${isWaving && isRight ? 'is-hidden' : ''}`}>
+                      <ellipse cx="22" cy="186" rx="5.1" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
+                    </g>
+                  </>
+                )}
 
-      {running && (
-        <div
-          className="tv-memo"
-          style={{ left: `${CHARACTERS[stageCharIdx].pct}%`, '--memo-c': CHARACTERS[stageCharIdx].accent } as CSSProperties}
-          aria-hidden="true"
-        />
-      )}
+                {char.id === 'tari' && (
+                  <>
+                    <ellipse cx="14" cy="191.5" rx="20" ry="2.4" fill={isDark ? '#000000' : '#8C7156'} opacity={isDark ? 0.3 : 0.16} />
+                    <g
+                      className={`tv-tablet tv-prop-btn ${laptopLive ? 'is-live' : ''}`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setTabletBoost(true)
+                        sayOnce(3, 'Aku pantau tokonya.', 'happy', 1250)
+                        scheduleTimeout(() => setTabletBoost(false), 1700)
+                      }}
+                    >
+                      <g className="tv-prop-lift" transform="translate(-4, 167)">
+                        <rect x="0" y="0" width="36" height="24" rx="4.5" fill="#232D3F" />
+                        <rect x="2.6" y="2.6" width="30.8" height="18.8" rx="2.5" fill={isDark ? '#1f1f1f' : '#F8FAFC'} />
+                        <rect className="tv-bar b1" x="7" y="13" width="4.8" height="5.8" rx="1.2" fill="#C4B5FD" />
+                        <rect className="tv-bar b2" x="15.5" y="9.5" width="4.8" height="9.3" rx="1.2" fill="#A78BFA" />
+                        <rect className="tv-bar b3" x="24" y="6" width="4.8" height="12.8" rx="1.2" fill="#8A5CE0" />
+                      </g>
+                    </g>
+                    <g className={`tv-rest-hand ${isWaving && !isRight ? 'is-hidden' : ''}`}>
+                      <ellipse cx="-24" cy="186" rx="5.1" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
+                    </g>
+                    <ellipse cx="32" cy="186" rx="5.1" ry="4" fill={char.skinA} stroke={char.skinShadow} strokeWidth="0.7" />
+                  </>
+                )}
+              </g>
+            )
+          })}
+        </svg>
 
-      {bubble && bubbleStyle && (
-        <span key={`pop-${bubble.id}`} className="tv-pop" style={bubbleStyle}>
-          {bubble.text}
-        </span>
-      )}
+        {running && (
+          <div
+            className="tv-memo"
+            style={{ left: `${CHARACTERS[stageCharIdx].pct}%`, '--memo-c': CHARACTERS[stageCharIdx].accent } as CSSProperties}
+            aria-hidden="true"
+          />
+        )}
 
-      {heart && (
-        <span
-          key={heart.key}
-          className="tv-heart"
-          style={{ left: `${CHARACTERS[heart.idx].pct}%`, top: `${((64 + CHARACTERS[heart.idx].dy) / 260) * 100}%` }}
-          aria-hidden="true"
-        >
-          <svg viewBox="0 0 24 24">
-            <path d="M12 21s-7-4.6-9.3-9.1C1 8.5 3 5 6.5 5c2 0 3.5 1.1 4.5 2.6C12 6.1 13.5 5 15.5 5 19 5 21 8.5 19.3 11.9 17 16.4 12 21 12 21z" fill="#F472B6" />
-          </svg>
-        </span>
-      )}
+        {bubble && bubbleStyle && (
+          <span key={`pop-${bubble.id}`} className="tv-pop" style={bubbleStyle}>
+            {bubble.text}
+          </span>
+        )}
 
-      {hoveredIdx !== null && (
-        <span className="tv-name-chip" style={{ '--c': CHARACTERS[hoveredIdx].accent } as CSSProperties}>
-          <strong>{CHARACTERS[hoveredIdx].name}</strong> · {CHARACTERS[hoveredIdx].role}
-        </span>
-      )}
+        {heart && (
+          <span
+            key={heart.key}
+            className="tv-heart"
+            style={{ left: `${CHARACTERS[heart.idx].pct}%`, top: `${((64 + CHARACTERS[heart.idx].dy) / 260) * 100}%` }}
+            aria-hidden="true"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M12 21s-7-4.6-9.3-9.1C1 8.5 3 5 6.5 5c2 0 3.5 1.1 4.5 2.6C12 6.1 13.5 5 15.5 5 19 5 21 8.5 19.3 11.9 17 16.4 12 21 12 21z" fill="#F472B6" />
+            </svg>
+          </span>
+        )}
+
+        {hoveredIdx !== null && (
+          <span className="tv-name-chip" style={{ '--c': CHARACTERS[hoveredIdx].accent } as CSSProperties}>
+            <strong>{CHARACTERS[hoveredIdx].name}</strong> · {CHARACTERS[hoveredIdx].role}
+          </span>
+        )}
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px',
+          padding: '10px 12px',
+          borderRadius: '16px',
+          border: `1px solid ${isDark ? '#2c2c2c' : '#e6ecf4'}`,
+          background: isDark ? '#1b1b1b' : '#ffffff',
+        }}
+      >
+        {chatMessages.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '96px', overflowY: 'auto' }}>
+            {chatMessages.map((msg, i) => (
+              <div
+                key={i}
+                style={{
+                  alignSelf: msg.sender === 'user' ? 'flex-end' : 'flex-start',
+                  fontSize: '12px',
+                  lineHeight: 1.35,
+                  padding: '5px 10px',
+                  borderRadius: '10px',
+                  background:
+                    msg.sender === 'user'
+                      ? activeChar.accent
+                      : isDark
+                        ? '#252525'
+                        : '#f1f5f9',
+                  color: msg.sender === 'user' ? '#ffffff' : isDark ? '#ededed' : '#0f172a',
+                  maxWidth: '88%',
+                }}
+              >
+                {msg.agentName ? <strong>{msg.agentName}: </strong> : null}
+                {msg.text}
+              </div>
+            ))}
+          </div>
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <input
+            type="text"
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !chatLoading) void handleSendChat()
+            }}
+            placeholder={`Chat langsung ke ${activeChar.name} (${activeChar.role})...`}
+            disabled={chatLoading}
+            style={{
+              flex: 1,
+              height: '36px',
+              padding: '0 12px',
+              borderRadius: '999px',
+              border: `1px solid ${isDark ? '#333333' : '#e6ecf4'}`,
+              background: isDark ? '#151515' : '#f8fafc',
+              color: isDark ? '#ededed' : '#0f172a',
+              fontSize: '12.5px',
+              outline: 'none',
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => void handleSendChat()}
+            disabled={chatLoading || !chatInput.trim()}
+            style={{
+              height: '36px',
+              padding: '0 14px',
+              borderRadius: '999px',
+              border: 0,
+              background: activeChar.accent,
+              color: '#ffffff',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: chatLoading ? 'wait' : 'pointer',
+              opacity: chatLoading || !chatInput.trim() ? 0.6 : 1,
+            }}
+          >
+            {chatLoading ? '...' : 'Kirim'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

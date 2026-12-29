@@ -70,6 +70,19 @@ export type ResetSeedOut = {
   inventory_rows?: number
 }
 
+export type AgentId = 'ino' | 'wiro' | 'prima' | 'tari'
+
+export type AgentChatIn = {
+  agent_id: AgentId
+  message: string
+}
+
+export type AgentChatOut = {
+  text: string
+  agent_id?: AgentId
+  [key: string]: unknown
+}
+
 export function createAgentRun(body: AgentRunCreateIn) {
   return http<AgentRunCreateOut>('/agent/runs', { method: 'POST', body })
 }
@@ -137,4 +150,31 @@ export function simulateScenario(scenario: 'demand_spike' | 'supplier_delay' | '
 
 export function resetSimulation() {
   return http<ResetSeedOut>('/dev/simulate/reset', { method: 'POST' })
+}
+
+const aiBaseUrl = import.meta.env.VITE_AI_BASE_URL?.replace(/\/$/, '')
+
+export async function chatWithAgent(body: AgentChatIn): Promise<AgentChatOut> {
+  if (aiBaseUrl) {
+    const { useAuthStore } = await import('../../stores/auth-store')
+    const token = useAuthStore.getState().session?.token
+    const response = await fetch(`${aiBaseUrl}/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+    })
+    if (!response.ok) {
+      throw new Error(`AI chat gagal (${response.status})`)
+    }
+    return response.json() as Promise<AgentChatOut>
+  }
+
+  return http<AgentChatOut>('/agent/chat', {
+    method: 'POST',
+    body,
+  })
 }
