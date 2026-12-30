@@ -71,6 +71,9 @@ export async function http<T>(path: string, options: HttpOptions = {}): Promise<
     if (error instanceof DOMException && error.name === 'AbortError' && options.signal?.aborted) {
       throw error
     }
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new NetworkError('Server terlalu lama merespons (timeout). Coba lagi sebentar lagi.')
+    }
     throw new NetworkError()
   } finally {
     clearTimeout(timer)

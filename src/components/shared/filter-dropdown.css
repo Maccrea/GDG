@@ -56,9 +56,13 @@
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
+  left: auto;
   z-index: 30;
   min-width: max(100%, 160px);
   max-width: min(320px, calc(100vw - 24px));
+  max-height: min(320px, 56vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin: 0;
   padding: 6px;
   list-style: none;
@@ -83,7 +87,8 @@
   font-size: 12.5px;
   font-weight: 500;
   text-align: left;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
 }
@@ -183,4 +188,28 @@
   --filter-dropdown-soft: #262626;
   --filter-dropdown-ink: #ededed;
   --filter-dropdown-muted: #8e8e8e;
+}
+
+.filter-dropdown[data-menu-align='left'] .filter-dropdown-menu {
+  right: auto;
+  left: 0;
+}
+.filter-dropdown[data-menu-align='right'] .filter-dropdown-menu {
+  left: auto;
+  right: 0;
+}
+
+@media (max-width: 640px) {
+  .filter-dropdown-menu {
+    min-width: min(180px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+  }
+  .filter-dropdown[data-menu-full='true'] .filter-dropdown-menu {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .filter-dropdown-option {
+    min-height: 40px;
+  }
 }

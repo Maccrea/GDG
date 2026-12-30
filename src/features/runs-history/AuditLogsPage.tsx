@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { EmptyState } from '../../components/shared/EmptyState'
+import { SegmentedTabs } from '../../components/shared/SegmentedTabs'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { formatWibDate } from '../../lib/format'
 import { useUiStore } from '../../stores/ui-store'
@@ -72,25 +73,18 @@ export function AuditLogsPage() {
             <p>Semua aksi agen, manusia, dan supplier tercatat di sini.</p>
           </div>
 
-          <div className="his-switch" role="tablist" aria-label="Tampilan riwayat">
-            <button
-              type="button"
-              role="tab"
-              aria-selected="true"
-              className="his-switch-btn is-active"
-            >
-              Audit log
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected="false"
-              className="his-switch-btn"
-              onClick={() => navigate('/runs')}
-            >
-              Riwayat run
-            </button>
-          </div>
+          <SegmentedTabs
+            className="segmented-tabs--track his-switch"
+            ariaLabel="Tampilan riwayat"
+            value="audit"
+            onChange={(key) => {
+              if (key === 'runs') navigate('/runs')
+            }}
+            items={[
+              { key: 'audit', label: 'Audit log' },
+              { key: 'runs', label: 'Riwayat run' },
+            ]}
+          />
         </div>
 
         {!query.isLoading && !query.isError && searchedRows.length > 0 && (
@@ -114,28 +108,20 @@ export function AuditLogsPage() {
         )}
 
         {!query.isLoading && !query.isError && searchedRows.length > 0 && (
-          <div className="his-filters" role="tablist" aria-label="Filter aktor">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={actorFilter === 'all'}
-              className={`his-filter-pill${actorFilter === 'all' ? ' is-active' : ''}`}
-              onClick={() => setActorFilter('all')}
-            >
-              Semua <span>{searchedRows.length}</span>
-            </button>
-            {availableActors.map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                role="tab"
-                aria-selected={actorFilter === kind}
-                className={`his-filter-pill${actorFilter === kind ? ' is-active' : ''}`}
-                onClick={() => toggleActor(kind)}
-              >
-                {ACTOR_META[kind].label} <span>{counts[kind]}</span>
-              </button>
-            ))}
+          <div className="his-filters">
+            <SegmentedTabs
+              ariaLabel="Filter aktor"
+              value={actorFilter}
+              onChange={(key) => (key === 'all' ? setActorFilter('all') : toggleActor(key))}
+              items={[
+                { key: 'all' as const, label: 'Semua', count: searchedRows.length },
+                ...availableActors.map((kind) => ({
+                  key: kind,
+                  label: ACTOR_META[kind].label,
+                  count: counts[kind],
+                })),
+              ]}
+            />
           </div>
         )}
 

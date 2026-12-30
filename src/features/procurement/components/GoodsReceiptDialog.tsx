@@ -111,10 +111,13 @@ export function GoodsReceiptDialog({
     onSubmit(submittedItems, notes.trim())
   }
 
+  const showStateMessage =
+    orderQuery.isLoading || orderQuery.isError || lines.length === 0
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="proc-receipt-dialog">
-        <DialogHeader>
+        <DialogHeader className="proc-receipt-header">
           <DialogTitle title={orderId}>
             Catat barang diterima{shortOrderRef ? ` · ${shortOrderRef}` : ''}
           </DialogTitle>
@@ -125,19 +128,21 @@ export function GoodsReceiptDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {orderQuery.isLoading && <p className="proc-cell-muted">Memuat detail produk…</p>}
-        {orderQuery.isError && (
-          <p role="alert" className="proc-form-error">
-            Detail PO gagal dimuat: {orderQuery.error.message}
-          </p>
-        )}
-        {!orderQuery.isLoading && !orderQuery.isError && lines.length === 0 && (
-          <p role="alert" className="proc-form-error">
-            Detail produk PO belum tersedia. Penerimaan tidak dapat dicatat.
-          </p>
-        )}
-
-        {!orderQuery.isLoading && !orderQuery.isError && lines.length > 0 && (
+        {showStateMessage ? (
+          <div className="proc-receipt-state">
+            {orderQuery.isLoading && <p className="proc-cell-muted">Memuat detail produk…</p>}
+            {orderQuery.isError && (
+              <p role="alert" className="proc-form-error">
+                Detail PO gagal dimuat: {orderQuery.error.message}
+              </p>
+            )}
+            {!orderQuery.isLoading && !orderQuery.isError && lines.length === 0 && (
+              <p role="alert" className="proc-form-error">
+                Detail produk PO belum tersedia. Penerimaan tidak dapat dicatat.
+              </p>
+            )}
+          </div>
+        ) : (
           <div className="proc-dialog-fields">
             <div className="proc-receipt-toolbar">
               <span className="proc-receipt-summary">
@@ -240,8 +245,8 @@ export function GoodsReceiptDialog({
           </div>
         )}
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="proc-receipt-footer">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Batal
           </Button>
           <Button

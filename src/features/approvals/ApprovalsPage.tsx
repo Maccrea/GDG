@@ -6,6 +6,7 @@ import type { Approval } from '../../types/models'
 import { approve, getApprovals, modifyApproval, rejectApproval } from './api'
 import { ApprovalCard } from './components/ApprovalCard'
 import { EmptyState } from '../../components/shared/EmptyState'
+import { SegmentedTabs } from '../../components/shared/SegmentedTabs'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { useUiStore } from '../../stores/ui-store'
 import { useAuthStore } from '../../stores/auth-store'
@@ -110,32 +111,23 @@ export function ApprovalsPage({
         <div className="ap-toolbar">
           <span className="ap-toolbar-count">{pending.length} usulan menunggu keputusan</span>
           {[poCount, transferCount, adjustmentCount].filter((count) => count > 0).length > 1 && (
-            <div className="ap-filters" role="tablist" aria-label="Filter jenis usulan">
-              {(
-                [
-                  ['all', `Semua (${pending.length})`],
-                  ['po', `PO (${poCount})`],
-                  ['transfer', `Transfer (${transferCount})`],
-                  ['adjustment', `Penyesuaian stok (${adjustmentCount})`],
-                ] as const
-              ).filter(([key]) =>
-                key === 'all' ||
-                (key === 'po' && poCount > 0) ||
-                (key === 'transfer' && transferCount > 0) ||
-                (key === 'adjustment' && adjustmentCount > 0),
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === key}
-                  className={`ap-filter-pill ${filter === key ? 'is-active' : ''}`}
-                  onClick={() => setFilter(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SegmentedTabs
+              ariaLabel="Filter jenis usulan"
+              value={filter}
+              onChange={setFilter}
+              items={[
+                { key: 'all' as const, label: 'Semua', count: pending.length },
+                ...(poCount > 0
+                  ? [{ key: 'po' as const, label: 'PO', count: poCount }]
+                  : []),
+                ...(transferCount > 0
+                  ? [{ key: 'transfer' as const, label: 'Transfer', count: transferCount }]
+                  : []),
+                ...(adjustmentCount > 0
+                  ? [{ key: 'adjustment' as const, label: 'Penyesuaian stok', count: adjustmentCount }]
+                  : []),
+              ]}
+            />
           )}
         </div>
       )}

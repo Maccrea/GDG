@@ -400,9 +400,24 @@
   cursor: pointer;
 }
 
+/* Tablet & HP (≤960px): topbar dua baris — judul di atas, aksi di bawahnya.
+   Ini mencegah judul tertimpa search/dropdown saat lebar 700-960px. */
 @media (max-width: 960px) {
   .topbar {
+    flex-wrap: wrap;
+    row-gap: 10px;
     padding: 12px 18px;
+  }
+  .topbar-start {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .topbar-actions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
+    min-width: 0;
   }
   .mobile-menu {
     display: grid;
@@ -415,11 +430,29 @@
     max-width: min(48vw, 320px);
   }
   .top-search {
-    width: 184px;
+    width: 168px;
+  }
+  .top-search input {
+    font-size: 16px; /* cegah zoom iOS saat fokus */
+  }
+  .topbar-actions .filter-dropdown {
+    min-width: 0;
+    max-width: 180px;
+  }
+  .topbar-actions .filter-dropdown-trigger {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .topbar-actions .filter-dropdown-trigger > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
-@media (max-width: 680px) {
+/* HP: search dipindah ke sidebar/menu; aksi tetap satu baris */
+@media (max-width: 720px) {
   .top-search {
     display: none;
   }
@@ -431,24 +464,96 @@
     padding: 0;
     justify-content: center;
   }
-
   .topbar {
-    flex-wrap: wrap;
     row-gap: 10px;
     padding: 10px 14px;
   }
-  .topbar-start {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-  .topbar-actions {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: flex-end;
-  }
   .topbar .breadcrumb b {
     font-size: 20px;
+  }
+  .topbar-actions {
+    flex-wrap: nowrap;
+    flex-wrap: nowrap;
+    gap: 8px;
+    justify-content: flex-start;
+  }
+  .topbar-actions .notification-wrap,
+  .topbar-actions .bs-wrap {
+    flex: 0 0 auto;
+  }
+  .topbar-actions .filter-dropdown {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar {
+    padding: 10px 12px;
+    row-gap: 8px;
+  }
+  .topbar .breadcrumb b {
+    font-size: 19px;
+  }
+  .topbar-actions {
+    gap: 6px;
+  }
+  /* Ikon aksi seragam 38px agar deretan tombol tetap muat satu baris */
+  .topbar-actions > * {
+    flex-shrink: 0;
+  }
+  .topbar .icon-button,
+  .topbar .simulate-topbar,
+  .topbar .mobile-menu {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+  }
+  .topbar .topbar-branch-locked {
+    max-width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar .branch-select {
+    height: 38px;
+  }
+  .topbar .branch-select select {
+    max-width: 96px;
+  }
+  .topbar-actions .bs-wrap {
+    display: contents;
+  }
+  .topbar-actions .notification-wrap {
+    display: contents;
+  }
+  .topbar-actions .bs-chip {
+    flex: 0 0 auto;
+  }
+  .topbar-actions .filter-dropdown {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 140px;
+  }
+  .topbar-actions .filter-dropdown-trigger {
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-start;
+    overflow: hidden;
+    padding: 0 10px;
+  }
+  .topbar-actions .filter-dropdown-trigger > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-actions .filter-dropdown-menu {
+    right: auto;
+    left: 0;
+    max-width: calc(100vw - 24px);
   }
 }
 

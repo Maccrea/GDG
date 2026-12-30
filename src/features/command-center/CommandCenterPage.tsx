@@ -12,7 +12,6 @@ import { alertRoleRequired } from '../../lib/role-alert'
 import { RoleLockButton } from '../../components/shared/RoleLockButton'
 import type { AgentController } from './hooks/useAgentStream'
 import type { DivisionKey, FieldTask } from '../../types/agent'
-import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { TeamAvatars } from './components/TeamAvatars'
 import { BranchHeatmap } from './components/BranchHeatmap'
@@ -51,6 +50,25 @@ const STAGES = [
   'Audit ditutup',
   'Laporan Telegram',
 ]
+
+const STAGE_KEY_INDEX: Record<string, number> = {
+  freeze_snapshot: 0,
+  delegate_divisions: 1,
+  'divisions.parallel': 2,
+  get_inventory_snapshot: 2,
+  forecast_demand: 2,
+  get_warehouse_stock: 2,
+  get_supplier_options: 2,
+  create_purchase_requisition: 2,
+  draft_purchase_order: 2,
+  synthesize_brief: 3,
+  approval: 4,
+  'approval.required': 4,
+  execute_field_tasks: 5,
+  'field_tasks.complete': 6,
+  'audit.closed': 7,
+  'telegram.report': 8,
+}
 
 const ACTIVITY_LABELS: Record<string, string> = {
   freeze_snapshot: 'Membekukan snapshot stok',
@@ -265,14 +283,16 @@ function resolveStage(activeStep: unknown, running: boolean) {
   if (typeof activeStep === 'number' && Number.isFinite(activeStep) && activeStep >= 0) {
     return Math.min(STAGES.length - 1, activeStep)
   }
-  const idx =
-    typeof activeStep === 'string'
-      ? STAGES.findIndex((s) => activeStep.toLowerCase().includes(s.toLowerCase()))
-      : -1
-  return idx >= 0 ? idx : running ? 0 : STAGES.length - 1
+  if (typeof activeStep === 'string') {
+    const raw = activeStep.trim().toLowerCase()
+    if (raw in STAGE_KEY_INDEX) return STAGE_KEY_INDEX[raw]
+    const idx = STAGES.findIndex((s) => raw.includes(s.toLowerCase()))
+    if (idx >= 0) return idx
+  }
+  return running ? 0 : STAGES.length - 1
 }
 
-const STAGE_STEP_MS = 4400
+const STAGE_STEP_MS = 4800
 
 function usePacedStage(target: number, active: boolean) {
   const [shown, setShown] = useState(target)
@@ -314,6 +334,9 @@ export function CommandCenterPage() {
   const agent = useOutletContext<AgentController>()
   const [goal, setGoal] = useState(DEFAULT_GOAL)
   const [isStarting, setIsStarting] = useState(false)
+  const stepperRef = useRef<HTMLOListElement | null>(null)
+  const stepRefs = useRef<(HTMLLIElement | null)[]>([])
+  const pendingScrollRef = useRef(false)
   const setSearch = useUiStore((s) => s.setSearch)
   const summaryQuery = useQuery({ queryKey: ['dashboard'], queryFn: getDashboardSummary })
   const inventoryQuery = useQuery({ queryKey: ['inventory', branch], queryFn: () => getAllInventory() })
@@ -333,12 +356,13 @@ export function CommandCenterPage() {
     () =>
       stockCells.reduce(
         (acc, c) => {
+          if (!matchesCell(c, branch, '')) return acc
           if (c.status === 'stockout' || c.status === 'critical' || c.status === 'low') acc[c.status] += 1
           return acc
         },
         { stockout: 0, critical: 0, low: 0 },
       ),
-    [stockCells],
+    [stockCells, branch],
   )
   const urgentItems = useMemo(
     () =>
@@ -362,11 +386,9 @@ export function CommandCenterPage() {
     if (rawWaiting) return 4
     if (agent.executing) {
       const tasks = agent.fieldTasks
-      if (tasks.length === 0) return agent.auditClosedAt ? (agent.telegram ? lastStage : 7) : 5
-      const allDone = tasks.every((task) => task.status === 'done')
-      if (!allDone) return 6
       if (agent.auditClosedAt) return agent.telegram ? lastStage : 8
-      return 6
+      if (tasks.length === 0) return 5
+      return tasks.every((task) => task.status === 'done') ? 7 : 5
     }
     if (agent.auditClosedAt) return agent.telegram ? lastStage : 8
     if (agent.brief) return 3
@@ -396,14 +418,37 @@ export function CommandCenterPage() {
   const canReceive = canDo(user?.role, 'transfer:receive')
   const canCompleteTask = canDo(user?.role, 'field_task:complete')
   const roleLabel = user?.role ? ROLE_LABEL[user.role] : ''
-  const attentionCount = stockCells.filter(
-    (c) => c.status !== 'ok' && c.status !== 'overstock' && matchesCell(c, branch, ''),
-  ).length
+  const attentionCount = statusCounts.stockout + statusCounts.critical + statusCounts.low
   const runActive =
     agent.running || isStarting || executing || waiting || Boolean(agent.brief) || Boolean(agent.auditClosedAt)
 
+  const greetingText = busy && pendingCount > 0
+    ? `${roleLabel || 'Ringkasan operasional'} · ${pendingCount} usulan sebelumnya masih menunggu`
+    : waiting && canStartRun
+      ? `${roleLabel || 'Ringkasan operasional'} · Selesaikan persetujuan untuk analisis baru`
+      : roleLabel || 'Ringkasan operasional'
+
+  useEffect(() => {
+    if (!pendingScrollRef.current || !runActive) return
+    pendingScrollRef.current = false
+    stepperRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [runActive, isStarting])
+
+  useEffect(() => {
+    if (!runActive) return
+    const list = stepperRef.current
+    const item = stepRefs.current[currentStage]
+    if (!list || !item || list.scrollWidth <= list.clientWidth) return
+    const listRect = list.getBoundingClientRect()
+    const itemRect = item.getBoundingClientRect()
+    const maxScroll = list.scrollWidth - list.clientWidth
+    const targetLeft = list.scrollLeft + (itemRect.left - listRect.left) - (list.clientWidth - itemRect.width) / 2
+    list.scrollTo({ left: Math.max(0, Math.min(maxScroll, targetLeft)), behavior: 'smooth' })
+  }, [currentStage, runActive])
+
   const handleAnalyze = async () => {
-    if (isStarting || agent.running) return
+    if (isStarting || agent.running || waiting) return
+    pendingScrollRef.current = true
     setIsStarting(true)
     try {
       await agent.startRun(goal.trim() || DEFAULT_GOAL, 'simulation')
@@ -425,19 +470,21 @@ export function CommandCenterPage() {
       <section className="cc-hero">
         <div className="cc-hero-top">
           <div className="cc-hero-copy">
-            <span className="cc-greeting">{roleLabel || 'Ringkasan operasional'}</span>
+            <span className="cc-greeting">{greetingText}</span>
             <h1>
               {executing
                 ? 'Tugas lapangan sedang dikerjakan'
-                : hasProposal
-                  ? `${Math.max(pendingCount, waiting ? 1 : 0)} usulan menunggu keputusan`
-                  : inventoryQuery.isLoading
-                    ? 'Memuat stok…'
-                    : inventoryQuery.isError
-                      ? 'Stok belum bisa dimuat'
-                      : attentionCount > 0
-                        ? `${attentionCount} stok perlu ditindak`
-                        : 'Semua stok aman'}
+                : busy
+                  ? 'Menganalisis stok semua cabang…'
+                  : hasProposal
+                    ? `${Math.max(pendingCount, waiting ? 1 : 0)} usulan menunggu keputusan`
+                    : inventoryQuery.isLoading
+                      ? 'Memuat stok…'
+                      : inventoryQuery.isError
+                        ? 'Stok belum bisa dimuat'
+                        : attentionCount > 0
+                          ? `${attentionCount} stok perlu ditindak`
+                          : 'Semua stok aman'}
             </h1>
             <div className="cc-hero-controls" data-tour="cc-hero-controls">
               {canStartRun && (
@@ -496,23 +543,29 @@ export function CommandCenterPage() {
                       </button>
                     )}
                     {canStartRun ? (
-                      <button
-                        type="button"
-                        data-tour="cc-start"
-                        className={`cc-btn ${hasProposal ? 'cc-btn-ghost' : 'cc-btn-primary'}`}
-                        disabled={waiting}
-                        title={waiting ? 'Selesaikan persetujuan dulu' : undefined}
-                        onClick={handleStartClick}
-                      >
-                        {waiting ? (
-                          <>
+                      waiting ? (
+                        !canDecide && (
+                          <button
+                            type="button"
+                            data-tour="cc-start"
+                            className="cc-btn cc-btn-ghost"
+                            disabled
+                            title="Selesaikan persetujuan dulu"
+                          >
                             <Clock size={14} strokeWidth={2.4} aria-hidden="true" />
                             Menunggu persetujuan
-                          </>
-                        ) : (
-                          'Mulai analisis'
-                        )}
-                      </button>
+                          </button>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          data-tour="cc-start"
+                          className={`cc-btn ${hasProposal ? 'cc-btn-ghost' : 'cc-btn-primary'}`}
+                          onClick={handleStartClick}
+                        >
+                          Mulai analisis
+                        </button>
+                      )
                     ) : (
                       <RoleLockButton action="run:start" className="cc-btn cc-btn-ghost">
                         Mulai analisis
@@ -524,21 +577,24 @@ export function CommandCenterPage() {
             </div>
           </div>
           <TeamAvatars
-            running={busy}
-            waitingApproval={waiting}
-            stage={Math.min(currentStage, 4)}
-            pendingCount={pendingCount}
-            stockoutCount={statusCounts.stockout}
-            criticalCount={statusCounts.critical}
-            lowCount={statusCounts.low}
-            stageMs={STAGE_STEP_MS}
-            onReview={() => navigate('/approvals')}
-            onInspectInventory={() => navigate('/inventory')}
-          />
+         running={busy}
+         waitingApproval={waiting}
+         completed={waiting || Boolean(agent.brief) || Boolean(agent.auditClosedAt)}
+         stage={Math.min(currentStage, 4)}
+         pendingCount={pendingCount}
+         stockoutCount={statusCounts.stockout}
+         criticalCount={statusCounts.critical}
+         lowCount={statusCounts.low}
+         conflictCount={agent.conflicts.length}
+         divisions={agent.divisions}
+         stageMs={STAGE_STEP_MS}
+         onReview={() => navigate('/approvals')}
+         onInspectInventory={() => navigate('/inventory')}
+       />
         </div>
 
         {runActive && (
-          <ol className="cc-stepper" aria-label="Tahap alur kerja AI" data-tour="cc-stepper">
+          <ol ref={stepperRef} className="cc-stepper" aria-label="Tahap alur kerja AI" data-tour="cc-stepper">
             {STAGES.map((label, idx) => {
               const isDone =
                 idx < currentStage ||
@@ -548,6 +604,9 @@ export function CommandCenterPage() {
               const isLoadingStep = (busy || executing) && idx === currentStage
               return (
                 <li
+                  ref={(el) => {
+                    stepRefs.current[idx] = el
+                  }}
                   className={`cc-step ${
                     isDone
                       ? 'is-done'

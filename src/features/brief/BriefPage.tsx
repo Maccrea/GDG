@@ -149,6 +149,7 @@ export function BriefPage() {
             }}
             ariaLabel="Pilih run"
             variant="brief"
+            menuFullWidth
           />
           {canSendTelegram && effectiveRunId && (
             <button

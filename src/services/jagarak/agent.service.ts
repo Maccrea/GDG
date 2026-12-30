@@ -84,7 +84,7 @@ export type AgentChatOut = {
 }
 
 export function createAgentRun(body: AgentRunCreateIn) {
-  return http<AgentRunCreateOut>('/agent/runs', { method: 'POST', body })
+  return http<AgentRunCreateOut>('/agent/runs', { method: 'POST', body, timeoutMs: 45_000 })
 }
 
 export function listAgentRuns(filters: { page?: number; limit?: number } = {}) {

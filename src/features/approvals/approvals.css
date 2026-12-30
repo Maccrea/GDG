@@ -70,6 +70,15 @@
   font-weight: 600;
 }
 
+.ap-toolbar > .segmented-tabs {
+  --seg-surface: var(--ap-surface);
+  --seg-soft: var(--ap-soft);
+  --seg-border: var(--ap-border);
+  --seg-ink: var(--ap-ink);
+  --seg-muted: var(--ap-muted);
+  --seg-primary: var(--ap-primary);
+}
+
 .ap-filters {
   display: inline-flex;
   align-items: center;

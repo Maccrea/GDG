@@ -464,11 +464,13 @@ export function useAgentStream(): AgentController {
           const { streamMockRun } = await import('../../../mocks/mock-sse')
           await streamMockRun(run, handleEvent, abortController.signal)
         } else {
+          let disconnectMessage: string | null = null
           await connectAgentStream(
             run.id,
             handleEvent,
             abortController.signal,
             (message) => {
+              disconnectMessage = message
               toast.error(message)
             },
             () => {
@@ -476,6 +478,7 @@ export function useAgentStream(): AgentController {
             },
           )
           if (!abortController.signal.aborted) {
+            if (disconnectMessage) return
             setRunning(false)
             setAwaitingApproval(false)
             setExecuting(false)
@@ -484,8 +487,15 @@ export function useAgentStream(): AgentController {
           }
         }
       } catch (error) {
-        if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          toast.error(error instanceof Error ? error.message : 'Run agen gagal dijalankan.')
+        const aborted = error instanceof DOMException && error.name === 'AbortError'
+        if (!aborted) {
+          const known =
+            error instanceof Error &&
+            (error.message === 'stream_unreachable' ||
+              error.message === 'stream_closed' ||
+              error.message === 'stream_rejected' ||
+              error.message === 'unauthorized')
+          if (!known) toast.error(error instanceof Error ? error.message : 'Run agen gagal dijalankan.')
         }
         setRunning(false)
         setAwaitingApproval(false)

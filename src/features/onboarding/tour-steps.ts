@@ -4,23 +4,16 @@ import { canSee } from '../../lib/permission'
 import type { TourId } from '../../stores/tour-store'
 
 export type TourStep = {
-  /** Selector CSS elemen yang disorot. Kosong = popover di tengah layar (tanpa sorotan). */
   element?: string
   title: string
   description: string
   side?: Side
   align?: 'start' | 'center' | 'end'
-  /** Rute yang harus dibuka sebelum langkah ini ditampilkan. */
   route?: string
-  /** Aksi yang dijalankan otomatis saat langkah ini tampil. */
   action?: 'simulate'
 }
 
-/**
- * Tur disusun per peran supaya user baru tidak diarahkan ke tombol/menu yang
- * memang tidak bisa mereka pakai. Halaman yang di-guard hanya muncul jika
- * `canSee(role, page)` true, jadi tur ini tetap sinkron dengan permission.
- */
+
 export function buildTourSteps(role: Role | undefined, tour: TourId = 'welcome'): TourStep[] {
   if (tour === 'simulate') return buildSimulateTourSteps(role)
   const steps: TourStep[] = [
@@ -195,7 +188,6 @@ export function buildTourSteps(role: Role | undefined, tour: TourId = 'welcome')
   return steps
 }
 
-/** Tur fokus untuk tombol "Simulasi lonjakan demand". */
 function buildSimulateTourSteps(role: Role | undefined): TourStep[] {
   const canRun = canSee(role, 'home') && role === 'ops_manager'
   const steps: TourStep[] = [

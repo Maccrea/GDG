@@ -83,7 +83,6 @@ export function AppShell() {
     if (!agentStatuses[name]) agentStatuses[name] = agent.running ? 'Menganalisis' : 'Standby'
   }
 
-  // Tur simulasi memicu simulasi sendiri di tengah langkahnya (auto-klik).
   useEffect(() => {
     if (activeTour !== 'simulate') return
     const handler = () => {
@@ -140,7 +139,6 @@ export function AppShell() {
               })
               return
             }
-            // Pengalaman pertama: jalankan tur simulasi (yang juga memicu simulasinya).
             const userKey = tourKeyFor(user)
             const alreadySeen = userKey ? Boolean(useTourStore.getState().seen[seenKeyFor('simulate', userKey)]) : true
             if (!alreadySeen) {

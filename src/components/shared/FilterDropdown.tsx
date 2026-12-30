@@ -15,6 +15,7 @@ type FilterDropdownProps = {
   placeholder?: string
   icon?: ReactNode
   variant?: 'compact' | 'topbar' | 'brief'
+  menuFullWidth?: boolean
 }
 
 export function FilterDropdown({
@@ -25,9 +26,28 @@ export function FilterDropdown({
   placeholder,
   icon,
   variant = 'compact',
+  menuFullWidth = false,
 }: FilterDropdownProps) {
   const [open, setOpen] = useState(false)
+  const [align, setAlign] = useState<'left' | 'right'>('right')
   const wrapRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLUListElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const wrap = wrapRef.current
+    const menu = menuRef.current
+    if (!wrap || !menu) return
+    const wrapRect = wrap.getBoundingClientRect()
+    const menuWidth = menu.offsetWidth
+    const vw = window.innerWidth
+    const fitsRight = wrapRect.right >= menuWidth
+    const fitsLeft = wrapRect.left + menuWidth <= vw
+    let next: 'left' | 'right' = align
+    if (align === 'right' && !fitsRight && fitsLeft) next = 'left'
+    else if (align === 'left' && !fitsLeft && fitsRight) next = 'right'
+    if (next !== align) setAlign(next)
+  }, [open, align])
 
   useEffect(() => {
     if (!open) return
@@ -50,7 +70,12 @@ export function FilterDropdown({
   const selectedOption = options.find((option) => option.value === value)
 
   return (
-    <div className={`filter-dropdown filter-dropdown--${variant}`} ref={wrapRef}>
+    <div
+      className={`filter-dropdown filter-dropdown--${variant}`}
+      ref={wrapRef}
+      data-menu-align={align}
+      data-menu-full={menuFullWidth ? 'true' : undefined}
+    >
       <button
         type="button"
         className={`filter-dropdown-trigger${open ? ' is-open' : ''}`}
@@ -65,7 +90,7 @@ export function FilterDropdown({
       </button>
 
       {open && (
-        <ul className="filter-dropdown-menu" role="listbox" aria-label={ariaLabel}>
+        <ul className="filter-dropdown-menu" role="listbox" aria-label={ariaLabel} ref={menuRef}>
           {options.map((option) => {
             const active = value === option.value
             return (

@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { FilterDropdown } from '../../components/shared/FilterDropdown'
 import { EmptyState } from '../../components/shared/EmptyState'
+import { SegmentedTabs, type SegmentedTabItem } from '../../components/shared/SegmentedTabs'
 import { useUiStore } from '../../stores/ui-store'
 import type { InventoryItem } from '../../types/models'
 import { getAllInventory } from './api'
@@ -83,7 +84,6 @@ export function InventoryPage() {
     [allItems],
   )
 
-  // Kategori retail (umum retail): Makanan, Minuman, Bahan Pokok, Perawatan Rumah, dll.
   const categories = useMemo(
     () => Array.from(new Set(allItems.map((item) => item.category).filter(Boolean) as string[])).sort((a, b) =>
       a.localeCompare(b, 'id'),
@@ -141,7 +141,6 @@ export function InventoryPage() {
           </p>
         </div>
 
-        {/* Bar proporsi status */}
         {!query.isLoading && !query.isError && totalCount > 0 && (
           <div className="inv-meter" role="group" aria-label="Proporsi status stok">
             {STATUS_ORDER.map((key) => {
@@ -164,56 +163,47 @@ export function InventoryPage() {
           </div>
         )}
 
-        {/* Filter pill status + dropdown cabang */}
-        <div className="inv-filters" role="tablist" aria-label="Filter status stok" data-tour="inv-filters">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={statusFilter === 'all'}
-            className={`inv-filter-pill${statusFilter === 'all' ? ' is-active' : ''}`}
-            onClick={() => setStatusFilter('all')}
-          >
-            Semua <span>{totalCount}</span>
-          </button>
-
-          {STATUS_ORDER.map((key) => {
-            const meta = STATUS_META[key]
-            const active = statusFilter === key
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={`inv-filter-pill${active ? ' is-active' : ''}`}
-                onClick={() => setStatusFilter(key)}
-              >
-                {meta.label} <span>{counts[key]}</span>
-              </button>
-            )
-          })}
-
-          <FilterDropdown
-            value={branchFilter}
-            options={[
-              { value: 'Semua cabang', label: 'Semua cabang' },
-              ...branches.map((branchName) => ({ value: branchName, label: branchName })),
-            ]}
-            onChange={setBranchFilter}
-            ariaLabel="Filter cabang"
+        <div className="inv-filters" data-tour="inv-filters">
+          <SegmentedTabs
+            ariaLabel="Filter status stok"
+            idPrefix="inv-status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            items={[
+              { key: 'all', label: 'Semua', count: totalCount },
+              ...STATUS_ORDER.map((key) => ({
+                key,
+                label: STATUS_META[key].label,
+                count: counts[key],
+              })),
+            ] satisfies SegmentedTabItem<FilterStatus>[]}
           />
 
-          {categories.length > 0 && (
+          <div className="inv-filter-selects">
             <FilterDropdown
-              value={categoryFilter}
+              value={branchFilter}
               options={[
-                { value: 'all', label: 'Semua kategori' },
-                ...categories.map((category) => ({ value: category, label: category })),
+                { value: 'Semua cabang', label: 'Semua cabang' },
+                ...branches.map((branchName) => ({ value: branchName, label: branchName })),
               ]}
-              onChange={setCategoryFilter}
-              ariaLabel="Filter kategori produk"
+              onChange={setBranchFilter}
+              ariaLabel="Filter cabang"
+              menuFullWidth
             />
-          )}
+
+            {categories.length > 0 && (
+              <FilterDropdown
+                value={categoryFilter}
+                options={[
+                  { value: 'all', label: 'Semua kategori' },
+                  ...categories.map((category) => ({ value: category, label: category })),
+                ]}
+                onChange={setCategoryFilter}
+                ariaLabel="Filter kategori produk"
+                menuFullWidth
+              />
+            )}
+          </div>
         </div>
 
         {query.isLoading && <InventoryTableSkeleton rows={6} />}
@@ -234,7 +224,7 @@ export function InventoryPage() {
         )}
 
         {!query.isLoading && !query.isError && rows.length > 0 && (
-          <div className="inv-table-scroll" data-tour="inv-table">
+          <div className="inv-table-scroll inv-table-wrap" data-tour="inv-table">
             <table className="inv-table">
               <thead>
                 <tr>
@@ -268,8 +258,10 @@ export function InventoryPage() {
                         <span className="inv-product-name">{item.product}</span>
                         {item.category && <span className="inv-category-tag">{item.category}</span>}
                       </td>
-                      <td className="inv-branch">{item.branch}</td>
-                      <td className="col-level">
+                      <td className="inv-branch" data-label="Cabang">
+                        {item.branch}
+                      </td>
+                      <td className="col-level" data-label="Level stok">
                         <div className="inv-level">
                           <div
                             className="inv-level-track"
@@ -290,10 +282,10 @@ export function InventoryPage() {
                           <span className="inv-qty">{item.onHand}</span>
                         </div>
                       </td>
-                      <td className="inv-days">
+                      <td className="inv-days" data-label="Cukup untuk">
                         {daysLeft !== null ? `${daysLeft} hari` : '—'}
                       </td>
-                      <td className="col-status">
+                      <td className="col-status" data-label="Status">
                         <span className={`inv-pill ${meta.className}`}>{meta.label}</span>
                       </td>
                     </tr>

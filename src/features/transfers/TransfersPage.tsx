@@ -4,6 +4,7 @@ import { Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { FilterDropdown } from '../../components/shared/FilterDropdown'
+import { SegmentedTabs } from '../../components/shared/SegmentedTabs'
 import { formatWibDate } from '../../lib/format'
 import { canDo } from '../../lib/permission'
 import { alertRoleRequired } from '../../lib/role-alert'
@@ -269,40 +270,34 @@ export function TransfersPage() {
           </div>
         )}
 
-        <div className="trf-filters" role="tablist" aria-label="Filter status transfer">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={statusFilter === 'all'}
-            className={`trf-filter-pill${statusFilter === 'all' ? ' is-active' : ''}`}
-            onClick={() => setStatusFilter('all')}
-          >
-            Semua <span>{branchAndSearchRows.length}</span>
-          </button>
-
-          {availableStatuses.map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={statusFilter === key}
-              className={`trf-filter-pill${statusFilter === key ? ' is-active' : ''}`}
-              onClick={() => toggleStatus(key)}
-            >
-              {TRANSFER_STATUS_META[key].label} <span>{statusCounts[key]}</span>
-            </button>
-          ))}
+        <div className="trf-filters">
+          <SegmentedTabs
+            ariaLabel="Filter status transfer"
+            value={statusFilter}
+            onChange={(key) => (key === 'all' ? setStatusFilter('all') : toggleStatus(key))}
+            items={[
+              { key: 'all' as const, label: 'Semua', count: branchAndSearchRows.length },
+              ...availableStatuses.map((key) => ({
+                key,
+                label: TRANSFER_STATUS_META[key].label,
+                count: statusCounts[key],
+              })),
+            ]}
+          />
 
           {!isStoreStaff && (
-            <FilterDropdown
-              value={branchFilter}
-              options={[
-                { value: 'Semua cabang', label: 'Semua cabang' },
-                ...branches.map((branchName) => ({ value: branchName, label: branchName })),
-              ]}
-              onChange={setBranchFilter}
-              ariaLabel="Filter cabang"
-            />
+            <div className="trf-filter-selects">
+              <FilterDropdown
+                value={branchFilter}
+                options={[
+                  { value: 'Semua cabang', label: 'Semua cabang' },
+                  ...branches.map((branchName) => ({ value: branchName, label: branchName })),
+                ]}
+                onChange={setBranchFilter}
+                ariaLabel="Filter cabang"
+                menuFullWidth
+              />
+            </div>
           )}
         </div>
 
@@ -328,7 +323,7 @@ export function TransfersPage() {
         )}
 
         {!loadingTransfers && !errorTransfers && rows.length > 0 && (
-          <div className="trf-table-scroll">
+          <div className="trf-table-scroll trf-table-wrap">
             <table className="trf-table">
               <thead>
                 <tr>
@@ -384,13 +379,13 @@ export function TransfersPage() {
                         <b>{summary.title}</b>
                         <small>{summary.meta}</small>
                       </td>
-                      <td className="trf-cell-muted">
+                      <td className="trf-cell-muted" data-label={hasAnyEta ? 'Estimasi' : 'Dibuat'}>
                         {displayDate ? formatWibDate(displayDate) : '—'}
                         {hasAnyEta && !transfer.expectedAt && transfer.createdAt && (
                           <small className="trf-date-sub">Dibuat</small>
                         )}
                       </td>
-                      <td className="col-status">
+                      <td className="col-status" data-label="Status">
                         <span className={`trf-pill tone-${meta.tone}`}>{meta.label}</span>
                       </td>
                       <td className="col-action">

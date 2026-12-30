@@ -1,6 +1,4 @@
-/* Popover tur: mengikuti token visual JagaRak (light/dark). */
 .driver-popover.jr-tour-popover {
-  /* Popover tur simulasi memakai aksen oranye (senada tombol Simulasi lonjakan). */
 
   --tour-surface: #ffffff;
   --tour-ink: #0f172a;
@@ -124,7 +122,6 @@
   --tour-accent-ink: #1b1b1b;
 }
 
-/* Sorotan elemen: cincin biru lembut agar jelas ini "container" panduan. */
 .driver-active .driver-active-element {
   border-radius: 12px;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Compass, Lock, MapPin, Menu, Moon, Search, Sun, X, Zap } from 'lucide-react'
+import { Compass, Lock, MapPin, Menu, Moon, Search, Sun, X } from 'lucide-react'
 import type { Branch } from '../../types/models'
 import type { Role } from '../../types/roles'
 import { useAuthStore } from '../../stores/auth-store'
@@ -9,18 +9,22 @@ import { NotificationBell } from './NotificationBell'
 import { useTourStore } from '../../stores/tour-store'
 import './topbar.css'
 
-function getTimeSlot(): 'pagi' | 'siang' | 'sore' | 'malam' {
+type TimeSlot = 'pagi' | 'siang' | 'sore' | 'malam'
+
+function getTimeSlot(): TimeSlot {
   const h = Number(
-    new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(
-      new Date(),
-    ),
+    new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      hour12: false,
+      timeZone: 'Asia/Jakarta',
+    }).format(new Date()),
   )
   return h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam'
 }
 
-function getGreeting(userName: string) {
-  const firstName = userName.split(' ')[0]
-  const greeting = `Selamat ${getTimeSlot()}`
+function getGreeting(slot: TimeSlot, userName: string) {
+  const firstName = userName.trim().split(/\s+/)[0]
+  const greeting = `Selamat ${slot}`
   return firstName ? `${greeting}, ${firstName}` : greeting
 }
 
@@ -35,8 +39,6 @@ export function Topbar({
   onSearchChange,
   onMenuOpen,
   onNotify,
-  onSimulate,
-  simulateDisabled = false,
   showBranchSelect = false,
   userName,
   role,
@@ -58,14 +60,18 @@ export function Topbar({
   role?: Role
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [greeting] = useState(() => getGreeting(userName ?? ''))
+  const [timeSlot] = useState<TimeSlot>(getTimeSlot)
+  const greeting = getGreeting(timeSlot, userName ?? '')
   const startTour = useTourStore((s) => s.start)
 
   function replayTour() {
     startTour()
   }
 
-  const user = useAuthStore((s) => s.user) as { branchId?: string | null; branch_id?: string | null } | null
+  const user = useAuthStore((s) => s.user) as {
+    branchId?: string | null
+    branch_id?: string | null
+  } | null
   const userBranchId = user?.branchId ?? user?.branch_id
   const userBranchName = branches.find((b) => b.id === userBranchId)?.name ?? 'Cabang saya'
 
@@ -84,14 +90,6 @@ export function Topbar({
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
-
-  function handleSimulateClick() {
-    if (onSimulate) {
-      onSimulate()
-    } else {
-      onNotify('Simulasi agen tidak tersedia.')
-    }
-  }
 
   return (
     <header className="topbar">
@@ -148,7 +146,7 @@ export function Topbar({
         {role === 'store_staff' ? (
           <span className="topbar-branch-locked" title="Akun ini hanya untuk satu cabang">
             <MapPin size={14} aria-hidden="true" />
-            {userBranchName}
+            <span className="topbar-branch-label">{userBranchName}</span>
             <Lock size={12} aria-hidden="true" />
           </span>
         ) : (
@@ -166,28 +164,6 @@ export function Topbar({
             />
           )
         )}
-
-        {onSimulate ? (
-          <button
-            type="button"
-            className="simulate-topbar"
-            data-tour="topbar-simulate"
-            disabled={simulateDisabled}
-            data-role-locked={role !== 'ops_manager' ? 'true' : undefined}
-            aria-label="Simulasi lonjakan demand"
-            title={
-              role !== 'ops_manager'
-                ? 'Hanya Manajer Operasional yang dapat menjalankan simulasi'
-                : simulateDisabled
-                  ? 'Analisis masih berjalan'
-                  : undefined
-            }
-            onClick={handleSimulateClick}
-          >
-            <Zap size={15} strokeWidth={2} aria-hidden="true" />
-            <span>Simulasi lonjakan</span>
-          </button>
-        ) : null}
 
         <button
           type="button"

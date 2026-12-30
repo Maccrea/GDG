@@ -152,7 +152,10 @@ export function Sidebar({
     <aside className={`sidebar ${open ? 'sidebar-open' : ''}`}>
       <div className="brand">
         <div className="brand-mark">
-          <Box size={19} strokeWidth={2} />
+          <img
+            src="/logo.png"
+            alt="JagaRak"
+          />
         </div>
         <strong>JagaRak</strong>
         <button type="button" className="mobile-close" onClick={onClose} aria-label="Tutup menu">

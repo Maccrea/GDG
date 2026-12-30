@@ -2,6 +2,7 @@
   import { useQuery } from '@tanstack/react-query'
   import { Search } from 'lucide-react'
   import { EmptyState } from '../../components/shared/EmptyState'
+  import { SegmentedTabs } from '../../components/shared/SegmentedTabs'
   import { TableSkeleton } from '../../components/shared/TableSkeleton'
   import { formatRupiah } from '../../lib/format'
   import { useUiStore } from '../../stores/ui-store'
@@ -97,35 +98,17 @@
               <p>Referensi cabang, produk, dan supplier yang digunakan JagaRak.</p>
             </div>
 
-            <div className="md-tabs" role="tablist" aria-label="Kategori master data">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'products'}
-                className={`md-tab${tab === 'products' ? ' is-active' : ''}`}
-                onClick={() => handleTabChange('products')}
-              >
-                Produk <span>{products.length}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'branches'}
-                className={`md-tab${tab === 'branches' ? ' is-active' : ''}`}
-                onClick={() => handleTabChange('branches')}
-              >
-                Cabang <span>{branches.length}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'suppliers'}
-                className={`md-tab${tab === 'suppliers' ? ' is-active' : ''}`}
-                onClick={() => handleTabChange('suppliers')}
-              >
-                Supplier <span>{suppliers.length}</span>
-              </button>
-            </div>
+            <SegmentedTabs
+              className="segmented-tabs--track md-tabs"
+              ariaLabel="Kategori master data"
+              value={tab}
+              onChange={handleTabChange}
+              items={[
+                { key: 'products' as const, label: 'Produk', count: products.length },
+                { key: 'branches' as const, label: 'Cabang', count: branches.length },
+                { key: 'suppliers' as const, label: 'Supplier', count: suppliers.length },
+              ]}
+            />
           </div>
 
           {tab === 'products' &&
@@ -153,29 +136,21 @@
 
           <div className="md-toolbar">
             {tab === 'products' && categories.length > 0 ? (
-              <div className="md-filter-group" role="tablist" aria-label="Filter kategori produk">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={categoryFilter === 'all'}
-                  className={`md-filter-pill${categoryFilter === 'all' ? ' is-active' : ''}`}
-                  onClick={() => setCategoryFilter('all')}
-                >
-                  Semua <span>{products.length}</span>
-                </button>
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    role="tab"
-                    aria-selected={categoryFilter === cat}
-                    className={`md-filter-pill${categoryFilter === cat ? ' is-active' : ''}`}
-                    onClick={() => setCategoryFilter((prev) => (prev === cat ? 'all' : cat))}
-                  >
-                    {cat} <span>{categoryCounts[cat] ?? 0}</span>
-                  </button>
-                ))}
-              </div>
+              <SegmentedTabs
+                ariaLabel="Filter kategori produk"
+                value={categoryFilter}
+                onChange={(cat) =>
+                  setCategoryFilter((prev) => (prev === cat ? 'all' : cat))
+                }
+                items={[
+                  { key: 'all', label: 'Semua', count: products.length },
+                  ...categories.map((cat) => ({
+                    key: cat,
+                    label: cat,
+                    count: categoryCounts[cat] ?? 0,
+                  })),
+                ]}
+              />
             ) : (
               <span className="md-toolbar-hint">
                 {tab === 'branches'
@@ -208,7 +183,7 @@
               title="produk"
               empty={filteredProducts.length === 0}
             >
-              <table className="md-table">
+              <table className="md-table md-table--products">
                 <thead>
                   <tr>
                     <th>SKU</th>
@@ -222,10 +197,12 @@
                     <tr key={item.sku}>
                       <td className="md-code">{item.sku}</td>
                       <td className="md-main">{item.name}</td>
-                      <td>
+                      <td data-label="Kategori">
                         <span className={`md-cat-pill pal-${idx % 5}`}>{item.category || '—'}</span>
                       </td>
-                      <td className="col-right md-muted">{item.unit}</td>
+                      <td className="col-right md-muted" data-label="Unit">
+                        {item.unit}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -240,7 +217,7 @@
               title="cabang"
               empty={filteredBranches.length === 0}
             >
-              <table className="md-table">
+              <table className="md-table md-table--branches">
                 <thead>
                   <tr>
                     <th>Kode</th>
@@ -253,7 +230,9 @@
                     <tr key={item.id}>
                       <td className="md-code">{item.code ?? '—'}</td>
                       <td className="md-main">{item.name}</td>
-                      <td className="md-muted">{item.city || '—'}</td>                  
+                      <td className="md-muted" data-label="Kota">
+                        {item.city || '—'}
+                      </td>                  
                     </tr>
                   ))}
                 </tbody>
@@ -268,7 +247,7 @@
               title="supplier"
               empty={filteredSuppliers.length === 0}
             >
-              <table className="md-table">
+              <table className="md-table md-table--suppliers">
                 <thead>
                   <tr>
                     <th>Kode</th>
@@ -286,7 +265,7 @@
                       <tr key={item.id}>
                         <td className="md-code">{item.code ?? '—'}</td>
                         <td className="md-main">{item.name}</td>
-                        <td className="col-rel">
+                        <td className="col-rel" data-label="Reliabilitas">
                           <div className="md-rel-wrap">
                             <div className="md-rel-track">
                               <span className={`md-rel-fill tone-${tone}`} style={{ width: `${pct}%` }} />
@@ -294,10 +273,10 @@
                             <span className={`md-rel-label tone-${tone}`}>{pct}%</span>
                           </div>
                         </td>
-                        <td className="col-right md-muted">
+                        <td className="col-right md-muted" data-label="Lead time">
                           {item.leadTimeDays > 0 ? `${item.leadTimeDays} hari` : '—'}
                         </td>
-                        <td className="col-right md-num">
+                        <td className="col-right md-num" data-label="Minimum order">
                           {item.minimumOrder && item.minimumOrder > 0 ? formatRupiah(item.minimumOrder) : '—'}
                         </td>
                       </tr>
@@ -352,5 +331,5 @@
       )
     }
 
-    return <div className="md-table-scroll">{children}</div>
+    return <div className="md-table-scroll md-table-wrap">{children}</div>
   }

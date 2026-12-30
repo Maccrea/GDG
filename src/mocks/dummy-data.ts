@@ -31,7 +31,6 @@ function isoNow(offsetMinutes = 0): string {
   return toWib(now)
 }
 
-/** Spesifikasi global: disajikan ISO 8601 dengan offset lokal +07:00. */
 function toWib(date: Date): string {
   const wib = new Date(date.getTime() + 7 * 60 * 60 * 1000)
   return `${wib.toISOString().slice(0, 19)}+07:00`
@@ -136,7 +135,6 @@ function buildInventoryRows(): Rec[] {
   })
 }
 
-/** ============ State dinamis ============ */
 export type MockStateShape = {
   inventory: Rec[]
   movements: Rec[]

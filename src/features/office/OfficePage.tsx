@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
 import { chatWithAgent, type AgentId } from '../../services/jagarak/agent.service'
+import { SegmentedTabs } from '../../components/shared/SegmentedTabs'
 import { AgentCharacter } from './components/AgentCharacter'
 import { AnalysisCard } from './components/AnalysisCard'
 import { OfficeDecor, WallClock, WallPoster } from './components/OfficeDecor'
@@ -316,20 +317,13 @@ export function OfficePage({
             </div>
           </div>
 
-          <div className="office-tabs" role="tablist" aria-label="Panel agen">
-            {TABS.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === key}
-                className={`office-tab${activeTab === key ? ' on' : ''}`}
-                onClick={() => updateSelection(selectedAgent, key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <SegmentedTabs
+            className="office-tabs"
+            ariaLabel="Panel agen"
+            value={activeTab}
+            onChange={(key) => updateSelection(selectedAgent, key)}
+            items={TABS.map(([key, label]) => ({ key, label }))}
+          />
 
           <div className="office-chat-body" ref={scrollRef}>
             {activeTab === 'ana' && (

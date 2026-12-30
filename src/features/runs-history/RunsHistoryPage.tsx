@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { ChevronRight } from 'lucide-react'
 import { EmptyState } from '../../components/shared/EmptyState'
+import { SegmentedTabs } from '../../components/shared/SegmentedTabs'
 import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { formatWibDate } from '../../lib/format'
 import { useUiStore } from '../../stores/ui-store'
@@ -77,25 +78,18 @@ export function RunsHistoryPage() {
             <p>Tinjau kembali analisis dan langkah eksekusi agen sebelumnya.</p>
           </div>
 
-          <div className="his-switch" role="tablist" aria-label="Tampilan riwayat">
-            <button
-              type="button"
-              role="tab"
-              aria-selected="false"
-              className="his-switch-btn"
-              onClick={() => navigate('/audit-logs')}
-            >
-              Audit log
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected="true"
-              className="his-switch-btn is-active"
-            >
-              Riwayat run
-            </button>
-          </div>
+          <SegmentedTabs
+            className="segmented-tabs--track his-switch"
+            ariaLabel="Tampilan riwayat"
+            value="runs"
+            onChange={(key) => {
+              if (key === 'audit') navigate('/audit-logs')
+            }}
+            items={[
+              { key: 'audit', label: 'Audit log' },
+              { key: 'runs', label: 'Riwayat run' },
+            ]}
+          />
         </div>
 
         {!query.isLoading && !query.isError && searchedRuns.length > 0 && (
@@ -119,28 +113,20 @@ export function RunsHistoryPage() {
         )}
 
         {!query.isLoading && !query.isError && searchedRuns.length > 0 && (
-          <div className="his-filters" role="tablist" aria-label="Filter status run">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={statusFilter === 'all'}
-              className={`his-filter-pill${statusFilter === 'all' ? ' is-active' : ''}`}
-              onClick={() => setStatusFilter('all')}
-            >
-              Semua <span>{searchedRuns.length}</span>
-            </button>
-            {availableStatuses.map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={statusFilter === key}
-                className={`his-filter-pill${statusFilter === key ? ' is-active' : ''}`}
-                onClick={() => toggleStatus(key)}
-              >
-                {RUN_STATUS_META[key].label} <span>{counts[key]}</span>
-              </button>
-            ))}
+          <div className="his-filters">
+            <SegmentedTabs
+              ariaLabel="Filter status run"
+              value={statusFilter}
+              onChange={(key) => (key === 'all' ? setStatusFilter('all') : toggleStatus(key))}
+              items={[
+                { key: 'all' as const, label: 'Semua', count: searchedRuns.length },
+                ...availableStatuses.map((key) => ({
+                  key,
+                  label: RUN_STATUS_META[key].label,
+                  count: counts[key],
+                })),
+              ]}
+            />
           </div>
         )}
 
@@ -166,7 +152,7 @@ export function RunsHistoryPage() {
         )}
 
         {!query.isLoading && !query.isError && runs.length > 0 && (
-          <div className="his-table-scroll">
+          <div className="his-table-scroll his-table-wrap">
             <table className="his-table">
               <thead>
                 <tr>
@@ -206,9 +192,13 @@ export function RunsHistoryPage() {
                           {flow.telegramStatus ? ` · Telegram ${flow.telegramStatus}` : ''}
                         </small>
                       </td>
-                      <td className="his-cell-muted">{run.trigger}</td>
-                      <td className="his-cell-muted">{formatWibDate(run.startedAt)}</td>
-                      <td className="col-status">
+                      <td className="his-cell-muted" data-label="Trigger">
+                        {run.trigger}
+                      </td>
+                      <td className="his-cell-muted" data-label="Mulai">
+                        {formatWibDate(run.startedAt)}
+                      </td>
+                      <td className="col-status" data-label="Status">
                         <span className={`his-status-pill tone-${meta.tone}`}>{meta.label}</span>
                       </td>
                       <td className="col-action">

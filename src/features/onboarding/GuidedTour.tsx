@@ -45,10 +45,6 @@ function toDriveStep(step: TourStep): DriveStep {
   return { element: step.element, popover }
 }
 
-/**
- * Tur berpemandu sekali-jalan per pengguna. Langkah dengan `route` akan
- * menavigasi dulu, menunggu halaman siap, lalu menyorot elemennya.
- */
 export function GuidedTour() {
   const user = useAuthStore((s) => s.user)
   const seen = useTourStore((s) => s.seen)
@@ -65,19 +61,16 @@ export function GuidedTour() {
   const pathnameRef = useRef(pathname)
   const userKey = tourKeyFor(user)
 
-  // Sinkronkan path terkini di luar render (menghindari update ref saat render).
   useEffect(() => {
     pathnameRef.current = pathname
   }, [pathname])
 
-  // Auto-start untuk pengguna baru; user yang sudah pernah melihat tur tidak diganggu.
   const welcomeSeen = Boolean(userKey && seen[userKey])
   useEffect(() => {
     if (!userKey || welcomeSeen || activeTour) return
     start('welcome')
   }, [userKey, welcomeSeen, activeTour, start])
 
-  // Jalankan tur setiap kali diminta (login pertama, tombol Panduan, atau dari simulasi).
   useEffect(() => {
     if (!activeTour || !userKey) return
     const tour = activeTour
@@ -92,14 +85,12 @@ export function GuidedTour() {
         if (cancelled) return
         if (step.route && pathnameRef.current !== step.route) {
           navigate(step.route)
-          // Beri route waktu merender halaman sebelum mencari elemen.
           await new Promise((resolve) => window.setTimeout(resolve, 150))
           await waitFor('[data-tour-ready]', ROUTE_WAIT_MS, abort.signal)
         }
         if (step.element) {
           const element = await waitFor(step.element, ELEMENT_WAIT_MS, abort.signal)
           if (cancelled) return
-          // Elemen belum ada (mis. data masih dimuat): lewati langkah, jangan blokir tur.
           if (!element) continue
         }
         driveSteps.push(toDriveStep(step))
@@ -110,7 +101,6 @@ export function GuidedTour() {
         return
       }
 
-      // Langkah yang punya `action` dijalankan saat langkah itu mulai tampil (mis. simulasi).
       const actionsByIndex = new Map<number, TourStep['action']>()
       steps.forEach((step, idx) => {
         if (step.action) actionsByIndex.set(idx, step.action)
@@ -140,8 +130,6 @@ export function GuidedTour() {
         closeBtnLabel: 'Tutup tur',
         popoverClass: tour === 'simulate' ? 'jr-tour-popover jr-tour-popover--simulate' : 'jr-tour-popover',
         onDestroyStarted: () => {
-          // Apapun penyebabnya (Selesai, Lewati, Esc, klik overlay),
-          // tur ditandai selesai dan tidak muncul otomatis lagi.
           markSeen(seenKey)
           instanceRef.current?.destroy()
         },
@@ -164,7 +152,6 @@ export function GuidedTour() {
       instanceRef.current?.destroy()
       instanceRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTour, nonce, userKey, activeAutoStart])
 
   return null

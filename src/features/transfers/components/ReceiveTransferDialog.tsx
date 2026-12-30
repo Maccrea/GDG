@@ -12,7 +12,9 @@ import type { StockTransfer } from '../../../types/models'
 import { getTransferTotalUnits } from '../transfers-utils'
 
 function shortRef(id: string) {
-  return /^tr-\d+$/i.test(id) ? id.toUpperCase() : `TR-${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`
+  return /^tr-\d+$/i.test(id)
+    ? id.toUpperCase()
+    : `TR-${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`
 }
 
 export function ReceiveTransferDialog({
@@ -67,10 +69,20 @@ export function ReceiveTransferDialog({
         )}
 
         <DialogFooter className="rcv-actions">
-          <Button variant="outline" className="rcv-btn" onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            className="rcv-btn rcv-cancel"
+            onClick={() => onOpenChange(false)}
+          >
             Batal
           </Button>
-          <Button className="rcv-btn rcv-confirm" disabled={pending || !transfer} onClick={onConfirm}>
+          <Button
+            type="button"
+            className="rcv-btn rcv-confirm"
+            disabled={pending || !transfer}
+            onClick={onConfirm}
+          >
             {pending ? <LoaderCircle size={16} className="rcv-spin" /> : <Check size={16} />}
             {pending ? 'Menyimpan…' : 'Ya, terima'}
           </Button>

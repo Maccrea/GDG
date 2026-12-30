@@ -150,7 +150,7 @@
 .cc-goal-input {
   flex: 1 1 100%;
   min-width: 240px;
-  max-width: 460px;
+  max-width: 500px;
   height: 44px;
   padding: 0 16px;
   border: 1px solid var(--cc-border);
@@ -1217,7 +1217,6 @@
   gap: 6px;
 }
 
-/* Adaptive Skeleton Loading (Light & Dark via --cc-* tokens) */
 @keyframes ccShimmer {
   0% {
     transform: translateX(-100%);
@@ -1331,12 +1330,74 @@
   height: 12px;
 }
 
+@media (max-width: 960px) {
+  .cc-hero {
+    padding: 22px 18px 18px;
+  }
+  .cc-hero-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .cc-hero-copy {
+    flex: 0 0 auto;
+    flex-basis: auto;
+  }
+  .cc-hero-copy h1 {
+    font-size: clamp(24px, 4.4vw, 32px);
+    max-width: 26ch;
+  }
+  .cc-hero-top > .tv-scene {
+    flex: 0 0 auto;
+    flex-basis: auto;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 20px;
+  }
+  .cc-goal-input {
+    min-width: 0;
+    max-width: none;
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 720px) {
   .cc-heatmap-head {
     flex-direction: column;
   }
   .cc-hero-top > .tv-scene {
     display: none;
+  }
+  .cc-hero {
+    padding: 20px 16px 18px;
+  }
+  .cc-hero-top {
+    gap: 0;
+  }
+  .cc-hero-copy h1 {
+    font-size: 24px;
+    max-width: none;
+  }
+  .cc-goal-input {
+    height: 40px;
+  }
+  .cc-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .cc-hero-actions > .cc-btn {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 42px;
+    padding: 0 14px;
+  }
+  .cc-stepper {
+    margin-top: 18px;
+    padding: 12px 2px 10px;
+  }
+  .cc-card {
+    padding: 18px 16px;
   }
   .cc-kpi-row {
     grid-template-columns: 1fr;
@@ -1354,6 +1415,28 @@
     grid-template-columns: 108px repeat(6, minmax(56px, 1fr));
   }
 }
+
+@media (max-width: 640px) {
+  .cc-card-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cc-division-grid {
+    grid-template-columns: 1fr;
+  }
+  .cc-field-task {
+    flex-wrap: wrap;
+  }
+  .cc-closure-grid {
+    grid-template-columns: 1fr;
+  }
+  .cc-activity-title {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+}
+
+
 
 @media (prefers-reduced-motion: reduce) {
   .cc-page *,

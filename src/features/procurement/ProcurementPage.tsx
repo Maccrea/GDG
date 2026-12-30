@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { FilterDropdown } from '../../components/shared/FilterDropdown'
+import { SegmentedTabs } from '../../components/shared/SegmentedTabs'
 import { formatRupiah } from '../../lib/format'
 import { canDo } from '../../lib/permission'
 import { useAuthStore } from '../../stores/auth-store'
@@ -289,26 +290,16 @@ export function ProcurementPage() {
             </p>
           </div>
 
-          <div className="proc-tabs" role="tablist" aria-label="Jenis dokumen pengadaan">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'po'}
-              className={`proc-tab${tab === 'po' ? ' is-active' : ''}`}
-              onClick={() => setTab('po')}
-            >
-              Purchase Order <span>{baseOrders.length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'pr'}
-              className={`proc-tab${tab === 'pr' ? ' is-active' : ''}`}
-              onClick={() => setTab('pr')}
-            >
-              Requisition <span>{baseReqs.length}</span>
-            </button>
-          </div>
+          <SegmentedTabs
+            className="segmented-tabs--track proc-tabs"
+            ariaLabel="Jenis dokumen pengadaan"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { key: 'po', label: 'Purchase Order', count: baseOrders.length },
+              { key: 'pr', label: 'Requisition', count: baseReqs.length },
+            ]}
+          />
         </div>
 
         {tab === 'po' && !ordersQuery.isLoading && !ordersQuery.isError && baseOrders.length > 0 && (
@@ -354,41 +345,33 @@ export function ProcurementPage() {
         <div className="proc-filters">
           {tab === 'po' ? (
             <>
-              <div className="proc-filter-group" role="tablist" aria-label="Filter status PO">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={poFilter === 'all'}
-                  className={`proc-filter-pill${poFilter === 'all' ? ' is-active' : ''}`}
-                  onClick={() => setPoFilter('all')}
-                >
-                  Semua <span>{baseOrders.length}</span>
-                </button>
-
-                {availableStatuses.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={poFilter === key}
-                    className={`proc-filter-pill${poFilter === key ? ' is-active' : ''}`}
-                    onClick={() => togglePoStatus(key)}
-                  >
-                    {PO_STATUS_META[key].label} <span>{statusCounts[key]}</span>
-                  </button>
-                ))}
-
-                <span className="proc-filter-divider" aria-hidden="true" />
-
-                <FilterDropdown
-                  value={supplierFilter}
-                  options={[
-                    { value: 'all', label: 'Semua supplier' },
-                    ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
+              <div className="proc-filter-group">
+                <SegmentedTabs
+                  ariaLabel="Filter status PO"
+                  value={poFilter}
+                  onChange={(key) => (key === 'all' ? setPoFilter('all') : togglePoStatus(key))}
+                  items={[
+                    { key: 'all' as const, label: 'Semua', count: baseOrders.length },
+                    ...availableStatuses.map((key) => ({
+                      key,
+                      label: PO_STATUS_META[key].label,
+                      count: statusCounts[key],
+                    })),
                   ]}
-                  onChange={setSupplierFilter}
-                  ariaLabel="Filter supplier"
                 />
+
+                <div className="proc-filter-selects">
+                  <FilterDropdown
+                    value={supplierFilter}
+                    options={[
+                      { value: 'all', label: 'Semua supplier' },
+                      ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
+                    ]}
+                    onChange={setSupplierFilter}
+                    ariaLabel="Filter supplier"
+                    menuFullWidth
+                  />
+                </div>
               </div>
 
               {!ordersQuery.isLoading && !ordersQuery.isError && (
@@ -399,29 +382,20 @@ export function ProcurementPage() {
             </>
           ) : (
             <>
-              <div className="proc-filter-group" role="tablist" aria-label="Filter status requisition">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activePrStatus === 'all'}
-                  className={`proc-filter-pill${activePrStatus === 'all' ? ' is-active' : ''}`}
-                  onClick={() => setPrStatusFilter('all')}
-                >
-                  Semua <span>{baseReqs.length}</span>
-                </button>
-
-                {prStatusOptions.map((opt) => (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={activePrStatus === opt.key}
-                    className={`proc-filter-pill${activePrStatus === opt.key ? ' is-active' : ''}`}
-                    onClick={() => togglePrStatus(opt.key)}
-                  >
-                    {opt.label} <span>{opt.count}</span>
-                  </button>
-                ))}
+              <div className="proc-filter-group">
+                <SegmentedTabs
+                  ariaLabel="Filter status requisition"
+                  value={activePrStatus}
+                  onChange={(key) => (key === 'all' ? setPrStatusFilter('all') : togglePrStatus(key))}
+                  items={[
+                    { key: 'all' as const, label: 'Semua', count: baseReqs.length },
+                    ...prStatusOptions.map((opt) => ({
+                      key: opt.key,
+                      label: opt.label,
+                      count: opt.count,
+                    })),
+                  ]}
+                />
               </div>
 
               {!reqQuery.isLoading && !reqQuery.isError && filteredReqs.length > 0 && (

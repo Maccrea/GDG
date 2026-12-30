@@ -355,9 +355,58 @@
 }
 
 @media (max-width: 700px) {
-
+  .brief-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .brief-head,
   .brief-card {
     padding: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .brief-head > div:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .brief-actions {
+    width: 100%;
+  }
+  .brief-actions .filter-dropdown {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .brief-actions .filter-dropdown-trigger {
+    width: 100%;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+  .brief-actions .filter-dropdown-trigger > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brief-actions .filter-dropdown-menu {
+    right: auto;
+    left: 0;
+  }
+  .brief-actions .brief-btn {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-height: 40px;
+  }
+  .brief-item {
+    flex-wrap: wrap;
+  }
+  .brief-item-copy {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+  .brief-item-copy b,
+  .brief-item-copy small {
+    overflow-wrap: anywhere;
+  }
+  .brief-evidence {
+    overflow-wrap: anywhere;
   }
 }
