@@ -297,6 +297,53 @@
   padding: 16px 24px 28px;
 }
 
+/* Adaptive Table Skeleton */
+@keyframes procShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.proc-table tbody tr.proc-skel-row {
+  cursor: default;
+  pointer-events: none;
+}
+
+.proc-skel-bar,
+.proc-skel-pill {
+  position: relative;
+  overflow: hidden;
+  display: block;
+  background: var(--proc-soft);
+  border: 1px solid var(--proc-border);
+}
+
+.proc-skel-bar {
+  border-radius: 7px;
+}
+
+.proc-skel-pill {
+  border-radius: 999px;
+}
+
+.proc-skel-bar::after,
+.proc-skel-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--proc-ink) 8%, transparent) 50%,
+    transparent 100%
+  );
+  animation: procShimmer 1.35s cubic-bezier(0.2, 0.9, 0.25, 1) infinite;
+}
+
 .proc-pr-wrap {
   display: grid;
 }
@@ -1575,4 +1622,19 @@ button.proc-role-note.is-role-locked:focus-visible {
   .proc-dialog-fields {
     max-height: 60vh;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proc-skel-bar::after,
+  .proc-skel-pill::after {
+    animation: none !important;
+  }
+}
+
+.proc-head h2 {
+  margin: 0;
+  color: var(--proc-ink);
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }

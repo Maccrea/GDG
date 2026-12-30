@@ -195,6 +195,53 @@
   padding: 16px 24px 28px;
 }
 
+/* Adaptive Table Skeleton */
+@keyframes trfShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.trf-skeleton-table tbody tr.trf-skel-row {
+  cursor: default;
+  pointer-events: none;
+}
+
+.trf-skel-bar,
+.trf-skel-pill {
+  position: relative;
+  overflow: hidden;
+  display: block;
+  background: var(--trf-soft);
+  border: 1px solid var(--trf-border);
+}
+
+.trf-skel-bar {
+  border-radius: 7px;
+}
+
+.trf-skel-pill {
+  border-radius: 999px;
+}
+
+.trf-skel-bar::after,
+.trf-skel-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--trf-ink) 8%, transparent) 50%,
+    transparent 100%
+  );
+  animation: trfShimmer 1.35s cubic-bezier(0.2, 0.9, 0.25, 1) infinite;
+}
+
 .trf-table-scroll {
   overflow-x: auto;
 }
@@ -515,6 +562,13 @@ button.trf-action-hint.is-role-locked:focus-visible {
 .rcv-spin { animation: rcv-spin 0.85s linear infinite; }
 @keyframes rcv-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rcv-spin { animation: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .trf-skel-bar::after,
+  .trf-skel-pill::after {
+    animation: none !important;
+  }
+}
 
 @media (max-width: 640px) {
   .trf-head {

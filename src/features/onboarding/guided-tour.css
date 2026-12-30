@@ -1,0 +1,130 @@
+/* Popover tur: mengikuti token visual JagaRak (light/dark). */
+.driver-popover.jr-tour-popover {
+  /* Popover tur simulasi memakai aksen oranye (senada tombol Simulasi lonjakan). */
+
+  --tour-surface: #ffffff;
+  --tour-ink: #0f172a;
+  --tour-muted: #5b6577;
+  --tour-border: #e2e8f0;
+  --tour-accent: #2563eb;
+  --tour-accent-ink: #ffffff;
+  --tour-ghost-hover: #f1f5f9;
+  --tour-shadow: 0 24px 60px -24px rgba(15, 23, 42, 0.45), 0 2px 6px rgba(15, 23, 42, 0.08);
+
+  max-width: min(380px, calc(100vw - 32px));
+  min-width: 260px;
+  padding: 20px 20px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--tour-border);
+  background: var(--tour-surface);
+  color: var(--tour-ink);
+  box-shadow: var(--tour-shadow);
+  font-family: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+:root[data-theme='dark'] .driver-popover.jr-tour-popover,
+.dark .driver-popover.jr-tour-popover {
+  --tour-surface: #1b1b1b;
+  --tour-ink: #ededed;
+  --tour-muted: #a3a3a3;
+  --tour-border: #2f2f2f;
+  --tour-accent: #3b82f6;
+  --tour-ghost-hover: #262626;
+  --tour-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+}
+
+.driver-popover.jr-tour-popover .driver-popover-arrow {
+  border-color: var(--tour-surface);
+}
+
+.driver-popover.jr-tour-popover .driver-popover-title {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  padding-right: 28px;
+  color: var(--tour-ink);
+}
+
+.driver-popover.jr-tour-popover .driver-popover-description {
+  margin-top: 8px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--tour-muted);
+}
+
+.driver-popover.jr-tour-popover .driver-popover-close-btn {
+  color: var(--tour-muted);
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+  border-radius: 8px;
+}
+
+.driver-popover.jr-tour-popover .driver-popover-close-btn:hover,
+.driver-popover.jr-tour-popover .driver-popover-close-btn:focus-visible {
+  color: var(--tour-ink);
+  background: var(--tour-ghost-hover);
+}
+
+.driver-popover.jr-tour-popover .driver-popover-footer {
+  margin-top: 18px;
+  gap: 10px;
+}
+
+.driver-popover.jr-tour-popover .driver-popover-progress-text {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--tour-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.driver-popover.jr-tour-popover .driver-popover-footer-btn {
+  border-radius: 9px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  border: 1px solid var(--tour-border);
+  background: transparent;
+  color: var(--tour-ink);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.driver-popover.jr-tour-popover .driver-popover-footer-btn:hover,
+.driver-popover.jr-tour-popover .driver-popover-footer-btn:focus-visible {
+  background: var(--tour-ghost-hover);
+}
+
+.driver-popover.jr-tour-popover .driver-popover-next-btn {
+  border-color: transparent;
+  background: var(--tour-accent);
+  color: var(--tour-accent-ink);
+}
+
+.driver-popover.jr-tour-popover .driver-popover-next-btn:hover,
+.driver-popover.jr-tour-popover .driver-popover-next-btn:focus-visible {
+  background: var(--tour-accent);
+  filter: brightness(1.08);
+}
+
+.driver-popover.jr-tour-popover .driver-popover-btn-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.driver-popover.jr-tour-popover--simulate {
+  --tour-accent: #e5732b;
+  --tour-accent-ink: #ffffff;
+}
+
+:root[data-theme='dark'] .driver-popover.jr-tour-popover--simulate,
+.dark .driver-popover.jr-tour-popover--simulate {
+  --tour-accent: #f08a3c;
+  --tour-accent-ink: #1b1b1b;
+}
+
+/* Sorotan elemen: cincin biru lembut agar jelas ini "container" panduan. */
+.driver-active .driver-active-element {
+  border-radius: 12px;
+}

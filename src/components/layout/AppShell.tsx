@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTheme } from 'next-themes'
@@ -16,6 +16,8 @@ import { canDo, canSee } from '../../lib/permission'
 import { alertRoleRequired } from '../../lib/role-alert'
 import { EvidenceDrawer } from '../shared/EvidenceDrawer'
 import { useAgentStream } from '../../features/command-center/hooks/useAgentStream'
+import { GuidedTour } from '../../features/onboarding/GuidedTour'
+import { seenKeyFor, tourKeyFor, useTourStore } from '../../stores/tour-store'
 
 const routes: Record<string, string> = {
   Beranda: '/',
@@ -41,6 +43,8 @@ export function AppShell() {
   const setEvidenceOpen = useUiStore((state) => state.setEvidenceOpen)
   const user = useAuthStore((state) => state.user)
   const clearSession = useAuthStore((state) => state.clearSession)
+  const startTour = useTourStore((state) => state.start)
+  const activeTour = useTourStore((state) => state.activeTour)
   const addNotification = useNotificationStore((state) => state.add)
   const { resolvedTheme, setTheme } = useTheme()
   const theme = resolvedTheme === 'dark' ? 'dark' : 'light'
@@ -78,6 +82,18 @@ export function AppShell() {
   for (const name of ['Ino', 'Wiro', 'Prima', 'Tari']) {
     if (!agentStatuses[name]) agentStatuses[name] = agent.running ? 'Menganalisis' : 'Standby'
   }
+
+  // Tur simulasi memicu simulasi sendiri di tengah langkahnya (auto-klik).
+  useEffect(() => {
+    if (activeTour !== 'simulate') return
+    const handler = () => {
+      if (!canDo(user?.role, 'run:start')) return
+      navigate('/ai-office')
+      void agent.simulateSpike()
+    }
+    window.addEventListener('jagarak:simulate', handler)
+    return () => window.removeEventListener('jagarak:simulate', handler)
+  }, [activeTour, agent, navigate, user?.role])
 
   const notify = (message: string) => {
     addNotification('JagaRak', message)
@@ -124,6 +140,13 @@ export function AppShell() {
               })
               return
             }
+            // Pengalaman pertama: jalankan tur simulasi (yang juga memicu simulasinya).
+            const userKey = tourKeyFor(user)
+            const alreadySeen = userKey ? Boolean(useTourStore.getState().seen[seenKeyFor('simulate', userKey)]) : true
+            if (!alreadySeen) {
+              startTour('simulate', true)
+              return
+            }
             navigate('/ai-office')
             void agent.simulateSpike()
           }}
@@ -137,6 +160,7 @@ export function AppShell() {
         <main className="page-content"><Outlet context={agent} /></main>
       </div>
       {evidenceOpen && <EvidenceDrawer onClose={() => setEvidenceOpen(false)} />}
+      <GuidedTour />
     </div>
   )
 }

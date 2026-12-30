@@ -160,14 +160,14 @@ export function Sidebar({
         </button>
       </div>
 
-      <nav className="nav-list" aria-label="Navigasi">
+      <nav className="nav-list" aria-label="Navigasi" data-tour="sidebar-nav">
         {navGroups.map((group) => {
           const items = group.items.filter((item) => canSee(role, item.page))
           if (items.length === 0) return null
           return (
             <div className="nav-group" key={group.title}>
               <p className="nav-caption">{group.title}</p>
-              {items.map(({ label, icon: Icon, badgeType }) => {
+              {items.map(({ label, icon: Icon, page, badgeType }) => {
                 const isActive = label === activePage
                 const badgeValue =
                   badgeType === 'approval'
@@ -183,6 +183,19 @@ export function Sidebar({
                     className={`nav-item ${isActive ? 'nav-active' : ''}`}
                     onClick={() => onNavigate(label)}
                     aria-current={isActive ? 'page' : undefined}
+                    data-tour={
+                      page === 'approvals'
+                        ? 'nav-approvals'
+                        : page === 'procurement'
+                          ? 'nav-procurement'
+                          : page === 'transfers'
+                            ? 'nav-transfers'
+                            : page === 'history'
+                              ? 'nav-history'
+                              : page === 'master'
+                                ? 'nav-master'
+                                : undefined
+                    }
                   >
                     <Icon size={19} strokeWidth={1.8} />
                     <span>{label}</span>

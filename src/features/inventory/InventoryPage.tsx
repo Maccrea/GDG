@@ -2,7 +2,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { FilterDropdown } from '../../components/shared/FilterDropdown'
 import { EmptyState } from '../../components/shared/EmptyState'
-import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { useUiStore } from '../../stores/ui-store'
 import type { InventoryItem } from '../../types/models'
 import { getAllInventory } from './api'
@@ -20,6 +19,49 @@ import {
 import './inventory.css'
 
 type FilterStatus = 'all' | StockStatusKey
+
+function InventoryTableSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="inv-table-scroll inv-skeleton-wrap" aria-busy="true" aria-label="Memuat tabel stok">
+      <table className="inv-table inv-skeleton-table">
+        <thead>
+          <tr>
+            <th>Produk</th>
+            <th>Cabang</th>
+            <th className="col-level">Level stok</th>
+            <th>Cukup untuk</th>
+            <th className="col-status">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: rows }).map((_, idx) => (
+            <tr className="inv-skel-row" key={idx}>
+              <td>
+                <span className="inv-skel-bar" style={{ width: '74%', height: 14 }} />
+                <span className="inv-skel-pill" style={{ width: 78, height: 18, marginTop: 6 }} />
+              </td>
+              <td>
+                <span className="inv-skel-bar" style={{ width: 92, height: 13 }} />
+              </td>
+              <td className="col-level">
+                <div className="inv-level">
+                  <span className="inv-skel-bar" style={{ flex: 1, height: 8, borderRadius: 999 }} />
+                  <span className="inv-skel-bar" style={{ width: 32, height: 13 }} />
+                </div>
+              </td>
+              <td>
+                <span className="inv-skel-bar" style={{ width: 58, height: 13 }} />
+              </td>
+              <td className="col-status">
+                <span className="inv-skel-pill" style={{ width: 72, height: 24 }} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 export function InventoryPage() {
   const storeBranch = useUiStore((state) => state.branch)
@@ -123,7 +165,7 @@ export function InventoryPage() {
         )}
 
         {/* Filter pill status + dropdown cabang */}
-        <div className="inv-filters" role="tablist" aria-label="Filter status stok">
+        <div className="inv-filters" role="tablist" aria-label="Filter status stok" data-tour="inv-filters">
           <button
             type="button"
             role="tab"
@@ -174,7 +216,7 @@ export function InventoryPage() {
           )}
         </div>
 
-        {query.isLoading && <TableSkeleton rows={6} />}
+        {query.isLoading && <InventoryTableSkeleton rows={6} />}
 
         {query.isError && (
           <div className="inv-state">
@@ -192,7 +234,7 @@ export function InventoryPage() {
         )}
 
         {!query.isLoading && !query.isError && rows.length > 0 && (
-          <div className="inv-table-scroll">
+          <div className="inv-table-scroll" data-tour="inv-table">
             <table className="inv-table">
               <thead>
                 <tr>

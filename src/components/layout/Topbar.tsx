@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Lock, MapPin, Menu, Moon, Search, Sun, X, Zap } from 'lucide-react'
+import { Compass, Lock, MapPin, Menu, Moon, Search, Sun, X, Zap } from 'lucide-react'
 import type { Branch } from '../../types/models'
 import type { Role } from '../../types/roles'
 import { useAuthStore } from '../../stores/auth-store'
 import { FilterDropdown } from '../shared/FilterDropdown'
 import { BackendStatus } from './BackendStatus'
 import { NotificationBell } from './NotificationBell'
+import { useTourStore } from '../../stores/tour-store'
 import './topbar.css'
 
 function getTimeSlot(): 'pagi' | 'siang' | 'sore' | 'malam' {
@@ -58,6 +59,11 @@ export function Topbar({
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [greeting] = useState(() => getGreeting(userName ?? ''))
+  const startTour = useTourStore((s) => s.start)
+
+  function replayTour() {
+    startTour()
+  }
 
   const user = useAuthStore((s) => s.user) as { branchId?: string | null; branch_id?: string | null } | null
   const userBranchId = user?.branchId ?? user?.branch_id
@@ -108,7 +114,7 @@ export function Topbar({
       <div className="topbar-actions">
         <BackendStatus />
 
-        <div className="top-search">
+        <div className="top-search" data-tour="topbar-search">
           <Search size={16} strokeWidth={2} aria-hidden="true" />
           <input
             ref={inputRef}
@@ -165,6 +171,7 @@ export function Topbar({
           <button
             type="button"
             className="simulate-topbar"
+            data-tour="topbar-simulate"
             disabled={simulateDisabled}
             data-role-locked={role !== 'ops_manager' ? 'true' : undefined}
             aria-label="Simulasi lonjakan demand"
@@ -181,6 +188,17 @@ export function Topbar({
             <span>Simulasi lonjakan</span>
           </button>
         ) : null}
+
+        <button
+          type="button"
+          className="icon-button tour-help"
+          data-tour="topbar-tour"
+          aria-label="Panduan aplikasi"
+          title="Panduan aplikasi — ulangi tur"
+          onClick={replayTour}
+        >
+          <Compass size={16} strokeWidth={1.9} />
+        </button>
 
         <NotificationBell />
 

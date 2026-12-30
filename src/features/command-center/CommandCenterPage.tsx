@@ -439,7 +439,7 @@ export function CommandCenterPage() {
                         ? `${attentionCount} stok perlu ditindak`
                         : 'Semua stok aman'}
             </h1>
-            <div className="cc-hero-controls">
+            <div className="cc-hero-controls" data-tour="cc-hero-controls">
               {canStartRun && (
                 <input
                   type="text"
@@ -498,6 +498,7 @@ export function CommandCenterPage() {
                     {canStartRun ? (
                       <button
                         type="button"
+                        data-tour="cc-start"
                         className={`cc-btn ${hasProposal ? 'cc-btn-ghost' : 'cc-btn-primary'}`}
                         disabled={waiting}
                         title={waiting ? 'Selesaikan persetujuan dulu' : undefined}
@@ -537,7 +538,7 @@ export function CommandCenterPage() {
         </div>
 
         {runActive && (
-          <ol className="cc-stepper" aria-label="Tahap alur kerja AI">
+          <ol className="cc-stepper" aria-label="Tahap alur kerja AI" data-tour="cc-stepper">
             {STAGES.map((label, idx) => {
               const isDone =
                 idx < currentStage ||
@@ -581,7 +582,7 @@ export function CommandCenterPage() {
       </section>
 
       {(agent.snapshotId || agent.divisions.some((d) => d.status !== 'pending') || agent.brief) && (
-        <section className="cc-card" aria-label="Snapshot dan 4 divisi">
+        <section className="cc-card" aria-label="Snapshot dan 4 divisi" data-tour="cc-divisions">
           <div className="cc-card-head">
             <h2>Kerja 4 divisi</h2>
             {!busy && (agent.brief || agent.snapshotId) && canDecide && (
@@ -649,7 +650,7 @@ export function CommandCenterPage() {
       )}
 
       {agent.fieldTasks.length > 0 && (
-        <section className="cc-card" aria-label="Tugas lapangan">
+        <section className="cc-card" aria-label="Tugas lapangan" data-tour="cc-field-tasks">
           <div className="cc-card-head">
             <h2>Tugas lapangan</h2>
           </div>
@@ -730,55 +731,59 @@ export function CommandCenterPage() {
       )}
 
       <div className="cc-grid">
-        {inventoryQuery.isLoading ? (
-          <>
-            <TableSkeleton rows={4} />
-            <TableSkeleton rows={4} />
-          </>
-        ) : (
-          <>
-            <section className="cc-card cc-heatmap-card">
-              <BranchHeatmap
-                branch={branch}
-                items={inventoryItems}
-                branchOrder={[...BRANCH_LIST, ...branchNames]}
-                branchHealth={summaryQuery.data?.branchHealth ?? []}
-                onViewInventory={handleHeatmapJump}
-              />
-            </section>
+        <section className="cc-card cc-heatmap-card">
+          <BranchHeatmap
+            branch={branch}
+            items={inventoryItems}
+            branchOrder={[...BRANCH_LIST, ...branchNames]}
+            branchHealth={summaryQuery.data?.branchHealth ?? []}
+            loading={inventoryQuery.isLoading}
+            onViewInventory={handleHeatmapJump}
+          />
+        </section>
 
-            <section className="cc-card cc-action-card">
-              <div className="cc-card-head">
-                <h2>Perlu tindakan</h2>
-              </div>
-              {urgentItems.length === 0 ? (
-                <p className="cc-empty-copy">Tidak ada stok kritis yang cocok dengan filter saat ini.</p>
-              ) : (
-                <div className="cc-action-list">
-                  {urgentItems.map((item) => (
-                    <button
-                      type="button"
-                      key={item.key}
-                      className="cc-action-item"
-                      onClick={() => navigate('/inventory')}
-                    >
-                      <span className={`cc-action-letter tone-${item.status}`}>
-                        {item.skuFull.charAt(0).toUpperCase()}
-                      </span>
-                      <span className="cc-action-copy">
-                        <b>{item.skuFull}</b>
-                        <small>
-                          {item.branch} · sisa {item.qty}, cukup {item.daysLeft} hari
-                        </small>
-                      </span>
-                      <span className={`cc-chip tone-${item.status}`}>{STATUS_LABEL[item.status]}</span>
-                    </button>
-                  ))}
+        <section className="cc-card cc-action-card">
+          <div className="cc-card-head">
+            <h2>Perlu tindakan</h2>
+          </div>
+          {inventoryQuery.isLoading ? (
+            <div className="cc-skel-list" aria-busy="true" aria-label="Memuat daftar tindakan">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div className="cc-skel-row-item" key={idx}>
+                  <span className="cc-skel-circle" />
+                  <span className="cc-skel-lines">
+                    <i style={{ width: '62%' }} />
+                    <i style={{ width: '85%' }} />
+                  </span>
                 </div>
-              )}
-            </section>
-          </>
-        )}
+              ))}
+            </div>
+          ) : urgentItems.length === 0 ? (
+            <p className="cc-empty-copy">Tidak ada stok kritis yang cocok dengan filter saat ini.</p>
+          ) : (
+            <div className="cc-action-list">
+              {urgentItems.map((item) => (
+                <button
+                  type="button"
+                  key={item.key}
+                  className="cc-action-item"
+                  onClick={() => navigate('/inventory')}
+                >
+                  <span className={`cc-action-letter tone-${item.status}`}>
+                    {item.skuFull.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="cc-action-copy">
+                    <b>{item.skuFull}</b>
+                    <small>
+                      {item.branch} · sisa {item.qty}, cukup {item.daysLeft} hari
+                    </small>
+                  </span>
+                  <span className={`cc-chip tone-${item.status}`}>{STATUS_LABEL[item.status]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
 
       {activities.length > 0 && (

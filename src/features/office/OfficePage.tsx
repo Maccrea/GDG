@@ -216,7 +216,7 @@ export function OfficePage({
   return (
     <section className="office-page">
       <div className="office-grid">
-        <div className="office-room">
+        <div className="office-room" data-tour="office-room">
           <div className="office-wall">
             <div className="office-window" />
             <WallPoster />
@@ -305,7 +305,7 @@ export function OfficePage({
           </div>
         </div>
 
-        <div className="office-chat-card">
+        <div className="office-chat-card" data-tour="office-chat">
           <div className="office-chat-header">
             <AgentCharacter index={selectedAgent} color={active.color} variant="header" />
             <div>

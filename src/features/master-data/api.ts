@@ -30,12 +30,14 @@ export async function getBranches(filters: ListFilters = {}) {
 }
 
 export async function getProducts(filters: ListFilters & { category?: string } = {}) {
-  const rows = (await masterService.listProducts(filters)).data as ProductOut[]
+  const rows = (await masterService.listProducts(filters)).data as Array<
+    ProductOut & { category_name?: string }
+  >
   return rows.map((product): Product => ({
     id: product.id,
     sku: product.sku,
     name: product.name,
-    category: product.category ?? '',
+    category: product.category_name ?? product.category ?? '',
     unit: product.unit ?? '',
   }))
 }

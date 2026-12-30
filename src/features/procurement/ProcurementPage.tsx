@@ -33,6 +33,61 @@ type OrderWithPrRef = PurchaseOrderWithMeta & {
   pr_id?: string
 }
 
+function ProcurementTableSkeleton({ tab, rows = 5 }: { tab: ActiveTab; rows?: number }) {
+  return (
+    <div className="proc-table-scroll proc-skeleton-wrap" aria-busy="true" aria-label="Memuat data pengadaan">
+      <table className={`proc-table ${tab === 'pr' ? 'proc-table--pr' : 'has-action-btn'}`}>
+        <thead>
+          {tab === 'po' ? (
+            <tr>
+              <th className="col-order">PO & Supplier</th>
+              <th className="col-loc">Tujuan</th>
+              <th className="col-progress">Progres</th>
+              <th className="col-num">Total</th>
+              <th className="col-status">Status</th>
+              <th className="col-action">Aksi</th>
+            </tr>
+          ) : (
+            <tr>
+              <th className="col-pr-ref">Requisition</th>
+              <th className="col-pr-supplier">Supplier</th>
+              <th className="col-pr-date">Tanggal</th>
+              <th className="col-num">Nilai</th>
+              <th className="col-status">Status</th>
+              <th className="col-pr-action">Tindak lanjut</th>
+            </tr>
+          )}
+        </thead>
+        <tbody>
+          {Array.from({ length: rows }).map((_, idx) => (
+            <tr className="proc-skel-row" key={idx}>
+              <td>
+                <span className="proc-skel-bar" style={{ width: '58%', height: 14 }} />
+                <span className="proc-skel-bar" style={{ width: '82%', height: 11, marginTop: 6 }} />
+              </td>
+              <td>
+                <span className="proc-skel-bar" style={{ width: '76%', height: 13 }} />
+              </td>
+              <td>
+                <span className="proc-skel-bar" style={{ width: '88%', height: 8, borderRadius: 999 }} />
+              </td>
+              <td className="col-num">
+                <span className="proc-skel-bar" style={{ width: 76, height: 13, marginLeft: 'auto' }} />
+              </td>
+              <td>
+                <span className="proc-skel-pill" style={{ width: 84, height: 24 }} />
+              </td>
+              <td className="col-action">
+                <span className="proc-skel-pill" style={{ width: 86, height: 30, marginLeft: 'auto' }} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export function ProcurementPage() {
   const queryClient = useQueryClient()
   const search = useUiStore((state) => state.search)
@@ -217,6 +272,8 @@ export function ProcurementPage() {
     setPrStatusFilter((prev) => (prev === key ? 'all' : key))
   }
 
+  const isCurrentTabLoading = tab === 'po' ? ordersQuery.isLoading : reqQuery.isLoading
+
   return (
     <section className="proc-page">
       <div className="proc-card">
@@ -381,10 +438,12 @@ export function ProcurementPage() {
           )}
         </div>
 
-        {tab === 'po' ? (
+        {isCurrentTabLoading ? (
+          <ProcurementTableSkeleton tab={tab} rows={5} />
+        ) : tab === 'po' ? (
           <PoTable
             items={visibleOrders}
-            loading={ordersQuery.isLoading}
+            loading={false}
             error={ordersQuery.error?.message}
             canReceive={canReceivePo}
             onReceive={(order) => void openReceiptDialog(order)}
@@ -392,7 +451,7 @@ export function ProcurementPage() {
         ) : (
           <PrTable
             items={filteredReqs}
-            loading={reqQuery.isLoading}
+            loading={false}
             error={reqQuery.error?.message}
             enrichmentMap={prEnrichmentMap}
             groupSimilar={groupSimilarPr}

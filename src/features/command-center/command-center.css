@@ -715,15 +715,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cc-page *,
-  .cc-page *::before,
-  .cc-page *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
 .cc-hero-copy {
   flex: 1 1 380px;
   min-width: 0;
@@ -772,7 +763,6 @@
 .cc-heatmap-card {
   padding: 22px 24px 20px;
 }
-
 
 .cc-matrix col.cc-col-branch { width: 148px; }
 .cc-matrix col.cc-col-product { width: 132px; }
@@ -1227,6 +1217,120 @@
   gap: 6px;
 }
 
+/* Adaptive Skeleton Loading (Light & Dark via --cc-* tokens) */
+@keyframes ccShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.cc-heatmap-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cc-branch-card.is-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--cc-hover);
+}
+
+.cc-skel-line,
+.cc-skel-tile,
+.cc-skel-pill,
+.cc-skel-circle,
+.cc-skel-lines i {
+  position: relative;
+  overflow: hidden;
+  display: block;
+  border-radius: 8px;
+  background: var(--cc-soft);
+  border: 1px solid var(--cc-border);
+}
+
+.cc-skel-line::after,
+.cc-skel-tile::after,
+.cc-skel-pill::after,
+.cc-skel-circle::after,
+.cc-skel-lines i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--cc-ink) 8%, transparent) 50%,
+    transparent 100%
+  );
+  animation: ccShimmer 1.35s var(--cc-ease) infinite;
+}
+
+.cc-skel-pill {
+  width: 104px;
+  height: 34px;
+  border-radius: 999px;
+}
+
+.cc-skel-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.cc-skel-matrix-row {
+  display: grid;
+  grid-template-columns: 148px repeat(6, minmax(64px, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.cc-skel-tile {
+  height: 44px;
+  border-radius: 10px;
+}
+
+.cc-skel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.cc-skel-row-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--cc-border);
+  border-radius: 15px;
+  background: var(--cc-hover);
+}
+
+.cc-skel-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+
+.cc-skel-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.cc-skel-lines i {
+  height: 12px;
+}
+
 @media (max-width: 720px) {
   .cc-heatmap-head {
     flex-direction: column;
@@ -1245,5 +1349,17 @@
   .cc-matrix thead th:first-child,
   .cc-matrix tbody th {
     padding-left: 10px;
+  }
+  .cc-skel-matrix-row {
+    grid-template-columns: 108px repeat(6, minmax(56px, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-page *,
+  .cc-page *::before,
+  .cc-page *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

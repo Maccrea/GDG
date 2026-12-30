@@ -4,7 +4,6 @@ import { Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { FilterDropdown } from '../../components/shared/FilterDropdown'
-import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { formatWibDate } from '../../lib/format'
 import { canDo } from '../../lib/permission'
 import { alertRoleRequired } from '../../lib/role-alert'
@@ -47,6 +46,47 @@ function matchesBranchFilter(value: string | undefined, selectedBranch: string):
   if (selectedBranch === 'Semua cabang') return true
   if (!value) return false
   return value === selectedBranch || value.startsWith(`${selectedBranch} - `)
+}
+
+function TransfersTableSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="trf-table-scroll trf-skeleton-wrap" aria-busy="true" aria-label="Memuat tabel transfer">
+      <table className="trf-table trf-skeleton-table">
+        <thead>
+          <tr>
+            <th>Referensi</th>
+            <th>Barang</th>
+            <th>Estimasi</th>
+            <th className="col-status">Status</th>
+            <th className="col-action">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: rows }).map((_, idx) => (
+            <tr className="trf-skel-row" key={idx}>
+              <td>
+                <span className="trf-skel-bar" style={{ width: 92, height: 14 }} />
+                <span className="trf-skel-bar" style={{ width: 176, height: 11, marginTop: 6 }} />
+              </td>
+              <td>
+                <span className="trf-skel-bar" style={{ width: '72%', height: 14 }} />
+                <span className="trf-skel-bar" style={{ width: '48%', height: 11, marginTop: 6 }} />
+              </td>
+              <td>
+                <span className="trf-skel-bar" style={{ width: 94, height: 13 }} />
+              </td>
+              <td className="col-status">
+                <span className="trf-skel-pill" style={{ width: 92, height: 24 }} />
+              </td>
+              <td className="col-action">
+                <span className="trf-skel-pill" style={{ width: 124, height: 34, marginLeft: 'auto' }} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
 }
 
 export function TransfersPage() {
@@ -266,11 +306,7 @@ export function TransfersPage() {
           )}
         </div>
 
-        {loadingTransfers && (
-          <div className="trf-state">
-            <TableSkeleton rows={4} />
-          </div>
-        )}
+        {loadingTransfers && <TransfersTableSkeleton rows={4} />}
 
         {errorTransfers && (
           <div className="trf-state">
