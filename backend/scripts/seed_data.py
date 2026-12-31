@@ -49,7 +49,6 @@ SECTOR_DEFS = [
     ("sec-home", "Home & Personal Care"),
 ]
 
-# (id, sector_id, name, stock_method, service_level, lead_time_days, pack_size, moq, po_threshold)
 CATEGORY_DEFS = [
     ("cat-instant", "sec-fmcg", "Makanan Instan", "rop_safety", 95, 3, 40, 80, 5000000),
     ("cat-beverage", "sec-fmcg", "Minuman", "rop_safety", 95, 2, 24, 48, 5000000),
@@ -66,8 +65,6 @@ SUPPLIER_DEFS = [
     ("sup-04", "UD Gula Jaya", Decimal("0.79"), 4),
 ]
 
-# 40 realistic Indonesian FMCG SKUs:
-# (id, sku, name, category_id, unit, cost_price, sell_price, base_daily_demand)
 PRODUCT_DEFS = [
     ("p-001", "SKU-001", "Mie Goreng", "cat-instant", "pcs", 2800, 3500, 9.0),
     ("p-002", "SKU-002", "Kopi Sachet", "cat-beverage", "renceng", 12500, 15000, 14.0),
@@ -112,7 +109,6 @@ PRODUCT_DEFS = [
 ]
 
 
-# 3 demo in_transit transfers destined for Cabang A (loc-wh -> loc-A-shelf)
 BRANCH_A_DEMO_TRANSFERS = [
     ("tr-301", 6, [("p-001", 40)]),
     ("tr-302", 4, [("p-005", 24)]),
@@ -157,7 +153,6 @@ def seed_database(db: Session) -> dict:
     now = now_utc()
     today = now.date()
 
-    # 1. Branches & Locations (1 central warehouse + 4 branches x backroom/shelf)
     branches: list[Branch] = []
     branch_locs: dict[str, dict[str, Location]] = {}
     warehouse = Location(id="loc-wh", branch_id=None, type="warehouse", name="Gudang Pusat")
@@ -174,7 +169,6 @@ def seed_database(db: Session) -> dict:
         branch_locs[b_id] = {"backroom": back, "shelf": shelf}
     db.flush()
 
-    # 2. 5 Demo Users (password: demo1234 for all, bcrypt hashed)
     pw_hash = hash_password("demo1234")
     users: list[User] = []
     for u_id, name, email, role, b_id in USER_DEFS:
@@ -183,7 +177,6 @@ def seed_database(db: Session) -> dict:
         users.append(u)
     db.flush()
 
-    # 3. Sectors & Categories
     for s_id, s_name in SECTOR_DEFS:
         db.add(Sector(id=s_id, name=s_name))
     db.flush()
@@ -205,7 +198,6 @@ def seed_database(db: Session) -> dict:
         cat_map[c_id] = cat
     db.flush()
 
-    # 4. Suppliers
     suppliers: list[Supplier] = []
     for sup_id, sup_name, rel, _lt in SUPPLIER_DEFS:
         sup = Supplier(id=sup_id, name=sup_name, reliability_score=rel)
@@ -213,7 +205,6 @@ def seed_database(db: Session) -> dict:
         suppliers.append(sup)
     db.flush()
 
-    # 5. Products (40 SKUs) & SupplierProducts (3 options per SKU)
     products: list[Product] = []
     prod_base_daily: dict[str, float] = {}
     for idx, (p_id, sku, name, cat_id, unit, cost, sell, base_daily) in enumerate(PRODUCT_DEFS):
@@ -249,7 +240,6 @@ def seed_database(db: Session) -> dict:
             )
     db.flush()
 
-    # 6. 90 days of deterministic sales_daily across 4 branches x 40 SKUs
     sales_rows: list[dict] = []
     recent_28: dict[tuple[str, str], list[tuple[int, bool]]] = {}
     for b_idx, br in enumerate(branches):
@@ -270,7 +260,6 @@ def seed_database(db: Session) -> dict:
         db.execute(insert(SalesDaily), sales_rows[i : i + 1500])
     db.flush()
 
-    # 7. Inventory across warehouse + 4 branches (shelf + backroom)
     inv_rows: list[Inventory] = []
     for p_idx, prod in enumerate(products):
         cat = cat_map[prod.category_id]
@@ -300,15 +289,15 @@ def seed_database(db: Session) -> dict:
             target_max = metrics.target_max
 
             if p_idx == 0 and b_idx == 0:
-                shelf_oh, back_oh = 18, 0   # Mie Goreng Cabang A critical!
+                shelf_oh, back_oh = 18, 0  
             elif p_idx == 4 and b_idx == 0:
-                shelf_oh, back_oh = 0, 0    # Gula 1 kg Cabang A stockout!
+                shelf_oh, back_oh = 0, 0   
             elif p_idx == 1 and b_idx == 3:
-                shelf_oh, back_oh = 0, 48   # Kopi Sachet Cabang D shelf empty, backroom ready!
+                shelf_oh, back_oh = 0, 48   
             elif p_idx == 2 and b_idx == 1:
-                shelf_oh, back_oh = 12, 0   # Susu UHT Cabang B critical!
+                shelf_oh, back_oh = 12, 0  
             elif p_idx == 6 and b_idx == 2:
-                shelf_oh, back_oh = int(target_max * 2.4), 80  # Minyak Goreng Cabang C overstock!
+                shelf_oh, back_oh = int(target_max * 2.4), 80  
             else:
                 mode = (p_idx * 5 + b_idx * 3) % 10
                 if mode == 0:
@@ -351,7 +340,6 @@ def seed_database(db: Session) -> dict:
     db.bulk_save_objects(inv_rows)
     db.flush()
 
-    # 8. Sample PR, POs + PO Events, Transfers + Transfer Items, Movements
     pr1 = PurchaseRequisition(
         id="pr-001",
         status="converted",
@@ -404,7 +392,6 @@ def seed_database(db: Session) -> dict:
     ])
     ensure_branch_a_demo_transfers(db, commit=False)
 
-    # Update on_order on warehouse inventory for open PO items
     for pid, qty in [("p-002", 60), ("p-004", 200), ("p-010", 390)]:
         wh_inv = db.execute(select(Inventory).where(Inventory.product_id == pid, Inventory.location_id == warehouse.id)).scalar_one_or_none()
         if wh_inv:

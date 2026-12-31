@@ -11,7 +11,6 @@ class AuditLog(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     run_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("agent_runs.id"), nullable=True, index=True)
     snapshot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    # user | agent | system | supplier
     actor_type: Mapped[str] = mapped_column(String(24), nullable=False, default="system")
     actor_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     actor_role: Mapped[str] = mapped_column(String(50), nullable=False, default="system")
@@ -46,10 +45,8 @@ class TelegramLog(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     run_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("agent_runs.id"), nullable=True, index=True)
-    # final_report | brief_summary | task_notice
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
-    # sent | failed | skipped
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="skipped")
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)

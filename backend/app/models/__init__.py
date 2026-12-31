@@ -43,7 +43,6 @@ from app.models.procurement import (
 )
 
 __all__ = [
-    # Master Data (8)
     "User",
     "Branch",
     "Location",
@@ -52,13 +51,11 @@ __all__ = [
     "Product",
     "Supplier",
     "SupplierProduct",
-    # Inventory & Stock Count (5)
     "Inventory",
     "StockMovement",
     "SalesDaily",
     "StockCount",
     "StockCountItem",
-    # Procurement & Transfers (8)
     "PurchaseRequisition",
     "PurchaseOrder",
     "PurchaseOrderItem",
@@ -67,7 +64,6 @@ __all__ = [
     "GoodsReceiptItem",
     "Transfer",
     "TransferItem",
-    # Agent AI & Decisions (8)
     "Snapshot",
     "SnapshotInventory",
     "AgentRun",
@@ -76,7 +72,6 @@ __all__ = [
     "BriefItem",
     "PendingAction",
     "FieldTask",
-    # Audit, Notifications & Telegram (4)
     "AuditLog",
     "Notification",
     "TelegramSetting",

@@ -337,7 +337,6 @@ def approve_or_modify_action(
         db.commit()
         raise AppError("APPROVAL_EXPIRED", "Usulan approval sudah kedaluwarsa", status_code=409)
 
-    # Check base permission before modification
     if not can_decide(user.role, pa.action_type, pa.payload_json):
         raise AppError("FORBIDDEN", "Peran tidak berwenang", status_code=403)
 
@@ -353,7 +352,6 @@ def approve_or_modify_action(
                 it["unit_price"] = unit_price
                 recomputed += int(it["qty"]) * unit_price
             effective["total"] = recomputed
-        # Re-check threshold permission AFTER recomputing modified PO total!
         if not can_decide(user.role, pa.action_type, effective):
             raise AppError("FORBIDDEN", "Peran tidak berwenang", status_code=403)
 

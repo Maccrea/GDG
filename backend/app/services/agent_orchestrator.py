@@ -15,7 +15,6 @@ from app.services.task_svc import create_field_task
 from app.tools.registry import execute_tool
 from app.utils import new_uuid, now_utc
 
-# Serialize DB commits when 4 divisions run concurrently (prevents SQLite write locks)
 _DB_WRITE_LOCK = asyncio.Lock()
 
 
@@ -189,7 +188,6 @@ async def run_multi_agent_pipeline(run_id: str, step_delay: float = 0.02) -> Non
             return
         snapshot_id = run.snapshot_id
 
-        # Step 1 complete event
         record_and_emit_event(
             db,
             run_id,
@@ -201,7 +199,6 @@ async def run_multi_agent_pipeline(run_id: str, step_delay: float = 0.02) -> Non
         run.status = RunStatus.planning.value
         db.commit()
 
-        # Step 2: AI Manager plans & identifies top urgent shelf items from snapshot
         snap_res = execute_tool(
             db,
             "get_inventory_snapshot",
@@ -212,11 +209,9 @@ async def run_multi_agent_pipeline(run_id: str, step_delay: float = 0.02) -> Non
             it for it in snap_res["items"]
             if it["location_type"] == "shelf" and it["status"] in ("stockout", "critical", "low")
         ]
-        # Prefer SKU-001 (Mie Goreng) & SKU-002 (Kopi Sachet Cabang D backroom scenario) first
         urgent.sort(key=lambda x: (0 if x["sku"] in ("SKU-001", "SKU-002") else 1, x["on_hand"]))
         selected = urgent[:4]
 
-        # Ensure at least one item has multiple branches if available so conflict detection works cleanly
         if not selected:
             run.status = RunStatus.completed.value
             run.completion_reason = "all_done"
@@ -235,7 +230,6 @@ async def run_multi_agent_pipeline(run_id: str, step_delay: float = 0.02) -> Non
 
     await asyncio.sleep(step_delay)
 
-    # Step 3: Execute 4 division agents in parallel on the SAME snapshot_id
     divisions = ["inventory", "warehouse", "procurement", "store"]
 
     async def _exec_division(div: str) -> tuple[str, list[dict[str, Any]]]:
@@ -274,7 +268,6 @@ async def run_multi_agent_pipeline(run_id: str, step_delay: float = 0.02) -> Non
 
     await asyncio.gather(*[_exec_division(d) for d in divisions])
 
-    # Step 4 & 5: Synthesize reports, detect conflicts, emit brief.ready & approval.required
     with SessionLocal() as db:
         run = db.get(AgentRun, run_id)
         if not run or run.status == RunStatus.cancelled.value:
@@ -309,7 +302,6 @@ async def run_multi_agent_pipeline(run_id: str, step_delay: float = 0.02) -> Non
             back_oh = int(store.get("backroom_on_hand", 0))
             wh_avail = int(wh.get("available", 0))
 
-            # Conflict detection: multiple branches need same SKU or warehouse insufficient
             has_conflict = product_demand_count.get(pid, 0) > 1 or (wh_avail < needed and back_oh == 0)
             conflict_note = None
             if product_demand_count.get(pid, 0) > 1:
@@ -324,7 +316,6 @@ async def run_multi_agent_pipeline(run_id: str, step_delay: float = 0.02) -> Non
                     division="manager", result_summary=conflict_note or "Konflik kebutuhan terdeteksi.",
                 )
 
-            # Hierarchical mitigation: backroom fill_shelf -> warehouse transfer -> supplier PO
             if back_oh > 0:
                 strategy = "fill_shelf"
             elif wh_avail >= needed and wh_loc:
@@ -352,7 +343,6 @@ async def run_multi_agent_pipeline(run_id: str, step_delay: float = 0.02) -> Non
             db.flush()
             created_briefs += 1
 
-            # Step 5: Emit pending_actions (or fill_shelf task)
             if strategy == "fill_shelf":
                 create_field_task(
                     db,

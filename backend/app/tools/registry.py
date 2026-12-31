@@ -15,7 +15,6 @@ from app.services.inventory_svc import apply_stock_change
 from app.utils import new_uuid, now_utc, to_iso_wib
 
 
-# --- Tool locking definitions per Specification v2 Section 5.1 ---
 AGENT_DEFINITIONS: list[dict[str, Any]] = [
     {
         "id": "ino",
@@ -69,7 +68,6 @@ ALLOWED_TOOLS_BY_DIVISION: dict[str, set[str]] = {
 }
 
 
-# --- Pydantic argument schemas ---
 
 class GetInventorySnapshotArgs(BaseModel):
     snapshot_id: str | None = None
@@ -155,7 +153,6 @@ class NotifyUserArgs(BaseModel):
     message: str = Field(..., min_length=1)
 
 
-# --- Tool Implementations (v2 33-table schema + snapshot isolation) ---
 
 def tool_get_inventory_snapshot(db: Session, args: GetInventorySnapshotArgs) -> dict[str, Any]:
     if args.snapshot_id:

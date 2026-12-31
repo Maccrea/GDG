@@ -11,26 +11,10 @@ from app.security import get_current_user
 from app.services.audit import log_audit
 from app.services.inventory_svc import apply_stock_change
 from app.services.task_svc import complete_task_and_check_run
+from app.routers._serializers import serialize_task as _serialize_task
 from app.utils import now_utc, paginate_meta, to_iso_wib
 
 router = APIRouter(tags=["Tasks & Notifications"])
-
-
-def _serialize_task(t: FieldTask) -> dict:
-    return {
-        "id": t.id,
-        "run_id": t.run_id,
-        "action_id": t.action_id,
-        "assignee_role": t.assignee_role,
-        "branch_id": t.branch_id,
-        "type": t.type,
-        "ref_type": t.ref_type,
-        "ref_id": t.ref_id,
-        "status": t.status,
-        "due_at": to_iso_wib(t.due_at),
-        "done_by": t.done_by,
-        "done_at": to_iso_wib(t.done_at),
-    }
 
 
 @router.get("/me/tasks")
@@ -71,7 +55,6 @@ def complete_task(
 
     extra: dict = {}
     if task.type == "fill_shelf" and task.ref_id and task.branch_id:
-        # Execute backroom -> shelf movement when store staff finishes fill_shelf task
         back_loc = db.execute(
             select(Location).where(Location.branch_id == task.branch_id, Location.type == "backroom")
         ).scalar_one_or_none()

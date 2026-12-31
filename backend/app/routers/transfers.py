@@ -11,34 +11,10 @@ from app.security import require_role
 from app.services.audit import log_audit
 from app.services.inventory_svc import apply_stock_change
 from app.services.task_svc import complete_matching_field_task, create_field_task
+from app.routers._serializers import serialize_transfer as _serialize_transfer
 from app.utils import paginate_meta, to_iso_wib
 
 router = APIRouter(prefix="/transfers", tags=["Transfers & Store Ops"])
-
-
-def _serialize_transfer(tr: Transfer, locations: dict[str, Location], products: dict[str, Product]) -> dict:
-    to_loc = locations.get(tr.to_location_id)
-    from_loc = locations.get(tr.from_location_id)
-    return {
-        "id": tr.id,
-        "from_location_id": tr.from_location_id,
-        "from_location_name": from_loc.name if from_loc else "",
-        "to_location_id": tr.to_location_id,
-        "to_location_name": to_loc.name if to_loc else "",
-        "to_branch_id": to_loc.branch_id if to_loc else None,
-        "status": tr.status,
-        "action_id": tr.action_id,
-        "items": [
-            {
-                "product_id": it.product_id,
-                "product_name": products[it.product_id].name if it.product_id in products else "",
-                "qty": it.qty,
-                "qty_received": it.qty_received,
-            }
-            for it in tr.items
-        ],
-        "created_at": to_iso_wib(tr.created_at),
-    }
 
 
 @router.get("")
@@ -95,7 +71,6 @@ def dispatch_transfer(
     tr.status = "in_transit"
     to_loc = db.get(Location, tr.to_location_id)
 
-    # If ship_transfer task belonged to a run, complete it & spawn receive_transfer task for destination store_staff
     ship_task = db.execute(
         select(FieldTask).where(FieldTask.type == "ship_transfer", FieldTask.ref_id == tr.id)
     ).scalars().first()

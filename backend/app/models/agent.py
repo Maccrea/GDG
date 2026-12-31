@@ -31,9 +31,7 @@ class AgentRun(Base):
     snapshot_id: Mapped[str] = mapped_column(String(36), ForeignKey("snapshots.id"), nullable=False, index=True)
     goal: Mapped[str] = mapped_column(Text, nullable=False)
     trigger: Mapped[str] = mapped_column(String(50), nullable=False, default="manual")
-    # queued | planning | running | synthesizing | waiting_approval | executing | completed | failed | cancelled
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued", index=True)
-    # all_done | expired | closed_by_manager
     completion_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
     started_by: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -46,7 +44,6 @@ class AgentStep(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     run_id: Mapped[str] = mapped_column(String(36), ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False, index=True)
-    # manager | inventory | warehouse | procurement | store
     division: Mapped[str] = mapped_column(String(24), nullable=False, default="manager")
     tool: Mapped[str] = mapped_column(String(100), nullable=False)
     args_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
@@ -109,11 +106,9 @@ class FieldTask(Base):
     action_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("pending_actions.id"), nullable=True)
     assignee_role: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     branch_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("branches.id"), nullable=True, index=True)
-    # ship_transfer | receive_transfer | fill_shelf | receive_po
     type: Mapped[str] = mapped_column(String(32), nullable=False)
     ref_type: Mapped[str] = mapped_column(String(50), nullable=False, default="")
     ref_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    # open | done | expired | cancelled
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="open", index=True)
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     done_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)

@@ -80,8 +80,6 @@ def list_audit_logs(
     }
 
 
-# --- Telegram ---
-
 @router.get("/telegram/logs")
 def list_telegram_logs(
     db: Session = Depends(get_db),
@@ -159,7 +157,6 @@ def test_telegram(
     return {"id": log.id, "status": log.status, "error": log.error}
 
 
-# --- Demo Tools ---
 
 @router.post("/dev/simulate")
 def simulate_scenario(
@@ -193,7 +190,6 @@ def simulate_scenario(
         db.commit()
         return {"scenario": scenario, "po_id": po.id, "new_eta": to_iso_wib(po.eta)}
 
-    # short_delivery
     po = db.execute(select(PurchaseOrder).where(PurchaseOrder.status.in_(["shipped", "confirmed", "sent"]))).scalars().first()
     if not po or not po.items:
         raise AppError("NOT_FOUND", "Tidak ada PO aktif untuk simulasi", status_code=404)

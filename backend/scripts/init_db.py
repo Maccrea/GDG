@@ -2,14 +2,13 @@ import argparse
 import os
 import sys
 
-# Ensure backend root is in sys.path when run as `python scripts/init_db.py`
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine.url import make_url
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
-import app.models  # noqa: F401 - register all SQLAlchemy models
+import app.models  
 from scripts.seed_data import seed_database
 
 

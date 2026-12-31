@@ -12,31 +12,10 @@ from app.security import get_current_user, require_role
 from app.services.audit import log_audit
 from app.services.forecast import compute_forecast_metrics, score_suppliers
 from app.services.inventory_svc import get_branch_sales_28d
+from app.routers._serializers import serialize_inv as _serialize_inv
 from app.utils import new_uuid, now_utc, paginate_meta, to_iso_wib
 
 router = APIRouter(tags=["Inventory, Sales & Stock Count"])
-
-
-def _serialize_inv(inv: Inventory, prod: Product, loc: Location, br: Branch | None, cat: Category | None) -> dict:
-    return {
-        "product_id": prod.id,
-        "product_sku": prod.sku,
-        "product_name": prod.name,
-        "category_id": prod.category_id,
-        "category_name": cat.name if cat else "",
-        "location_id": loc.id,
-        "location_name": loc.name,
-        "location_type": loc.type,
-        "branch_id": loc.branch_id,
-        "branch_name": br.name if br else "Gudang Pusat",
-        "on_hand": inv.on_hand,
-        "on_order": inv.on_order,
-        "min_level": inv.min_level,
-        "max_level": inv.max_level,
-        "safety_stock": inv.safety_stock,
-        "rop": inv.rop,
-        "status": inv.status,
-    }
 
 
 @router.get("/inventory")
@@ -59,7 +38,6 @@ def list_inventory(
         .outerjoin(Branch, Location.branch_id == Branch.id)
         .outerjoin(Category, Product.category_id == Category.id)
     )
-    # Enforce automatic branch scoping for store_staff
     effective_branch = current_user.branch_id if current_user.role == "store_staff" else branch_id
     if effective_branch:
         stmt = stmt.where(Location.branch_id == effective_branch)
@@ -254,7 +232,6 @@ def get_sales_daily(
     return {"data": [{"date": k, "qty": v} for k, v in agg.items()]}
 
 
-# --- Stock Count & Reconciliation (ops_manager, inventory_staff) ---
 
 @router.post("/stock-counts", status_code=status.HTTP_201_CREATED)
 def create_stock_count(
