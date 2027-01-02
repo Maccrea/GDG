@@ -8,7 +8,6 @@ import { canSee } from '../../lib/permission'
 import { buildTourSteps, type TourStep } from './tour-steps'
 import './guided-tour.css'
 
-/** Batas waktu menunggu halaman & target tur siap (ms). */
 const ROUTE_WAIT_MS = 6000
 const ELEMENT_WAIT_MS = 4000
 
@@ -25,7 +24,6 @@ function toDriveStep(step: TourStep): DriveStep {
   return { element: step.element, popover }
 }
 
-/** Promise tidur yang bisa dibatalkan; tidak pernah reject. */
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
@@ -44,10 +42,6 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
-/**
- * Tunggu sampai `predicate` bernilai true. Dicek ulang lewat MutationObserver
- * agar elemen yang baru dirender setelah data dimuat ikut tertangkap.
- */
 function waitUntil(
   predicate: () => boolean,
   timeoutMs: number,
@@ -81,7 +75,6 @@ function isVisible(element: Element | null): boolean {
   return rect.width > 0 && rect.height > 0
 }
 
-/** Elemen ada di DOM DAN terlihat; jika tidak, cari elemen pertama yang cocok. */
 function findTarget(selector: string): Element | null {
   const list = document.querySelectorAll(selector)
   for (const node of list) {
@@ -113,10 +106,12 @@ export function GuidedTour() {
 
   const welcomeSeen = Boolean(userKey && seen[userKey])
 
-  // Tur pertama kali (selamat datang) berjalan sekali per pengguna.
   useEffect(() => {
     if (!userKey || welcomeSeen || activeTour) return
-    start('welcome')
+    const timer = window.setTimeout(() => {
+      start('welcome')
+    }, 500)
+    return () => window.clearTimeout(timer)
   }, [userKey, welcomeSeen, activeTour, start])
 
   useEffect(() => {
@@ -124,7 +119,6 @@ export function GuidedTour() {
     const tour = activeTour
     const seenKey = seenKeyFor(tour, userKey)
 
-    // Bersihkan instance sebelumnya (bila ada) sebelum memulai yang baru.
     instanceRef.current?.destroy()
     instanceRef.current = null
 
@@ -168,7 +162,6 @@ export function GuidedTour() {
       popoverClass:
         tour === 'simulate' ? 'jr-tour-popover jr-tour-popover--simulate' : 'jr-tour-popover',
       onPopoverRender: (popover) => {
-        // Progress = posisi langkah sebenarnya (bukan index driver 0).
         popover.progress.textContent = `${cursor + 1} / ${total}`
         const isLast = cursor >= total - 1
         popover.previousButton.style.display = cursor === 0 ? 'none' : ''
@@ -180,8 +173,6 @@ export function GuidedTour() {
           window.dispatchEvent(new CustomEvent('jagarak:simulate'))
         }
       },
-      // Tur menavigasi sendiri; jeda dulu agar klik
-      // tidak langsung menutup tur sebelum pindah rute.
       overlayClickBehavior: 'none',
       onNextClick: () => {
         if (cursor >= steps.length - 1) {
@@ -194,8 +185,6 @@ export function GuidedTour() {
         if (cursor > 0) void go(cursor - 1, -1)
       },
       onDestroyStarted: () => {
-        // Tutup sungguhan (close / overlay / Escape) = tandai selesai.
-        // Pembersihan internal ditandai lewat `destroyed` lebih dulu.
         if (destroyed) {
           instanceRef.current?.destroy()
           return
@@ -228,16 +217,11 @@ export function GuidedTour() {
       killSilently()
     }
 
-    /**
-     * Tampilkan satu langkah: pindah rute bila perlu, tunggu elemen siap,
-     * lalu highlight. Mengembalikan true bila berhasil.
-     */
     async function show(idx: number): Promise<boolean> {
       if (cancelled || destroyed) return false
       const step = steps[idx]
       if (!step) return false
 
-      // 1) Pindah rute bila langkah berada di halaman lain.
       if (pathnameRef.current !== step.route) {
         navigate(step.route)
         const arrived = await waitUntil(
@@ -246,13 +230,11 @@ export function GuidedTour() {
           abort.signal,
         )
         if (!arrived || cancelled) return false
-        // beri waktu render pertama halaman baru sebelum mengecek elemen
         await sleep(80, abort.signal)
       }
 
       if (cancelled) return false
 
-      // 2) Tunggu halaman selesai memuat data (bila langkah memintanya).
       if (step.waitForReady) {
         const ready = await waitUntil(
           () => document.querySelector('[data-tour-ready]') !== null,
@@ -262,7 +244,6 @@ export function GuidedTour() {
         if (!ready || cancelled) return false
       }
 
-      // 3) Pastikan target ada & tampil.
       if (step.element) {
         const selector = step.element
         const ok = await waitUntil(
@@ -273,7 +254,6 @@ export function GuidedTour() {
         if (!ok || cancelled) return false
       }
 
-      // 4) Pengguna bisa saja sudah pindah halaman selama menunggu.
       if (pathnameRef.current !== step.route) return false
       if (!instance.isActive()) return false
 
@@ -299,8 +279,13 @@ export function GuidedTour() {
       const token = ++goToken
       let idx = target
       let guard = 0
+      const startRoute = steps[target]?.route
+
       while (idx >= 0 && idx < steps.length && guard < steps.length) {
         guard += 1
+        if (guard > 1 && steps[idx].route !== startRoute) {
+          break
+        }
         const ok = await show(idx)
         if (cancelled || destroyed || token !== goToken) return
         if (ok) return
