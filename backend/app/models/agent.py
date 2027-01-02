@@ -94,7 +94,7 @@ class PendingAction(Base):
     decided_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
     decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     idempotency_key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
 
 

@@ -18,7 +18,7 @@ class ApprovalItemOut(BaseModel):
     decided_by: str | None = None
     decided_at: str | None = None
     execution_result: dict[str, Any] | None = None
-    expires_at: str
+    expires_at: str | None
     created_at: str
 
 

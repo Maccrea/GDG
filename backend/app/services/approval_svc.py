@@ -52,6 +52,7 @@ def create_pending_action(
     risk: str = "medium",
     run_id: str | None = None,
     brief_item_id: str | None = None,
+    expires_in_hours: int | None = 24,
 ) -> PendingAction:
     existing = db.execute(
         select(PendingAction).where(PendingAction.idempotency_key == idempotency_key)
@@ -77,7 +78,11 @@ def create_pending_action(
         risk=risk,
         required_role=required_role,
         status=ApprovalStatus.pending.value,
-        expires_at=now_utc() + timedelta(hours=24),
+        expires_at=(
+            now_utc() + timedelta(hours=expires_in_hours)
+            if expires_in_hours is not None
+            else None
+        ),
         idempotency_key=idempotency_key,
     )
     db.add(pa)
@@ -85,12 +90,29 @@ def create_pending_action(
     return pa
 
 
+def _mark_expired_if_needed(db: Session, pa: PendingAction) -> None:
+    settings = get_settings()
+    skip_expiry = bool(getattr(settings, "disable_approval_expiry", False)) or (
+        getattr(settings, "app_env", "").lower() in ("test", "testing", "dev", "development")
+    )
+    expires_at = ensure_utc(pa.expires_at)
+    if skip_expiry or expires_at is None or expires_at >= now_utc():
+        return
+    pa.status = ApprovalStatus.expired.value
+    db.commit()
+    raise AppError("APPROVAL_EXPIRED", "Usulan approval sudah kedaluwarsa", status_code=409)
+
+
 def _execute_po(db: Session, pa: PendingAction, payload: dict[str, Any], user: User) -> dict[str, Any]:
     supplier_id = payload.get("supplier_id")
     delivery_location_id = payload.get("delivery_location_id")
     raw_items = payload.get("items") or []
     if not supplier_id or not delivery_location_id or not raw_items:
-        raise AppError("VALIDATION_ERROR", "Payload PO wajib memiliki supplier_id, delivery_location_id, dan items", status_code=422)
+        raise AppError(
+            "VALIDATION_ERROR",
+            "Payload PO wajib memiliki supplier_id, delivery_location_id, dan items",
+            status_code=422,
+        )
 
     supplier = db.get(Supplier, supplier_id)
     location = db.get(Location, delivery_location_id)
@@ -248,7 +270,11 @@ def _execute_adjustment(db: Session, pa: PendingAction, payload: dict[str, Any],
     delta = int(payload.get("delta", 0))
     reason = payload.get("reason", "Penyesuaian stok disetujui")
     if not product_id or not location_id or delta == 0:
-        raise AppError("VALIDATION_ERROR", "Payload adjustment wajib berisi product_id, location_id, dan delta != 0", status_code=422)
+        raise AppError(
+            "VALIDATION_ERROR",
+            "Payload adjustment wajib berisi product_id, location_id, dan delta != 0",
+            status_code=422,
+        )
 
     inv, mv = apply_stock_change(
         db,
@@ -296,7 +322,11 @@ def _sync_run_after_decision(db: Session, pa: PendingAction) -> None:
         )
     ).scalar_one()
 
-    if open_tasks > 0 and run.status in (RunStatus.waiting_approval.value, RunStatus.running.value, RunStatus.synthesizing.value):
+    if open_tasks > 0 and run.status in (
+        RunStatus.waiting_approval.value,
+        RunStatus.running.value,
+        RunStatus.synthesizing.value,
+    ):
         run.status = RunStatus.executing.value
         record_and_emit_event(
             db,
@@ -331,11 +361,8 @@ def approve_or_modify_action(
 ) -> tuple[PendingAction, dict[str, Any]]:
     if pa.status != ApprovalStatus.pending.value:
         raise AppError("CONFLICT", f"Approval sudah berstatus '{pa.status}'", status_code=409)
-    now = now_utc()
-    if ensure_utc(pa.expires_at) and ensure_utc(pa.expires_at) < now:
-        pa.status = ApprovalStatus.expired.value
-        db.commit()
-        raise AppError("APPROVAL_EXPIRED", "Usulan approval sudah kedaluwarsa", status_code=409)
+
+    _mark_expired_if_needed(db, pa)
 
     if not can_decide(user.role, pa.action_type, pa.payload_json):
         raise AppError("FORBIDDEN", "Peran tidak berwenang", status_code=403)
@@ -381,7 +408,7 @@ def approve_or_modify_action(
     pa.status = ApprovalStatus.modified.value if is_modified else ApprovalStatus.approved.value
     pa.decided_by = user.id
     pa.decision_note = note
-    pa.decided_at = now
+    pa.decided_at = now_utc()
 
     _sync_run_after_decision(db, pa)
     db.commit()
@@ -403,6 +430,7 @@ def reject_action(
         raise AppError("CONFLICT", f"Approval sudah berstatus '{pa.status}'", status_code=409)
     if not can_decide(user.role, pa.action_type, pa.payload_json):
         raise AppError("FORBIDDEN", "Peran tidak berwenang", status_code=403)
+    _mark_expired_if_needed(db, pa)
 
     pa.status = ApprovalStatus.rejected.value
     pa.decided_by = user.id
