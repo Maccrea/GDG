@@ -13,6 +13,10 @@ from app.utils import paginate_meta
 router = APIRouter(prefix="/approvals", tags=["Approvals"])
 
 
+def _payload_dict(pa: PendingAction) -> dict:
+    return pa.payload_json if isinstance(pa.payload_json, dict) else {}
+
+
 @router.get("")
 def list_approvals(
     status: str | None = Query(default=None),
@@ -30,7 +34,7 @@ def list_approvals(
 
     rows = db.execute(stmt.order_by(PendingAction.expires_at.desc())).scalars().all()
     if current_user.role == "procurement_staff":
-        rows = [pa for pa in rows if can_decide(current_user.role, pa.action_type, pa.payload_json)]
+        rows = [pa for pa in rows if can_decide(current_user.role, pa.action_type, _payload_dict(pa))]
 
     total = len(rows)
     sliced = rows[(page - 1) * limit : page * limit]
@@ -46,7 +50,9 @@ def get_approval(
     pa = db.get(PendingAction, approval_id)
     if not pa:
         raise AppError("NOT_FOUND", "Approval item tidak ditemukan", status_code=404)
-    if current_user.role == "procurement_staff" and not can_decide(current_user.role, pa.action_type, pa.payload_json):
+    if current_user.role == "procurement_staff" and not can_decide(
+        current_user.role, pa.action_type, _payload_dict(pa)
+    ):
         raise AppError("FORBIDDEN", "Peran tidak berwenang", status_code=403)
     return serialize_approval(pa)
 
@@ -91,7 +97,8 @@ def reject_item(
     pa = db.get(PendingAction, approval_id)
     if not pa:
         raise AppError("NOT_FOUND", "Approval item tidak ditemukan", status_code=404)
-    if not body.reason.strip():
+    reason = body.reason.strip()
+    if not reason:
         raise AppError("VALIDATION_ERROR", "Alasan penolakan wajib diisi", status_code=422)
-    pa = reject_action(db, pa, current_user, body.reason)
+    pa = reject_action(db, pa, current_user, reason)
     return {"status": pa.status, "approval": serialize_approval(pa)}

@@ -92,9 +92,12 @@ def create_pending_action(
 
 def _mark_expired_if_needed(db: Session, pa: PendingAction) -> None:
     settings = get_settings()
-    skip_expiry = bool(getattr(settings, "disable_approval_expiry", False)) or (
-        getattr(settings, "app_env", "").lower() in ("test", "testing", "dev", "development")
-    )
+    disable_flag = getattr(settings, "disable_approval_expiry", None)
+    app_env = str(getattr(settings, "app_env", "") or "").lower()
+    skip_expiry = (
+        True if disable_flag is None else bool(disable_flag)
+    ) or app_env in ("test", "testing", "dev", "development")
+
     expires_at = ensure_utc(pa.expires_at)
     if skip_expiry or expires_at is None or expires_at >= now_utc():
         return
@@ -107,7 +110,7 @@ def _execute_po(db: Session, pa: PendingAction, payload: dict[str, Any], user: U
     supplier_id = payload.get("supplier_id")
     delivery_location_id = payload.get("delivery_location_id")
     raw_items = payload.get("items") or []
-    if not supplier_id or not delivery_location_id or not raw_items:
+    if not supplier_id or not delivery_location_id or not isinstance(raw_items, list) or not raw_items:
         raise AppError(
             "VALIDATION_ERROR",
             "Payload PO wajib memiliki supplier_id, delivery_location_id, dan items",
@@ -123,13 +126,19 @@ def _execute_po(db: Session, pa: PendingAction, payload: dict[str, Any], user: U
     po_items: list[PurchaseOrderItem] = []
     total = 0
     for it in raw_items:
+        if not isinstance(it, dict) or not it.get("product_id"):
+            raise AppError("VALIDATION_ERROR", "Setiap item PO wajib memiliki product_id", status_code=422)
         prod = db.get(Product, it["product_id"])
         if not prod:
             raise AppError("NOT_FOUND", f"Produk {it['product_id']} tidak ditemukan", status_code=404)
-        qty = int(it["qty"])
+        try:
+            qty = int(it["qty"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise AppError("VALIDATION_ERROR", "Qty PO tidak valid", status_code=422) from exc
         if qty <= 0:
             raise AppError("VALIDATION_ERROR", "Qty PO harus > 0", status_code=422)
-        unit_price = int(it.get("unit_price") or prod.cost_price)
+        raw_price = it.get("unit_price")
+        unit_price = int(raw_price) if raw_price is not None else int(prod.cost_price)
         total += qty * unit_price
         po_items.append(PurchaseOrderItem(product_id=prod.id, qty=qty, unit_price=unit_price))
 
@@ -215,10 +224,18 @@ def _execute_transfer(db: Session, pa: PendingAction, payload: dict[str, Any], u
         raise AppError("NOT_FOUND", "Lokasi asal atau tujuan transfer tidak ditemukan", status_code=404)
 
     for it in raw_items:
+        if not isinstance(it, dict) or not it.get("product_id"):
+            raise AppError("VALIDATION_ERROR", "Setiap item transfer wajib memiliki product_id", status_code=422)
+        try:
+            qty = int(it["qty"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise AppError("VALIDATION_ERROR", "Qty transfer tidak valid", status_code=422) from exc
+        if qty <= 0:
+            raise AppError("VALIDATION_ERROR", "Qty transfer harus > 0", status_code=422)
         inv = db.execute(
             select(Inventory).where(Inventory.product_id == it["product_id"], Inventory.location_id == from_loc_id)
         ).scalar_one_or_none()
-        if not inv or inv.on_hand < int(it["qty"]):
+        if not inv or inv.on_hand < qty:
             raise AppError("INSUFFICIENT_STOCK", "Stok lokasi asal tidak mencukupi untuk transfer", status_code=400)
 
     tr = Transfer(
@@ -267,7 +284,10 @@ def _execute_transfer(db: Session, pa: PendingAction, payload: dict[str, Any], u
 def _execute_adjustment(db: Session, pa: PendingAction, payload: dict[str, Any], user: User) -> dict[str, Any]:
     product_id = payload.get("product_id")
     location_id = payload.get("location_id")
-    delta = int(payload.get("delta", 0))
+    try:
+        delta = int(payload.get("delta", 0))
+    except (TypeError, ValueError) as exc:
+        raise AppError("VALIDATION_ERROR", "Delta adjustment tidak valid", status_code=422) from exc
     reason = payload.get("reason", "Penyesuaian stok disetujui")
     if not product_id or not location_id or delta == 0:
         raise AppError(
@@ -364,20 +384,36 @@ def approve_or_modify_action(
 
     _mark_expired_if_needed(db, pa)
 
-    if not can_decide(user.role, pa.action_type, pa.payload_json):
+    base_payload = pa.payload_json if isinstance(pa.payload_json, dict) else {}
+    if not can_decide(user.role, pa.action_type, base_payload):
         raise AppError("FORBIDDEN", "Peran tidak berwenang", status_code=403)
 
-    effective = dict(pa.payload_json)
+    effective = dict(base_payload)
     is_modified = modified_payload is not None
     if modified_payload is not None:
         effective.update(modified_payload)
         if pa.action_type == ActionType.purchase_order.value and "items" in effective:
+            items = effective["items"]
+            if not isinstance(items, list) or not items:
+                raise AppError("VALIDATION_ERROR", "Items PO tidak boleh kosong", status_code=422)
             recomputed = 0
-            for it in effective["items"]:
+            normalized_items: list[dict[str, Any]] = []
+            for it in items:
+                if not isinstance(it, dict) or not it.get("product_id"):
+                    raise AppError("VALIDATION_ERROR", "Setiap item PO wajib memiliki product_id", status_code=422)
                 prod = db.get(Product, it["product_id"])
-                unit_price = int(it.get("unit_price") or (prod.cost_price if prod else 0))
-                it["unit_price"] = unit_price
-                recomputed += int(it["qty"]) * unit_price
+                raw_price = it.get("unit_price")
+                unit_price = int(raw_price) if raw_price is not None else int(prod.cost_price if prod else 0)
+                try:
+                    qty = int(it["qty"])
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise AppError("VALIDATION_ERROR", "Qty PO tidak valid", status_code=422) from exc
+                if qty <= 0:
+                    raise AppError("VALIDATION_ERROR", "Qty PO harus > 0", status_code=422)
+                updated_item = {**it, "unit_price": unit_price, "qty": qty}
+                normalized_items.append(updated_item)
+                recomputed += qty * unit_price
+            effective["items"] = normalized_items
             effective["total"] = recomputed
         if not can_decide(user.role, pa.action_type, effective):
             raise AppError("FORBIDDEN", "Peran tidak berwenang", status_code=403)
@@ -428,7 +464,8 @@ def reject_action(
 ) -> PendingAction:
     if pa.status != ApprovalStatus.pending.value:
         raise AppError("CONFLICT", f"Approval sudah berstatus '{pa.status}'", status_code=409)
-    if not can_decide(user.role, pa.action_type, pa.payload_json):
+    base_payload = pa.payload_json if isinstance(pa.payload_json, dict) else {}
+    if not can_decide(user.role, pa.action_type, base_payload):
         raise AppError("FORBIDDEN", "Peran tidak berwenang", status_code=403)
     _mark_expired_if_needed(db, pa)
 
