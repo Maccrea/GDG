@@ -12,7 +12,7 @@ const S: Role = 'store_staff'
 
 export const PAGE_ACCESS: Record<PageKey, Role[]> = {
   home: [M, I, W, P, S],
-  office: [M, I, W, P, S],
+  office: [M],
   brief: [M, I, P],
   approvals: [M, P],
   inventory: [M, I, P, S],

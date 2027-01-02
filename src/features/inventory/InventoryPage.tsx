@@ -132,7 +132,7 @@ export function InventoryPage() {
 
   return (
     <section className="inv-page">
-      <div className="inv-card">
+      <div className="inv-card" data-tour-ready={!query.isLoading ? '' : undefined}>
         <div className="inv-head">
           <h2>Stok semua cabang</h2>
           <p>

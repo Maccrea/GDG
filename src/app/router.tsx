@@ -29,7 +29,7 @@ export const router = createHashRouter([
         element: <App />,
         children: [
           { index: true, element: <CommandCenterPage /> },
-          { path: 'ai-office', element: <OfficePage /> },
+          guard('office', { path: 'ai-office', element: <OfficePage /> }),
           { path: 'inventory', element: <InventoryPage /> },
           guard('brief', { path: 'brief', element: <BriefPage /> }),
           guard('approvals', { path: 'approvals', element: <ApprovalsPage /> }),

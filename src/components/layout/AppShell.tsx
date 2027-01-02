@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTheme } from 'next-themes'
@@ -83,16 +83,22 @@ export function AppShell() {
     if (!agentStatuses[name]) agentStatuses[name] = agent.running ? 'Menganalisis' : 'Standby'
   }
 
+  const simulateRef = useRef(agent.simulateSpike)
+  useEffect(() => {
+    simulateRef.current = agent.simulateSpike
+  }, [agent.simulateSpike])
+
   useEffect(() => {
     if (activeTour !== 'simulate') return
     const handler = () => {
       if (!canDo(user?.role, 'run:start')) return
-      navigate('/ai-office')
-      void agent.simulateSpike()
+      // Pindah halaman diurus oleh langkah tur ('/ai-office'), agar tidak
+      // bertabrakan dengan navigasi tur itu sendiri.
+      void simulateRef.current()
     }
     window.addEventListener('jagarak:simulate', handler)
     return () => window.removeEventListener('jagarak:simulate', handler)
-  }, [activeTour, agent, navigate, user?.role])
+  }, [activeTour, user?.role])
 
   const notify = (message: string) => {
     addNotification('JagaRak', message)

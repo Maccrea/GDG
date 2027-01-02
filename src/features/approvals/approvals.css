@@ -470,6 +470,252 @@ button.ap-role-note.is-role-locked:focus-visible {
   font-size: 13px;
 }
 
+[data-slot='dialog-content'].ap-approval-dialog {
+  --ap-surface: #ffffff;
+  --ap-soft: #f2f5fa;
+  --ap-border: #e5ecf4;
+  --ap-outline: #d8e0eb;
+  --ap-ink: #171c26;
+  --ap-muted: #667085;
+
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 51;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(calc(100% - 32px), 440px);
+  max-width: 440px;
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--ap-border);
+  border-radius: 20px;
+  background: var(--ap-surface);
+  color: var(--ap-ink);
+  box-shadow: 0 24px 60px -20px rgba(15, 23, 42, 0.28);
+}
+
+.ap-approval-dialog [data-slot='dialog-header'] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ap-reject-dialog {
+  --ap-danger: #c81e1e;
+  --ap-danger-soft: #fff1f1;
+}
+
+.ap-approval-dialog .ap-reject-header {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 14px;
+  padding-right: 32px;
+}
+
+.ap-reject-icon {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--ap-danger-soft);
+  color: var(--ap-danger);
+}
+
+.ap-reject-heading {
+  display: grid;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.ap-reject-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -10px;
+  color: var(--ap-ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.ap-reject-label span {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ap-danger-soft);
+  color: var(--ap-danger);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.ap-approval-dialog [data-slot='dialog-title'] {
+  margin: 0;
+  color: var(--ap-ink);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.ap-approval-dialog [data-slot='dialog-description'] {
+  margin: 0;
+  color: var(--ap-muted);
+  font-size: 13px;
+}
+
+.ap-approval-dialog [data-slot='textarea'] {
+  min-height: 116px;
+  padding: 12px 14px;
+  border: 1px solid var(--ap-outline);
+  border-radius: 12px;
+  background: var(--ap-surface);
+  color: var(--ap-ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.ap-approval-dialog [data-slot='textarea']::placeholder {
+  color: var(--ap-muted);
+  opacity: 0.8;
+}
+
+.ap-approval-dialog [data-slot='textarea']:focus {
+  border-color: var(--ap-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ap-primary) 16%, transparent);
+}
+
+.ap-reject-hint {
+  margin: -10px 0 0;
+  color: var(--ap-muted);
+  font-size: 11.5px;
+}
+
+.ap-approval-dialog [data-slot='dialog-footer'] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ap-approval-dialog .ap-dialog-cancel,
+.ap-approval-dialog .ap-dialog-submit {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ap-approval-dialog .ap-dialog-cancel {
+  border: 1px solid var(--ap-outline);
+  background: var(--ap-surface);
+  color: var(--ap-ink);
+}
+
+.ap-approval-dialog .ap-dialog-cancel:hover {
+  background: var(--ap-soft);
+}
+
+.ap-approval-dialog .ap-dialog-submit {
+  border: 1px solid var(--ap-danger, #c81e1e);
+  background: var(--ap-danger, #c81e1e);
+  color: #ffffff;
+}
+
+.ap-approval-dialog .ap-dialog-submit:hover:not(:disabled) {
+  border-color: #a81818;
+  background: #a81818;
+  box-shadow: 0 5px 12px -5px rgba(200, 30, 30, 0.5);
+}
+
+.ap-approval-dialog .ap-dialog-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.ap-approval-dialog [data-slot='dialog-close'] {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ap-muted);
+  cursor: pointer;
+}
+
+.ap-approval-dialog [data-slot='dialog-close']:hover {
+  background: var(--ap-soft);
+  color: var(--ap-ink);
+}
+
+.ap-approval-dialog [data-slot='dialog-close'] svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ap-approval-dialog [data-slot='dialog-close'] .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+:root[data-theme='dark'] [data-slot='dialog-content'].ap-approval-dialog {
+  --ap-surface: #1b1b1b;
+  --ap-soft: #242424;
+  --ap-border: #2c2c2c;
+  --ap-outline: #383838;
+  --ap-ink: #ededed;
+  --ap-muted: #9ca3af;
+
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.75);
+}
+
+:root[data-theme='dark'] .ap-reject-dialog {
+  --ap-danger-soft: rgba(220, 38, 38, 0.16);
+}
+
+@media (max-width: 480px) {
+  [data-slot='dialog-content'].ap-approval-dialog {
+    width: calc(100% - 24px);
+    padding: 20px;
+  }
+
+  .ap-approval-dialog [data-slot='dialog-footer'] {
+    flex-direction: column-reverse;
+  }
+
+  .ap-approval-dialog .ap-dialog-cancel,
+  .ap-approval-dialog .ap-dialog-submit {
+    width: 100%;
+    min-height: 42px;
+  }
+}
+
 @media (max-width: 960px) {
   .ap-list {
     grid-template-columns: minmax(0, 1fr);

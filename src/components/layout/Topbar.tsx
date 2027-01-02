@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Compass, Lock, MapPin, Menu, Moon, Search, Sun, X } from 'lucide-react'
+import { Compass, Lock, MapPin, Menu, Moon, Search, Sun, X, Zap } from 'lucide-react'
 import type { Branch } from '../../types/models'
 import type { Role } from '../../types/roles'
 import { useAuthStore } from '../../stores/auth-store'
@@ -7,6 +7,7 @@ import { FilterDropdown } from '../shared/FilterDropdown'
 import { BackendStatus } from './BackendStatus'
 import { NotificationBell } from './NotificationBell'
 import { useTourStore } from '../../stores/tour-store'
+import { alertRoleRequired } from '../../lib/role-alert'
 import './topbar.css'
 
 type TimeSlot = 'pagi' | 'siang' | 'sore' | 'malam'
@@ -39,6 +40,8 @@ export function Topbar({
   onSearchChange,
   onMenuOpen,
   onNotify,
+  onSimulate,
+  simulateDisabled,
   showBranchSelect = false,
   userName,
   role,
@@ -65,7 +68,7 @@ export function Topbar({
   const startTour = useTourStore((s) => s.start)
 
   function replayTour() {
-    startTour()
+    startTour('welcome')
   }
 
   const user = useAuthStore((s) => s.user) as {
@@ -143,14 +146,14 @@ export function Topbar({
           )}
         </div>
 
-        {role === 'store_staff' ? (
-          <span className="topbar-branch-locked" title="Akun ini hanya untuk satu cabang">
-            <MapPin size={14} aria-hidden="true" />
-            <span className="topbar-branch-label">{userBranchName}</span>
-            <Lock size={12} aria-hidden="true" />
-          </span>
-        ) : (
-          showBranchSelect && (
+        {showBranchSelect &&
+          (role === 'store_staff' ? (
+            <span className="topbar-branch-locked" title="Akun ini hanya untuk satu cabang">
+              <MapPin size={14} aria-hidden="true" />
+              <span className="topbar-branch-label">{userBranchName}</span>
+              <Lock size={12} aria-hidden="true" />
+            </span>
+          ) : (
             <FilterDropdown
               value={branch || 'Semua cabang'}
               options={[
@@ -162,8 +165,32 @@ export function Topbar({
               icon={<MapPin size={14} strokeWidth={2} aria-hidden="true" />}
               variant="topbar"
             />
-          )
-        )}
+          ))}
+
+        <button
+          type="button"
+          className="icon-button topbar-simulate"
+          data-tour="topbar-simulate"
+          aria-label="Simulasi lonjakan demand"
+          title={
+            role === 'ops_manager'
+              ? 'Simulasi lonjakan demand'
+              : 'Simulasi lonjakan demand — hanya Manajer Operasional'
+          }
+          onClick={() => {
+            if (role !== 'ops_manager') {
+              alertRoleRequired(['ops_manager'], {
+                action: 'run:start',
+                message: 'Simulasi lonjakan demand hanya dapat dijalankan Manajer Operasional.',
+              })
+              return
+            }
+            onSimulate?.()
+          }}
+          disabled={simulateDisabled}
+        >
+          <Zap size={16} strokeWidth={1.9} />
+        </button>
 
         <button
           type="button"

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Navigate, Outlet } from 'react-router'
 import { useAuthStore } from '../stores/auth-store'
+import { useTourStore } from '../stores/tour-store'
 import { canSee, PAGE_ACCESS, type PageKey } from '../lib/permission'
 import { alertPageRole } from '../lib/role-alert'
 
@@ -26,6 +27,8 @@ export function RequirePage({ page }: { page: PageKey }) {
     if (role && !allowed && !alerted.current) {
       alerted.current = true
       alertPageRole(PAGE_ACCESS[page], PAGE_LABEL[page])
+      // Tur tidak boleh membawa pengguna ke halaman yang tidak boleh dibuka.
+      if (useTourStore.getState().activeTour) useTourStore.getState().stop()
     }
     if (allowed) alerted.current = false
   }, [role, allowed, page])

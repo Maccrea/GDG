@@ -19,6 +19,7 @@ function persist(seen: Record<string, boolean>) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(seen))
   } catch {
+    // abaikan: penyimpanan bisa diblokir (mode privat)
   }
 }
 
@@ -34,14 +35,21 @@ type TourState = {
   markSeen: (key: string) => void
 }
 
-export const useTourStore = create<TourState>((set) => ({
+export const useTourStore = create<TourState>((set, get) => ({
   seen: readSeen(),
   activeTour: null,
   nonce: 0,
   autoStart: false,
   start: (tour = 'welcome', autoStart = false) =>
-    set((state) => ({ activeTour: tour, autoStart, nonce: state.nonce + 1 })),
-  stop: () => set({ activeTour: null, autoStart: false }),
+    set((state) => ({
+      activeTour: tour,
+      autoStart,
+      nonce: state.nonce + 1,
+    })),
+  stop: () => {
+    if (get().activeTour === null) return
+    set({ activeTour: null, autoStart: false })
+  },
   markSeen: (key) => {
     set((state) => {
       if (state.seen[key]) return state

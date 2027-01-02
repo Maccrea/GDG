@@ -215,7 +215,7 @@ export function OfficePage({
   }
 
   return (
-    <section className="office-page">
+    <section className="office-page" data-tour-ready="">
       <div className="office-grid">
         <div className="office-room" data-tour="office-room">
           <div className="office-wall">

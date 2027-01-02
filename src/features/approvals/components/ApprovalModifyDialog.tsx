@@ -13,15 +13,31 @@ export function ApprovalModifyDialog({
   const [note, setNote] = useState('')
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="ap-approval-dialog">
         <DialogHeader>
           <DialogTitle>Ubah usulan</DialogTitle>
           <DialogDescription>Jelaskan perubahan yang perlu ditinjau sebelum rekomendasi diperbarui.</DialogDescription>
         </DialogHeader>
-        <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Contoh: kurangi jumlah pemesanan menjadi 80 unit" />
+        <Textarea
+          aria-label="Alasan perubahan usulan"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Contoh: kurangi jumlah pemesanan menjadi 80 unit"
+        />
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
-          <Button disabled={!note.trim()} onClick={() => { onSubmit(note.trim()); setNote('') }}>Kirim perubahan</Button>
+          <Button variant="outline" className="ap-dialog-cancel" onClick={() => onOpenChange(false)}>
+            Batal
+          </Button>
+          <Button
+            className="ap-dialog-submit"
+            disabled={!note.trim()}
+            onClick={() => {
+              onSubmit(note.trim())
+              setNote('')
+            }}
+          >
+            Kirim perubahan
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

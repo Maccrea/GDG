@@ -1052,6 +1052,7 @@ const finishedOk = waitingRef.current || completedRef.current
       <div
         ref={sceneRef}
         className={`tv-scene${running || isConversing ? ' is-analyzing' : ''}`}
+        data-tour="cc-team"
         onMouseLeave={() => setHoveredIdx(null)}
         aria-label="Tim AI JagaRak menyambut di Beranda"
       >

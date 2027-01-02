@@ -501,7 +501,7 @@ export function CommandCenterPage() {
                   }}
                 />
               )}
-              <div className="cc-hero-actions">
+              <div className="cc-hero-actions" data-tour="cc-analysis">
                 {busy ? (
                   <>
                     <button type="button" className="cc-btn cc-btn-primary" disabled>
@@ -790,7 +790,7 @@ export function CommandCenterPage() {
       )}
 
       <div className="cc-grid">
-        <section className="cc-card cc-heatmap-card">
+        <section className="cc-card cc-heatmap-card" data-tour="cc-heatmap" data-tour-ready={!inventoryQuery.isLoading ? '' : undefined}>
           <BranchHeatmap
             branch={branch}
             items={inventoryItems}
