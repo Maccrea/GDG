@@ -37,11 +37,13 @@ type OrderWithPrRef = PurchaseOrderWithMeta & {
 function ProcurementTableSkeleton({ tab, rows = 5 }: { tab: ActiveTab; rows?: number }) {
   return (
     <div className="proc-table-scroll proc-skeleton-wrap" aria-busy="true" aria-label="Memuat data pengadaan">
-      <table className={`proc-table ${tab === 'pr' ? 'proc-table--pr' : 'has-action-btn'}`}>
+      <table
+        className={`proc-table proc-skeleton-table ${tab === 'pr' ? 'proc-table--pr' : 'has-action-btn'}`}
+      >
         <thead>
           {tab === 'po' ? (
             <tr>
-              <th className="col-order">PO & Supplier</th>
+              <th className="col-order">PO &amp; Supplier</th>
               <th className="col-loc">Tujuan</th>
               <th className="col-progress">Progres</th>
               <th className="col-num">Total</th>
@@ -60,29 +62,53 @@ function ProcurementTableSkeleton({ tab, rows = 5 }: { tab: ActiveTab; rows?: nu
           )}
         </thead>
         <tbody>
-          {Array.from({ length: rows }).map((_, idx) => (
-            <tr className="proc-skel-row" key={idx}>
-              <td>
-                <span className="proc-skel-bar" style={{ width: '58%', height: 14 }} />
-                <span className="proc-skel-bar" style={{ width: '82%', height: 11, marginTop: 6 }} />
-              </td>
-              <td>
-                <span className="proc-skel-bar" style={{ width: '76%', height: 13 }} />
-              </td>
-              <td>
-                <span className="proc-skel-bar" style={{ width: '88%', height: 8, borderRadius: 999 }} />
-              </td>
-              <td className="col-num">
-                <span className="proc-skel-bar" style={{ width: 76, height: 13, marginLeft: 'auto' }} />
-              </td>
-              <td>
-                <span className="proc-skel-pill" style={{ width: 84, height: 24 }} />
-              </td>
-              <td className="col-action">
-                <span className="proc-skel-pill" style={{ width: 86, height: 30, marginLeft: 'auto' }} />
-              </td>
-            </tr>
-          ))}
+          {Array.from({ length: rows }).map((_, idx) =>
+            tab === 'po' ? (
+              <tr className="proc-skel-row" key={idx}>
+                <td className="proc-cell-main">
+                  <span className="proc-skel-bar" style={{ width: '58%', height: 14 }} />
+                  <span className="proc-skel-bar" style={{ width: '82%', height: 11, marginTop: 6 }} />
+                </td>
+                <td className="col-loc">
+                  <span className="proc-skel-bar" style={{ width: '76%', height: 13 }} />
+                </td>
+                <td className="col-progress">
+                  <span className="proc-skel-bar" style={{ width: '88%', height: 8, borderRadius: 999 }} />
+                </td>
+                <td className="col-num">
+                  <span className="proc-skel-bar" style={{ width: 76, height: 13, marginLeft: 'auto' }} />
+                </td>
+                <td className="col-status">
+                  <span className="proc-skel-pill" style={{ width: 84, height: 24 }} />
+                </td>
+                <td className="col-action">
+                  <span className="proc-skel-pill" style={{ width: 86, height: 30, marginLeft: 'auto' }} />
+                </td>
+              </tr>
+            ) : (
+              <tr className="proc-skel-row" key={idx}>
+                <td className="proc-cell-main">
+                  <span className="proc-skel-bar" style={{ width: '48%', height: 14 }} />
+                  <span className="proc-skel-bar" style={{ width: '86%', height: 11, marginTop: 6 }} />
+                </td>
+                <td className="col-pr-supplier">
+                  <span className="proc-skel-bar" style={{ width: '74%', height: 13 }} />
+                </td>
+                <td className="col-pr-date">
+                  <span className="proc-skel-bar" style={{ width: 78, height: 12 }} />
+                </td>
+                <td className="col-num">
+                  <span className="proc-skel-bar" style={{ width: 76, height: 13, marginLeft: 'auto' }} />
+                </td>
+                <td className="col-status">
+                  <span className="proc-skel-pill" style={{ width: 84, height: 24 }} />
+                </td>
+                <td className="col-pr-action">
+                  <span className="proc-skel-pill" style={{ width: 92, height: 28, marginLeft: 'auto' }} />
+                </td>
+              </tr>
+            ),
+          )}
         </tbody>
       </table>
     </div>
@@ -301,6 +327,12 @@ export function ProcurementPage() {
             ]}
           />
         </div>
+
+        {isCurrentTabLoading && (
+          <div className="proc-ratio-bar" aria-hidden="true">
+            <span className="proc-skel-pill" style={{ width: '100%', height: '100%' }} />
+          </div>
+        )}
 
         {tab === 'po' && !ordersQuery.isLoading && !ordersQuery.isError && baseOrders.length > 0 && (
           <div className="proc-ratio-bar" role="group" aria-label="Proporsi status purchase order">

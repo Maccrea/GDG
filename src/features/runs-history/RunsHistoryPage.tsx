@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router'
 import { ChevronRight } from 'lucide-react'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { SegmentedTabs } from '../../components/shared/SegmentedTabs'
-import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { formatWibDate } from '../../lib/format'
 import { useUiStore } from '../../stores/ui-store'
 import type { AgentRun } from '../../types/agent'
@@ -92,6 +91,30 @@ export function RunsHistoryPage() {
           />
         </div>
 
+        {query.isLoading && (
+          <>
+            <div className="his-ratio-bar" aria-hidden="true">
+              <i className="sk sk-fill" style={{ borderRadius: 999 }} />
+            </div>
+            <div className="his-filters" aria-hidden="true">
+              <i className="sk" style={{ width: 240, height: 32, borderRadius: 999 }} />
+            </div>
+            <div className="his-skel-runs" aria-busy="true" aria-label="Memuat riwayat run">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div key={idx} className="his-skel-run-row">
+                  <div className="his-skel-copy">
+                    <i className="sk" style={{ width: `${55 + (idx % 3) * 14}%`, height: 14 }} />
+                    <i className="sk" style={{ width: '42%', height: 11 }} />
+                  </div>
+                  <i className="sk" style={{ width: 64, height: 12 }} />
+                  <i className="sk" style={{ width: 118, height: 12 }} />
+                  <i className="sk" style={{ width: 78, height: 24, borderRadius: 999 }} />
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
         {!query.isLoading && !query.isError && searchedRuns.length > 0 && (
           <div className="his-ratio-bar" role="group" aria-label="Proporsi status run">
             {availableStatuses.map((key) => {
@@ -127,12 +150,6 @@ export function RunsHistoryPage() {
                 })),
               ]}
             />
-          </div>
-        )}
-
-        {query.isLoading && (
-          <div className="his-state">
-            <TableSkeleton rows={4} />
           </div>
         )}
 

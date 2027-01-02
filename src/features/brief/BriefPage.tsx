@@ -4,7 +4,6 @@ import { Send, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { FilterDropdown } from '../../components/shared/FilterDropdown'
-import { TableSkeleton } from '../../components/shared/TableSkeleton'
 import { getRuns } from '../runs-history/api'
 import { getBriefByRun, getBriefItem, sendBriefSummary } from './api'
 import { groupBriefByCategory, readBriefPlan, type BriefPlanView } from './brief-utils'
@@ -70,6 +69,7 @@ export function BriefPage() {
   const briefItems = useMemo(() => brief?.items ?? [], [brief?.items])
   const grouped = useMemo(() => groupBriefByCategory(briefItems), [briefItems])
   const conflictCount = briefItems.filter((item) => item.conflict).length
+  const isLoadingBrief = runsQuery.isLoading || (Boolean(effectiveRunId) && briefQuery.isLoading)
 
   const handleSendTelegram = async () => {
     if (!effectiveRunId) return
@@ -137,7 +137,7 @@ export function BriefPage() {
             value={effectiveRunId ?? ''}
             options={
               runs.length === 0
-                ? [{ value: '', label: 'Belum ada run' }]
+                ? [{ value: '', label: runsQuery.isLoading ? 'Memuat run…' : 'Belum ada run' }]
                 : runs.map((run) => ({
                     value: run.id,
                     label: `${run.goal.slice(0, 48) || run.id} · ${run.status}`,
@@ -165,7 +165,26 @@ export function BriefPage() {
         </div>
       </div>
 
-      {!effectiveRunId && (
+      {isLoadingBrief && (
+        <>
+          <div className="brief-card brief-skel" aria-busy="true" aria-label="Memuat ringkasan brief">
+            <i className="sk sk-title" />
+            <i className="sk sk-line w-80" />
+            <i className="sk sk-line w-60" />
+            <div className="brief-skel-box" />
+          </div>
+          <div className="brief-card brief-skel" aria-busy="true" aria-label="Memuat rekomendasi kategori">
+            <i className="sk sk-title w-40" />
+            <i className="sk sk-line w-65" />
+            <div className="brief-skel-cat" />
+            <div className="brief-skel-item" />
+            <div className="brief-skel-item" />
+            <div className="brief-skel-item" />
+          </div>
+        </>
+      )}
+
+      {!isLoadingBrief && !effectiveRunId && (
         <div className="brief-card">
           <EmptyState
             title="Belum ada Brief"
@@ -174,19 +193,13 @@ export function BriefPage() {
         </div>
       )}
 
-      {effectiveRunId && briefQuery.isLoading && (
-        <div className="brief-card">
-          <TableSkeleton rows={4} />
-        </div>
-      )}
-
-      {effectiveRunId && briefQuery.isError && (
+      {!isLoadingBrief && effectiveRunId && briefQuery.isError && (
         <div className="brief-card">
           <EmptyState title="Brief gagal dimuat" description={briefQuery.error.message} />
         </div>
       )}
 
-      {effectiveRunId && brief && !briefQuery.isLoading && (
+      {!isLoadingBrief && effectiveRunId && brief && (
         <>
           <div className="brief-card">
             <h3>{brief.title || 'Brief analisis'}</h3>
